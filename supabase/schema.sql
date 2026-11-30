@@ -106,4 +106,9 @@ grant select, insert, update, delete on table public.auto_sms_log to service_rol
 --   );
 -- $$);
 
+-- ── 2026-11-30 추가: 같은 네이버 예약번호는 한 번만 ─────────────────────────────
+-- 관리자 "네이버 예약 넣기"(server/actions/naver.ts)가 먼저 찾아보지만, 동시에 두 번 저장되는 경우까지 DB가 막음. 여러 번 실행해도 안전
+create unique index if not exists reservations_naver_booking_number_key
+  on public.reservations ((request -> 'naver' ->> 'bookingNumber'))
+  where request -> 'naver' ->> 'bookingNumber' is not null;
 notify pgrst, 'reload schema';

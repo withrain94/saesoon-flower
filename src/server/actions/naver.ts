@@ -30,7 +30,12 @@ export async function importNaverReservation(draft: NaverDraft): Promise<NaverIm
     await syncReservationToNotionById(id);
     revalidatePath("/admin");
     return { ok: true, id };
-  } catch {
+  } catch (error) {
+    // 동시에 두 번 저장된 경우 — DB의 같은 네이버 예약번호 막기(schema.sql 2026-11-30)에 걸림
+    if ((error as { code?: unknown } | null)?.code === "23505") {
+      const existingId = await findReservationIdByNaverBookingNumber(request.naver!.bookingNumber).catch(() => null);
+      return { ok: false, error: "이 네이버 예약번호는 이미 넣었어요.", existingId: existingId ?? undefined };
+    }
     return { ok: false, error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 }
