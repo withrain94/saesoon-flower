@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AdminHeader from "@/components/admin/AdminHeader";
+import NaverExcelCheck from "@/components/admin/NaverExcelCheck";
 import NaverImportForm from "@/components/admin/NaverImportForm";
 import { requireAdmin } from "@/server/auth";
 
@@ -21,6 +22,7 @@ export default async function NaverImportPage() {
           네이버 예약 상세 화면 글을 붙여넣으면 칸이 자동으로 채워져요. 저장하면 &quot;입금·결제 확인&quot;으로 들어가고 노션
           표·내일 예약 목록에도 나와요. 자동 문자는 보내지 않아요.
         </p>
+        <NaverExcelCheck />
         <NaverImportForm />
       </main>
     </>

@@ -303,6 +303,29 @@ export async function findReservationIdByNaverBookingNumber(bookingNumber: strin
   return (data as { id: string }[])[0]?.id ?? null;
 }
 
+/** 사이트에 넣은 네이버 예약 전부(취소 포함) — 네이버 엑셀 맞춰 보기용. 호출 전에 requireAdmin() 필수 */
+export async function listNaverReservationSummaries(): Promise<
+  { id: string; bookingNumber: string; status: ReservationStatus; date: string; time: string; ordererName: string }[]
+> {
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .select("id, status, request")
+    .not("request->naver", "is", null)
+    .order("created_at", { ascending: true })
+    .limit(5000);
+  if (error) throw error;
+  return (data as { id: string; status: string; request: ReservationRequest }[])
+    .filter((row) => row.request.naver?.bookingNumber)
+    .map((row) => ({
+      id: row.id,
+      bookingNumber: row.request.naver!.bookingNumber,
+      status: isReservationStatus(row.status) ? row.status : "received",
+      date: row.request.date,
+      time: row.request.time,
+      ordererName: row.request.ordererName,
+    }));
+}
+
 /** 같은 받는 날·같은 예약자 연락처(숫자만 비교)의 취소 안 된 예약 — 매장 예약 넣기 중복 확인용. 호출 전에 requireAdmin() 필수 */
 export async function findActiveReservationIdByOrdererPhone(dateKey: string, phone: string): Promise<string | null> {
   const { data, error } = await createDatabaseClient()
