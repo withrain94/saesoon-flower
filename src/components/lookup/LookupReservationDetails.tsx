@@ -156,7 +156,7 @@ export default function LookupReservationDetails({
         {request.paymentMethod === "bank" && !request.tossPayment && status === "received" && !cancelRequestedAt && (
           <div className="mt-2 rounded-xl bg-panel p-2">
             <p className="px-1 pb-2 text-[13px] text-body">{payment.complete}</p>
-            <BankAccountCard />
+            <BankAccountCard deadline={reservation.paymentDeadline} />
           </div>
         )}
         {request.paymentMethod === "bank" && request.cashReceiptType !== "none" && (

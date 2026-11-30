@@ -713,6 +713,7 @@ export const zh: Messages = {
 
   bankCard: {
     title: "转账账户",
+    deadline: (deadline) => `⏰ 请在${deadline}前完成转账。超过期限预约将自动取消。`,
     bank: "农协银行（농협）",
     holderNote: (holder) => `${holder} · 转账后请告知汇款人姓名`,
     copy: "复制账号",

@@ -42,6 +42,8 @@ import { isUserCancel, openTossCheckout, rememberPendingPayment } from "./tossCh
 export type SubmittedReservation = {
   id: string;
   request: ReservationRequest;
+  /** 계좌이체 입금 기한(ISO) — 지나면 자동 취소 (lib/autoCancel). 대상이 아니면 null */
+  paymentDeadline: string | null;
 };
 
 /** 온라인 결제 예약이면 결제창이 바로 열림 — 손님이 닫으면 완료 화면의 [결제하기]로 다시 */
@@ -199,7 +201,7 @@ export function useReservation(tossReview = false) {
         setSubmitError(result.message);
         return;
       }
-      setReservation({ id: result.id, request: result.request });
+      setReservation({ id: result.id, request: result.request, paymentDeadline: result.paymentDeadline });
       scrollToSection(SECTION.reserve);
       if (result.toss) {
         rememberPendingPayment({ reservationId: result.id, phone: result.request.ordererPhone });

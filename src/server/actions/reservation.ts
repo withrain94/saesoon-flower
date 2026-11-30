@@ -2,6 +2,7 @@
 
 import { after } from "next/server";
 import { DEFAULT_LOCALE, isLocale, messages } from "@/i18n";
+import { isAutoCancelTarget, paymentDeadline } from "@/lib/autoCancel";
 import { validateReservationRequest } from "@/lib/reservationValidation";
 import { toNowInTimeZone } from "@/lib/time";
 import { buildTossCheckout, readyPaymentRecord, toTossOrderId, type TossCheckout } from "@/lib/tossPayment";
@@ -16,7 +17,7 @@ import { insertReservation } from "../reservations";
  * toss: 온라인 결제 예약이면 바로 열 결제창 정보 (아니면 null)
  */
 export type SubmitReservationResult =
-  | { ok: true; id: string; request: ReservationRequest; toss: TossCheckout | null }
+  | { ok: true; id: string; request: ReservationRequest; toss: TossCheckout | null; paymentDeadline: string | null }
   | { ok: false; message: string };
 
 /**
@@ -56,7 +57,10 @@ export async function submitReservation(input: unknown): Promise<SubmitReservati
     // 매장 알림·노션 표는 손님 완료 화면을 기다리게 하지 않도록 응답 뒤에 보냄 (실패해도 예약은 그대로)
     after(() => notifyNewReservation(id, result.request, getSiteOrigin()));
     after(() => syncReservationToNotionById(id));
-    return { ok: true, id, request: result.request, toss: checkout };
+    // 입금 기한(자동 취소, lib/autoCancel) — 완료 화면에 "○일 ○시까지 입금해 주세요" (대상 아니면 null)
+    const unpaid = { createdAt: submittedAt.toISOString(), status: "received" as const, request: result.request };
+    const paymentDeadlineAt = isAutoCancelTarget(unpaid) ? paymentDeadline(unpaid).toISOString() : null;
+    return { ok: true, id, request: result.request, toss: checkout, paymentDeadline: paymentDeadlineAt };
   } catch (error) {
     // 고객 정보는 남기지 않고 오류 종류만 서버 로그에
     console.error("[submitReservation] 저장 실패", error instanceof Error ? error.message : error);

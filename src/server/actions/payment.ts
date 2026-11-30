@@ -31,6 +31,8 @@ const toView = (reservation: StoredReservation): CustomerReservationView => ({
   cancelRequestedAt: reservation.cancelRequest?.paid ? reservation.cancelRequest.requestedAt : null,
   request: reservation.request,
   payment: toCustomerPaymentView(reservation.payment),
+  // 온라인 결제는 자동 취소 대상이 아님 (토스 입금 기한이 따로 있음)
+  paymentDeadline: null,
 });
 
 /**

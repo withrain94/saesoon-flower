@@ -72,7 +72,7 @@ export default function ReservationComplete({
         )}
         {reservation.paymentMethod === "bank" && !reservation.tossPayment && (
           <>
-            <BankAccountCard />
+            <BankAccountCard deadline={submitted.paymentDeadline} />
             {reservation.cashReceiptType !== "none" && (
               <p className="px-1 text-[13px] text-body">
                 {t.complete.cashReceipt(

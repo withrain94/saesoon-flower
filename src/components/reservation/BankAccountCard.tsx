@@ -3,12 +3,16 @@
 import { useState } from "react";
 import { bankAccount } from "@/data/shop";
 import { useT } from "@/hooks/useLocale";
+import { paymentDeadlineParts } from "@/lib/autoCancel";
+import { formatDateLong } from "@/lib/date";
 
 const COPIED_MS = 2000;
 
-/** 입금 계좌 + 계좌 복사 버튼 */
-export default function BankAccountCard() {
+/** 입금 계좌 + 계좌 복사 버튼. deadline(ISO)이 있으면 아래에 "○일 ○시까지 입금해 주세요" (자동 취소 기한) */
+export default function BankAccountCard({ deadline = null }: { deadline?: string | null }) {
   const t = useT();
+  const parts = deadline ? paymentDeadlineParts(deadline) : null;
+  const deadlineText = parts ? t.format.deadline(formatDateLong(parts.dateKey, t), parts.hour, parts.minute) : null;
   const [copied, setCopied] = useState(false);
 
   async function copyAccount() {
@@ -31,6 +35,7 @@ export default function BankAccountCard() {
         <p className="mt-0.5 text-sm text-body">
           {t.bankCard.holderNote(bankAccount.holder)}
         </p>
+        {deadlineText && <p className="mt-1.5 text-[13px] font-bold text-danger">{t.bankCard.deadline(deadlineText)}</p>}
       </div>
       <button
         type="button"

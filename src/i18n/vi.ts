@@ -752,6 +752,7 @@ export const vi: Messages = {
 
   bankCard: {
     title: "Tài khoản nhận tiền",
+    deadline: (deadline) => `⏰ Vui lòng chuyển khoản trước ${deadline}. Quá hạn, đặt hoa sẽ tự động bị hủy.`,
     bank: "Ngân hàng NongHyup (농협)",
     holderNote: (holder) => `${holder} · Sau khi chuyển khoản, vui lòng báo tên người chuyển`,
     copy: "Sao chép",

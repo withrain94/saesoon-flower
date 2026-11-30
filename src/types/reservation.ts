@@ -307,6 +307,8 @@ export type CustomerReservationView = {
   request: ReservationRequest;
   /** 온라인 결제 상태 — 온라인 결제가 아니면 null */
   payment: CustomerPaymentView | null;
+  /** 계좌이체 입금 기한(ISO) — 지나면 자동 취소 (lib/autoCancel). 대상이 아니면 null */
+  paymentDeadline: string | null;
 };
 
 /** 신청서 input의 name 목록 (받는 분·메시지는 상태로 관리하므로 제외) */

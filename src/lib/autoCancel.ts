@@ -88,6 +88,12 @@ export function formatDeadline(deadline: Date) {
   return `${month}/${day} ${hourText}${minute ? ` ${minute}분` : ""}`;
 }
 
+/** 손님 화면용 — 입금 기한(ISO)을 한국 시각 날짜·시·분으로 (언어별 문구는 t.format.deadline) */
+export function paymentDeadlineParts(deadlineIso: string) {
+  const { dateKey, minutes } = toNowInTimeZone(new Date(deadlineIso));
+  return { dateKey, hour: Math.floor(minutes / 60), minute: minutes % 60 };
+}
+
 /** 자동 취소 때 매장 메모에 붙이는 줄 */
 export function autoCancelMemoLine(reservation: AutoCancelReservation) {
   return `${AUTO_CANCEL_MEMO_MARK} (기한 ${formatDeadline(paymentDeadline(reservation))})`;

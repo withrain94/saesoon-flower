@@ -761,6 +761,7 @@ export const en: Messages = {
 
   bankCard: {
     title: "Bank account",
+    deadline: (deadline) => `⏰ Please transfer by ${deadline}. Reservations not paid by then are canceled automatically.`,
     bank: "NongHyup Bank (농협)",
     holderNote: (holder) => `${holder} · Please tell us the depositor's name after transferring`,
     copy: "Copy",

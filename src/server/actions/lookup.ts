@@ -1,6 +1,7 @@
 "use server";
 
 import { after } from "next/server";
+import { isAutoCancelTarget, paymentDeadline } from "@/lib/autoCancel";
 import { buildCancelNotice } from "@/lib/cancelNotice";
 import {
   getCustomerCancelOption,
@@ -127,6 +128,7 @@ function toView(reservation: StoredReservation): CustomerReservationView {
     cancelRequestedAt: reservation.cancelRequest?.paid ? reservation.cancelRequest.requestedAt : null,
     request: reservation.request,
     payment: toCustomerPaymentView(reservation.payment),
+    paymentDeadline: isAutoCancelTarget(reservation) ? paymentDeadline(reservation).toISOString() : null,
   };
 }
 
