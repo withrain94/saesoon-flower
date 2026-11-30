@@ -75,7 +75,7 @@ export default async function CashReceiptsPage({ searchParams }: PageProps<"/adm
 
         {/* 기준 고르기 (2026-11-30 사용자 요청) — 같은 달을 유지한 채 바꿈 */}
         <div role="tablist" aria-label="기준 고르기" className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-white p-1">
-          {(["created", "date"] as const).map((key) => (
+          {(["date", "created"] as const).map((key) => (
             <Link
               key={key}
               href={link(key, activeKey)}

@@ -43,8 +43,9 @@ export const cashReceiptBasisLabels: Record<CashReceiptBasis, string> = {
   date: "예약일(받는 날) 기준",
 };
 
+/** 기본은 예약일 기준 — 매장이 국세청 발급을 예약일 기준으로 함 (2026-11-30 사용자 결정) */
 export function parseCashReceiptBasis(value: unknown): CashReceiptBasis {
-  return value === "date" ? "date" : "created";
+  return value === "created" ? "created" : "date";
 }
 
 /** 기준에 맞는 달 "2026-11" */
