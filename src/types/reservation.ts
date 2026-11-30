@@ -193,6 +193,11 @@ export type ReservationRequest = {
   submittedAt: string;
   /** [필수] 개인정보 수집·이용 동의 */
   privacyAgreed: boolean;
+  /**
+   * [선택] 할인·이벤트 광고 문자 수신 동의 (2026-11-30 사용자 요청 — 정보통신망법상 광고 문자는 따로 동의가 필요).
+   * 예전 예약·네이버·매장 예약은 없음(= 동의 안 함)
+   */
+  marketingAgreed?: boolean;
   /** 고객이 신청서를 본 화면 언어 (주문 내용은 한국어·옵션 코드로 저장) */
   locale: Locale;
   /**
@@ -332,4 +337,5 @@ export type ReservationFormField =
   | "documents"
   | "documentCompany"
   | "documentBusinessNumber"
-  | "privacyConsent";
+  | "privacyConsent"
+  | "marketingConsent";

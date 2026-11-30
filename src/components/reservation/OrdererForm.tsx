@@ -13,6 +13,7 @@ import EventOrderField from "./EventOrderField";
 import OrderSummary from "./OrderSummary";
 import DocumentRequestField from "./DocumentRequestField";
 import PaymentMethodField from "./PaymentMethodField";
+import MarketingConsentField from "./MarketingConsentField";
 import PrivacyConsentField from "./PrivacyConsentField";
 import ReceiveMethodField from "./ReceiveMethodField";
 import RecipientMessageField from "./RecipientMessageField";
@@ -125,6 +126,8 @@ export default function OrdererForm({
       <DocumentRequestField />
 
       <PrivacyConsentField />
+
+      <MarketingConsentField />
     </form>
   );
 }

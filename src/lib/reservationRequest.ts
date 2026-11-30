@@ -167,6 +167,7 @@ export function buildReservationRequest(
     documentBusinessNumber: wantsDocuments ? text(data, "documentBusinessNumber") : "",
     submittedAt: submittedAt.toISOString(),
     privacyAgreed: text(data, "privacyConsent") === "agree",
+    marketingAgreed: text(data, "marketingConsent") === "agree",
     locale,
   };
 }

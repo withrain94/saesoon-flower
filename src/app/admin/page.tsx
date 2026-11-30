@@ -106,6 +106,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          href="/admin/stats"
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
+        >
+          📊 고객 분석 (신규·재구매·경로·인기 상품)
+          <span className="text-sub">›</span>
+        </Link>
+        <Link
           href="/admin/photos"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >

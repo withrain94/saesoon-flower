@@ -849,6 +849,9 @@ export const en: Messages = {
     ],
     refusal: "You may refuse, but then we can't take your reservation online. Please call us or use Naver Booking instead.",
     policyLink: "Read the full privacy policy (Korean) ›",
+    marketingLabel: "[Optional] Get text messages about discounts and events",
+    marketingBody:
+      "We'll send Saesoon discount, event and anniversary news to the booker's phone by text. Data used: booker's name and phone, reservation date and items. Used until you withdraw consent (deleted 2 years after your last reservation). You can book without agreeing, and you can stop the messages anytime by telling the shop.",
   },
 
   submit: {

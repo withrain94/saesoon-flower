@@ -235,6 +235,7 @@ export default function ReservationDetail({
       <p className="px-1 pb-6 text-[12px] text-sub print:hidden">
         개인정보 수집·이용 동의{" "}
         {request.privacyAgreed ? `· ${formatAdminDateTime(request.submittedAt)}` : "기록 없음"}
+        {" · "}할인·이벤트 문자 수신 {request.marketingAgreed ? "동의" : "동의 안 함"}
       </p>
     </div>
   );

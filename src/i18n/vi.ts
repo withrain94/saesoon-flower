@@ -840,6 +840,9 @@ export const vi: Messages = {
     ],
     refusal: "Quý khách có thể từ chối, nhưng khi đó không thể đặt hoa trực tuyến. Vui lòng gọi điện hoặc dùng Naver Booking.",
     policyLink: "Xem toàn bộ chính sách bảo mật (tiếng Hàn) ›",
+    marketingLabel: "[Tùy chọn] Nhận tin nhắn về ưu đãi và sự kiện",
+    marketingBody:
+      "Chúng tôi sẽ gửi tin nhắn về ưu đãi, sự kiện và ngày kỷ niệm của Saesoon đến số điện thoại người đặt. Thông tin sử dụng: tên và số điện thoại người đặt, ngày đặt và sản phẩm. Sử dụng đến khi bạn rút lại đồng ý (xóa sau 2 năm kể từ lần đặt cuối). Không đồng ý vẫn đặt hoa được, và bạn có thể ngừng nhận bất cứ lúc nào bằng cách báo cho cửa hàng.",
   },
 
   submit: {

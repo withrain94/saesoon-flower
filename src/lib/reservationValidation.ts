@@ -263,6 +263,8 @@ export function validateReservationRequest(
       documentBusinessNumber,
       submittedAt: submittedAt.toISOString(),
       privacyAgreed: true,
+      // [선택] 광고 문자 동의 — 체크한 경우만 true
+      marketingAgreed: raw.marketingAgreed === true,
       locale,
     },
   };
