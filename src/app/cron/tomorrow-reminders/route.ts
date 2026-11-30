@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { autoDeliverOldReservations } from "@/server/autoStatus";
 import { getCronSecret } from "@/server/env";
-import { sendTomorrowReminderList } from "@/server/reminders";
+import { sendPurchaseCheckReminder, sendTomorrowReminderList } from "@/server/reminders";
 
 /**
  * 매일 저녁 "내일 예약 목록" 텔레그램 — Vercel Cron이 부름 (시간은 vercel.json, UTC 기준).
@@ -21,6 +21,11 @@ export async function GET(request: Request) {
   // 받는 날 2일 지난 예약 → 전달 완료. 10분마다 도는 자동 문자 실행에서도 하지만, 그쪽이 꺼져 있어도 하루 1번은 되게
   await autoDeliverOldReservations().catch((error) => {
     console.error("[cron] 자동 전달 완료 실패", error instanceof Error ? error.message : "unknown");
+  });
+
+  // 매달 11일이면 "지난달 매입 계산서 확인" 알림 (다른 날은 아무것도 안 함) — 실패해도 내일 예약 목록은 보냄
+  await sendPurchaseCheckReminder().catch((error) => {
+    console.error("[cron] 매입 계산서 확인 알림 실패", error instanceof Error ? error.message : "unknown");
   });
 
   try {

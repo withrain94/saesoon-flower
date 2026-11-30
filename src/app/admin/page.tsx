@@ -113,6 +113,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          href="/admin/purchase-invoices"
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
+        >
+          📥 매입 계산서 확인 (업체에 보낸 돈 ↔ 홈택스 계산서)
+          <span className="text-sub">›</span>
+        </Link>
+        <Link
           href="/admin/photos"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >

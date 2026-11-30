@@ -1,0 +1,301 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { strToU8, zipSync } from "fflate";
+import {
+  ALL_MONTHS,
+  buildInvoiceRequestText,
+  buildPurchaseCheckReminder,
+  invoiceDeadline,
+  buildPurchaseCheck,
+  emptyPurchaseRules,
+  guessSupplier,
+  paperKey,
+  parseAmount,
+  parseBankTable,
+  parseDateCell,
+  parseInvoiceTable,
+  payeeKey,
+  sanitizePurchaseRules,
+  type PurchaseRules,
+} from "@/lib/purchaseInvoices";
+import { parseDelimitedText, parseHtmlTable, readSpreadsheetBytes, UnreadableFileError } from "@/lib/spreadsheetRead";
+
+/** 11월·10월 계산서 발행 기한(12/10)이 지난 날 */
+const AFTER = "2026-12-20";
+
+const tsv = (rows: string[][]) => rows.map((r) => r.join("\t")).join("\n");
+
+// 홈택스 매입 계산서 목록 (한 줄 머리)
+const hometaxOneRow = tsv([
+  ["전자계산서 목록조회"],
+  ["작성일자", "승인번호", "발급일자", "공급자사업자등록번호", "종사업장번호", "상호", "대표자명", "공급받는자사업자등록번호", "상호", "대표자명", "합계금액", "공급가액", "품목명"],
+  ["2026-11-03", "20261103-41000000-aaaa", "2026-11-03", "123-45-67890", "", "(주)한빛꽃도매", "박도매", "102-16-53653", "새순", "김래인", "330,000", "330,000", "장미"],
+  ["2026-11-20", "20261120-41000000-bbbb", "2026-11-20", "123-45-67890", "", "(주)한빛꽃도매", "박도매", "102-16-53653", "새순", "김래인", "200,000", "200,000", "안개"],
+  ["2026-11-10", "20261110-41000000-cccc", "2026-11-10", "222-33-44444", "", "그린자재", "이자재", "102-16-53653", "새순", "김래인", "55,000", "50,000", "포장지"],
+  ["2026-10-28", "20261028-41000000-dddd", "2026-10-28", "333-44-55555", "", "꽃길농원", "최농원", "102-16-53653", "새순", "김래인", "90,000", "90,000", "호접난"],
+]);
+
+// 두 줄 머리 (위 "공급자" 합친 칸)
+const hometaxTwoRow = tsv([
+  ["작성일자", "승인번호", "공급자", "", "", "공급받는자", "", "합계금액", "공급가액", "세액"],
+  ["", "", "사업자등록번호", "상호", "대표자명", "사업자등록번호", "상호", "", "", ""],
+  ["20261105", "A1", "2223344444", "그린자재", "이자재", "1021653653", "새순", "11,000", "10,000", "1,000"],
+]);
+
+// 국민은행 모양 (보낸분/받는분)
+const kbBank = tsv([
+  ["거래내역조회"],
+  ["거래일시", "적요", "보낸분/받는분", "송금메모", "출금액(원)", "입금액(원)", "잔액(원)"],
+  ["2026.11.03 10:11:12", "인터넷", "한빛꽃도매", "", "330,000", "0", "1,000,000"],
+  ["2026.11.21 10:11:12", "모바일", "한빛꽃도매", "", "180,000", "0", "820,000"],
+  ["2026.11.11 09:00:00", "인터넷", "이자재", "", "55,000", "0", "765,000"],
+  ["2026.11.15 09:00:00", "인터넷", "정상가", "", "77,000", "0", "688,000"],
+  ["2026.11.25 09:00:00", "자동이체", "건물월세", "", "1,500,000", "0", "100,000"],
+  ["2026.11.26 09:00:00", "입금", "손님", "", "0", "70,000", "170,000"],
+]);
+
+describe("표 읽기 (lib/spreadsheetRead)", () => {
+  it("엑셀 복사(탭)·CSV(따옴표·쉼표)", () => {
+    assert.deepEqual(parseDelimitedText("a\tb\n1\t2\n"), [["a", "b"], ["1", "2"]]);
+    assert.deepEqual(parseDelimitedText('이름,금액\n"꽃, 도매","1,000"'), [["이름", "금액"], ["꽃, 도매", "1,000"]]);
+  });
+
+  it("HTML로 된 .xls (colspan 칸 맞춤)", () => {
+    const html = "<table><tr><th colspan=2>거래일시</th><th>출금</th></tr><tr><td>2026.11.01</td><td>x</td><td>1,000</td></tr></table>";
+    assert.deepEqual(parseHtmlTable(html), [["거래일시", "", "출금"], ["2026.11.01", "x", "1,000"]]);
+  });
+
+  it(".xlsx (공유 문자열·빈 칸 건너뜀)", () => {
+    const sheet = `<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="A2"><v>46329</v></c><c r="C2" t="inlineStr"><is><t>꽃&amp;잎</t></is></c></row></sheetData></worksheet>`;
+    const shared = `<sst><si><t>작성일자</t></si><si><r><t>상</t></r><r><t>호</t></r></si></sst>`;
+    const bytes = zipSync({ "xl/worksheets/sheet1.xml": strToU8(sheet), "xl/sharedStrings.xml": strToU8(shared) });
+    assert.deepEqual(readSpreadsheetBytes(bytes), [["작성일자", "", "상호"], ["46329", "", "꽃&잎"]]);
+  });
+
+  it("옛날 .xls는 안내 오류", () => {
+    assert.throws(() => readSpreadsheetBytes(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0])), UnreadableFileError);
+  });
+});
+
+describe("칸 값 읽기", () => {
+  it("날짜", () => {
+    assert.equal(parseDateCell("2026.11.03 14:22:10"), "2026-11-03");
+    assert.equal(parseDateCell("2026/1/3"), "2026-01-03");
+    assert.equal(parseDateCell("20261103"), "2026-11-03");
+    assert.equal(parseDateCell("2026년 11월 3일"), "2026-11-03");
+    assert.equal(parseDateCell("46329"), "2026-11-03");
+    assert.equal(parseDateCell("합계"), null);
+  });
+  it("금액", () => {
+    assert.equal(parseAmount("1,234,000원"), 1234000);
+    assert.equal(parseAmount("-5,000"), -5000);
+    assert.equal(parseAmount(""), null);
+  });
+});
+
+describe("홈택스 매입 계산서 표", () => {
+  it("한 줄 머리 — 공급자 칸(첫 번째 상호·등록번호)", () => {
+    const result = parseInvoiceTable(parseDelimitedText(hometaxOneRow));
+    assert.ok(result);
+    assert.equal(result.invoices.length, 4);
+    assert.equal(result.invoices[0].bizNo, "1234567890");
+    assert.equal(result.invoices[0].supplierName, "(주)한빛꽃도매");
+    assert.equal(result.invoices[0].ceoName, "박도매");
+    assert.equal(result.invoices[2].total, 55000);
+  });
+
+  it("두 줄 머리 + 합계금액", () => {
+    const result = parseInvoiceTable(parseDelimitedText(hometaxTwoRow));
+    assert.ok(result);
+    assert.deepEqual(
+      result.invoices.map((i) => [i.date, i.bizNo, i.supplierName, i.total]),
+      [["2026-11-05", "2223344444", "그린자재", 11000]],
+    );
+  });
+
+  it("우리 가게가 공급자인 줄(매출)은 뺌", () => {
+    const sales = tsv([
+      ["작성일자", "승인번호", "공급자사업자등록번호", "상호", "합계금액"],
+      ["2026-11-01", "S1", "102-16-53653", "새순", "100,000"],
+    ]);
+    const result = parseInvoiceTable(parseDelimitedText(sales));
+    assert.equal(result?.invoices.length, 0);
+    assert.equal(result?.skippedOwn, 1);
+  });
+
+  it("통장 표는 계산서 표가 아님", () => {
+    assert.equal(parseInvoiceTable(parseDelimitedText(kbBank)), null);
+  });
+});
+
+describe("통장 거래내역 표", () => {
+  it("출금만, 받는 분은 '보낸분/받는분' 칸 먼저", () => {
+    const result = parseBankTable(parseDelimitedText(kbBank));
+    assert.ok(result);
+    assert.equal(result.payments.length, 5);
+    assert.equal(result.payments[0].payee, "한빛꽃도매");
+    assert.equal(result.payments[0].amount, 330000);
+  });
+
+  it("구분(입금/출금) + 거래금액 모양", () => {
+    const table = parseDelimitedText(
+      tsv([
+        ["거래일자", "구분", "거래금액", "거래내용"],
+        ["2026-11-02", "출금", "10,000", "그린자재"],
+        ["2026-11-02", "입금", "20,000", "손님"],
+      ]),
+    );
+    const result = parseBankTable(table);
+    assert.deepEqual(result?.payments.map((p) => [p.payee, p.amount]), [["그린자재", 10000]]);
+  });
+
+  it("받는 분 칸을 직접 고르면 그 칸", () => {
+    const result = parseBankTable(parseDelimitedText(kbBank), 1);
+    assert.equal(result?.payments[0].payee, "인터넷");
+  });
+});
+
+describe("맞춰 보기", () => {
+  const invoices = parseInvoiceTable(parseDelimitedText(hometaxOneRow))!.invoices;
+  const payments = parseBankTable(parseDelimitedText(kbBank))!.payments;
+
+  it("자동 짝짓기 — 상호 일부·대표자 이름, 후보가 둘 이상이면 안 함", () => {
+    const suppliers = [
+      { bizNo: "1", name: "(주)한빛꽃도매", ceoName: "박도매" },
+      { bizNo: "2", name: "그린자재", ceoName: "이자재" },
+      { bizNo: "3", name: "그린자재 2호점", ceoName: "" },
+    ];
+    assert.equal(guessSupplier("한빛꽃도매", suppliers)?.bizNo, "1");
+    assert.equal(guessSupplier("이자재", suppliers)?.bizNo, "2");
+    assert.equal(guessSupplier("그린자재", suppliers), null);
+    assert.equal(guessSupplier("김", suppliers), null);
+  });
+
+  it("규칙 없이 — 받음/금액 다름/계산서만/누구인지 모름", () => {
+    const check = buildPurchaseCheck(invoices, payments, emptyPurchaseRules, AFTER);
+    assert.deepEqual(check.months, ["2026-11", "2026-10"]);
+    const nov = check.byMonth["2026-11"];
+    const byName = Object.fromEntries(nov.map((v) => [v.name, v]));
+    assert.equal(byName["(주)한빛꽃도매"].status, "diff"); // 510,000 보냄 vs 530,000 계산서
+    assert.equal(byName["(주)한빛꽃도매"].paid, 510000);
+    assert.equal(byName["(주)한빛꽃도매"].invoiced, 530000);
+    assert.equal(byName["그린자재"].status, "ok");
+    assert.equal(byName["그린자재"].payees[0].auto, true);
+    assert.equal(check.byMonth["2026-10"][0].status, "invoiceOnly");
+    assert.deepEqual(check.unknown.map((u) => u.payee), ["건물월세", "정상가"]);
+    assert.equal(nov[0].status, "diff"); // 문제 있는 것부터
+  });
+
+  it("규칙 — 계산서 필요 없음 / 계산서 없는 업체 → 빠짐 / 종이로 받음", () => {
+    const rules: PurchaseRules = {
+      payees: {
+        [payeeKey("건물월세")]: { kind: "ignore" },
+        [payeeKey("정상가")]: { kind: "vendor", bizNo: null, name: "정상가 리본" },
+      },
+      paper: {},
+      shift: {},
+    };
+    let check = buildPurchaseCheck(invoices, payments, rules, AFTER);
+    assert.equal(check.unknown.length, 0);
+    assert.equal(check.ignored[0].payee, "건물월세");
+    const missing = check.byMonth["2026-11"].find((v) => v.name === "정상가 리본");
+    assert.equal(missing?.status, "missing");
+    assert.equal(check.byMonth["2026-11"][0].status, "missing");
+
+    rules.paper[paperKey("2026-11", missing!.key)] = true;
+    check = buildPurchaseCheck(invoices, payments, rules, AFTER);
+    assert.equal(check.byMonth["2026-11"].find((v) => v.name === "정상가 리본")?.status, "paper");
+    // 전체 기간에서는 종이 표시가 달마다라 "없음"으로 남음
+    assert.equal(check.byMonth[ALL_MONTHS].find((v) => v.name === "정상가 리본")?.status, "missing");
+  });
+
+  it("같은 계산서·출금을 두 번 붙여넣어도 한 번만", () => {
+    const check = buildPurchaseCheck([...invoices, ...invoices], [...payments, ...payments], emptyPurchaseRules, AFTER);
+    assert.equal(check.byMonth["2026-11"].find((v) => v.name === "그린자재")?.paid, 55000);
+  });
+
+  it("저장된 규칙 정리", () => {
+    assert.deepEqual(
+      sanitizePurchaseRules({ payees: { a: { kind: "vendor", bizNo: "12", name: 3 }, b: { kind: "x" }, c: { kind: "ignore" } }, paper: { k: true, j: 1 } }),
+      { payees: { a: { kind: "vendor", bizNo: null, name: "" }, c: { kind: "ignore" } }, paper: { k: true }, shift: {} },
+    );
+  });
+});
+
+describe("발행 기한 · 다음 달 결제 · 요청 문구 · 매달 알림", () => {
+  const invoices = parseInvoiceTable(parseDelimitedText(hometaxOneRow))!.invoices;
+  const payments = parseBankTable(parseDelimitedText(kbBank))!.payments;
+  const rules = (): PurchaseRules => ({
+    payees: { [payeeKey("정상가")]: { kind: "vendor", bizNo: null, name: "정상가 리본" }, [payeeKey("건물월세")]: { kind: "ignore" } },
+    paper: {},
+    shift: {},
+  });
+
+  it("발행 기한 = 다음 달 10일 (12월 → 다음 해 1월)", () => {
+    assert.equal(invoiceDeadline("2026-11"), "2026-12-10");
+    assert.equal(invoiceDeadline("2026-12"), "2027-01-10");
+  });
+
+  it("기한(12/10) 전·당일엔 '기한 전', 다음 날부터 '계산서 없음'", () => {
+    const find = (today: string) =>
+      buildPurchaseCheck(invoices, payments, rules(), today).byMonth["2026-11"].find((v) => v.name === "정상가 리본")!;
+    assert.equal(find("2026-12-05").status, "waiting");
+    assert.equal(find("2026-12-05").deadline, "2026-12-10");
+    assert.equal(find("2026-12-10").status, "waiting");
+    assert.equal(find("2026-12-11").status, "missing");
+    // 계산서가 모자란 '금액 다름'도 기한 전엔 기다림, 계산서가 더 많은 건 그대로 '금액 다름'
+    const hanbit = (today: string) =>
+      buildPurchaseCheck(invoices, payments, rules(), today).byMonth["2026-11"].find((v) => v.name === "(주)한빛꽃도매")!;
+    assert.equal(hanbit("2026-12-05").status, "diff"); // 보냄 510,000 < 계산서 530,000
+  });
+
+  it("전체 기간 — 기한 전 달에 보낸 돈만큼만 모자라면 '기한 전'", () => {
+    const extra = [...payments, { id: "x", date: "2026-12-02", payee: "이자재", amount: 20000 }];
+    const all = (today: string) =>
+      buildPurchaseCheck(invoices, extra, rules(), today).byMonth[ALL_MONTHS].find((v) => v.name === "그린자재")!;
+    assert.equal(all("2026-12-20").status, "waiting"); // 12월분 20,000원은 1/10까지
+    assert.equal(all("2027-01-11").status, "diff");
+  });
+
+  it("다음 달 결제 업체 — 12월 초에 보낸 돈을 11월 계산서와 맞춤", () => {
+    const monthly = [
+      { id: "i1", date: "2026-11-30", bizNo: "5555555555", supplierName: "월말꽃도매", ceoName: "", total: 400000, item: "" },
+    ];
+    const paid = [{ id: "p1", date: "2026-12-03", payee: "월말꽃도매", amount: 400000 }];
+    const base = rules();
+    let check = buildPurchaseCheck(monthly, paid, base, "2027-01-20");
+    assert.equal(check.byMonth["2026-11"][0].status, "invoiceOnly");
+    assert.equal(check.byMonth["2026-12"][0].status, "missing");
+
+    base.shift["biz:5555555555"] = true;
+    check = buildPurchaseCheck(monthly, paid, base, "2027-01-20");
+    assert.deepEqual(check.months, ["2026-11"]);
+    const nov = check.byMonth["2026-11"][0];
+    assert.equal(nov.status, "ok");
+    assert.equal(nov.shifted, true);
+    assert.equal(nov.payments[0].forMonth, "2026-11");
+  });
+
+  it("요청 문구 — 계산서 없음·금액 다름만, 우리 상호·사업자번호·보낸 날짜와 금액", () => {
+    const check = buildPurchaseCheck(invoices, payments, rules(), AFTER);
+    const nov = check.byMonth["2026-11"];
+    const missing = buildInvoiceRequestText(nov.find((v) => v.name === "정상가 리본")!, "2026-11")!;
+    assert.ok(missing.includes("새순(사업자등록번호 102-16-53653)"), missing);
+    assert.match(missing, /11월 거래분 계산서가 홈택스에서 아직 확인되지 않아/);
+    assert.ok(missing.includes("11/15 77,000원 (합계 77,000원)"), missing);
+    const diff = buildInvoiceRequestText(nov.find((v) => v.name === "(주)한빛꽃도매")!, "2026-11")!;
+    assert.ok(diff.includes("계산서: 11/3 330,000원, 11/20 200,000원 (합계 530,000원)"), diff);
+    assert.match(diff, /계산서 금액이 더 많은데/);
+    assert.equal(buildInvoiceRequestText(nov.find((v) => v.name === "그린자재")!, "2026-11"), null);
+  });
+
+  it("매달 11일에만 텔레그램 알림", () => {
+    const text = buildPurchaseCheckReminder("2026-12-11", "https://x/admin/purchase-invoices")!;
+    assert.match(text, /2026년 11월 매입 계산서 확인할 때예요/);
+    assert.ok(text.includes("발행 기한(12/10)이 지났어요"), text);
+    assert.ok(text.endsWith("https://x/admin/purchase-invoices"), text);
+    assert.match(buildPurchaseCheckReminder("2027-01-11", null)!, /2026년 12월/);
+    assert.equal(buildPurchaseCheckReminder("2026-12-10", null), null);
+    assert.equal(buildPurchaseCheckReminder("2026-12-12", null), null);
+  });
+});
