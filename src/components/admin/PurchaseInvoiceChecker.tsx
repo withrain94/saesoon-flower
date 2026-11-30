@@ -18,6 +18,7 @@ import {
   type PurchaseRules,
   type UnknownPayee,
 } from "@/lib/purchaseInvoices";
+import { readBankPdf } from "@/components/admin/readPdfTable";
 import { readSpreadsheetBytes, parseDelimitedText, UnreadableFileError, type Table } from "@/lib/spreadsheetRead";
 import { savePaperReceived, savePayeeRule, saveVendorShift, type PurchaseRulesResult } from "@/server/actions/purchaseInvoices";
 
@@ -71,7 +72,9 @@ export default function PurchaseInvoiceChecker({ initialRules, today }: { initia
     const errors: string[] = [];
     for (const file of Array.from(files)) {
       try {
-        items.push({ name: file.name, table: readSpreadsheetBytes(new Uint8Array(await file.arrayBuffer())) });
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const isPdf = bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // "%PDF"
+        items.push({ name: file.name, table: isPdf ? await readBankPdf(bytes) : readSpreadsheetBytes(bytes) });
       } catch (error) {
         errors.push(`${file.name}: ${error instanceof UnreadableFileError ? error.message : "파일을 읽지 못했어요."}`);
       }
@@ -136,16 +139,16 @@ export default function PurchaseInvoiceChecker({ initialRules, today }: { initia
             <b>계산서(면세, 꽃)</b>와 <b>세금계산서(과세, 자재 등)</b> 두 가지 다
           </li>
           <li>
-            <b>인터넷뱅킹</b> → 사업자 통장 거래내역 → 같은 기간 → 엑셀 내려받기
+            <b>인터넷뱅킹</b> → 사업자 통장 거래내역 → 같은 기간 → 엑셀 내려받기 (농협은 거래내역 <b>PDF</b>도 돼요)
           </li>
           <li>파일을 아래에 한꺼번에 올리세요. 어느 파일이 계산서이고 어느 파일이 통장인지는 알아서 구분해요.</li>
         </ol>
         <label className="mt-2.5 flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-field px-3 py-4 text-[14px] font-semibold text-brand-dark transition hover:border-brand">
-          📂 파일 올리기 (여러 개 가능 · .xlsx .xls .csv)
+          📂 파일 올리기 (여러 개 가능 · .xlsx .xls .csv · 통장 .pdf)
           <input
             type="file"
             multiple
-            accept=".xlsx,.xls,.csv,.txt,.html"
+            accept=".xlsx,.xls,.csv,.txt,.html,.pdf"
             className="sr-only"
             onChange={(event) => {
               void onFiles(event.target.files);

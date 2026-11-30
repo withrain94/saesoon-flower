@@ -17,7 +17,7 @@ npm test       # 핵심 규칙 자동 검사 (tests/ — 예약 가능 시간·�
 ```
 src/
 ├─ app/                      페이지 진입점 (page.tsx, layout.tsx, globals.css) · privacy/ 개인정보 처리방침 · guide/[slug] 구글 검색용 주제별 소개 페이지(내용 data/guidePages, 한국어) · photo/[id] 손님이 문자 링크로 보는 완성 사진 · robots.ts·sitemap.ts · check/ 손님 예약 조회·취소 · documents/pdf/ 서류 PDF 다운로드(POST) · cron/tomorrow-reminders/ 매일 저녁 내일 예약 목록(Vercel Cron, vercel.json)
-│  └─ admin/                 관리자 페이지 — login / 목록(page.tsx, ?status= 필터) / [id] 상세 / cash-receipts 현금영수증 신청 내역(접수 달별, ?month=, 발급 완료 체크 — lib/cashReceipts) / photos 사진 관리(올리기·지우기·순서·대표 — lib/sitePhotos) / purchase-invoices 매입 계산서 확인(통장 출금 ↔ 홈택스 매입 계산서, lib/purchaseInvoices·lib/spreadsheetRead, 짝 규칙은 server/purchaseRules)
+│  └─ admin/                 관리자 페이지 — login / 목록(page.tsx, ?status= 필터) / [id] 상세 / cash-receipts 현금영수증 신청 내역(접수 달별, ?month=, 발급 완료 체크 — lib/cashReceipts) / photos 사진 관리(올리기·지우기·순서·대표 — lib/sitePhotos) / purchase-invoices 매입 계산서 확인(통장 출금 ↔ 홈택스 매입 계산서, lib/purchaseInvoices·lib/spreadsheetRead·lib/pdfTable(통장 PDF — 브라우저에서 components/admin/readPdfTable이 pdfjs로 읽음), 짝 규칙은 server/purchaseRules)
 ├─ proxy.ts                  /admin 요청마다 로그인 세션 갱신 (Next 16: middleware → proxy)
 ├─ components/
 │  ├─ lookup/                손님 예약 조회·취소 — ReservationLookup(예약자 이름+연락처), LookupResultList(여러 건이면 목록), LookupReservationDetails, LookupCancelPanel(입금 전 취소 / 입금 후 환불 계좌 받고 취소 요청), LookupRecipientEditPanel(받는 분 정보 고치기)
