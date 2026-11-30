@@ -103,7 +103,7 @@ export default function NaverExcelCheck() {
           name="password"
           type="password"
           autoComplete="off"
-          placeholder="엑셀 비밀번호 (내려받을 때 정한 것)"
+          placeholder="엑셀 비밀번호 — 늘 같은 비밀번호면 비워 두세요"
           aria-label="엑셀 비밀번호"
           className={inputClass}
         />

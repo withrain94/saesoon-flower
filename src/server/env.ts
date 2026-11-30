@@ -99,3 +99,8 @@ export function getSmsGateEnv() {
   if (!username || !password) return null;
   return { username, password };
 }
+
+/** 네이버 "예약자 관리" 엑셀 비밀번호 (매번 같음 — 2026-11-30 사용자). 관리자 화면 비밀번호 칸을 비우면 이 값으로 엶. 없으면 null */
+export function getNaverExcelPassword() {
+  return process.env.NAVER_EXCEL_PASSWORD?.trim() || null;
+}

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { buildNaverReservationRequest, type NaverDraft } from "@/lib/naverBooking";
 import { compareNaverExcel, groupNaverExcelRows, type NaverExcelCheck } from "@/lib/naverExcel";
 import { requireAdmin } from "../auth";
+import { getNaverExcelPassword } from "../env";
 import { syncReservationToNotionById } from "../notion";
 import { readNaverExcel } from "../naverExcel";
 import {
@@ -66,7 +67,8 @@ const EXCEL_ERRORS: Record<string, string> = {
 export async function checkNaverExcel(formData: FormData): Promise<NaverExcelCheckResult> {
   await requireAdmin();
   const file = formData.get("file");
-  const password = String(formData.get("password") ?? "");
+  // 칸을 비우면 저장해 둔 비밀번호(NAVER_EXCEL_PASSWORD)로
+  const password = String(formData.get("password") ?? "").trim() || getNaverExcelPassword() || "";
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: "엑셀 파일을 골라 주세요." };
   if (file.size > 2_500_000) return { ok: false, error: "파일이 너무 커요. 기간을 나눠서 내려받아 주세요." };
 
