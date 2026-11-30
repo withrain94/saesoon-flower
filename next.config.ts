@@ -38,7 +38,7 @@ const nextConfig: NextConfig = {
     ];
   },
   outputFileTracingIncludes: {
-    "/**": ["./src/server/documentPdf/fonts/*.ttf", "./public/documents/*.png"],
+    "/**": ["./src/server/documentPdf/fonts/*.ttf", "./public/documents/*.png", "./src/server/cashReceiptTemplate/*.xlsx"],
   },
 };
 
