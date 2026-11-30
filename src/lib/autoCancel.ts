@@ -1,0 +1,99 @@
+import { addDaysToKey } from "@/lib/date";
+import { getSlotHour, toNowInTimeZone } from "@/lib/time";
+import type { StoredReservation } from "@/types/reservation";
+
+/**
+ * 입금 안 된 계좌이체 예약 자동 취소 (2026-11-30 사용자 요청) — 규칙만. 실행은 server/autoCancel (10분마다 cron/auto-sms).
+ * 사용자 결정: 접수 후 24시간 + 받는 시간이 가까우면 받는 시간 3시간 전까지로 당김 / 계좌이체만 / 기능을 켠 뒤 들어온 예약부터.
+ * 취소 3시간 전 예약자에게 입금 안내 문자, 취소 뒤 취소 안내 문자(lib/autoSms).
+ * 입금 기한이 밤(0~10시)에 걸리면 아침 10시로 미룸 (안내 문자가 밤에 못 가므로) — 10시면 받는 시간에 너무 가까우면 전날 밤 11시로.
+ * 빼는 예약: 토스 온라인 결제(토스 입금 기한이 따로 있음)·네이버·매장 예약(📞)·손님 취소 요청 중
+ */
+
+/** 이때부터 접수된 예약만 자동 취소 (그 전 예약은 매장이 직접 확인 — 사용자 선택) */
+export const AUTO_CANCEL_START = "2026-11-30T11:00:00+09:00";
+
+/** 접수 후 입금 기한 */
+export const PAYMENT_DEADLINE_HOURS = 24;
+/** 받는 시간 이만큼 전에는 입금이 돼 있어야 함 (만들 시간) */
+export const DEADLINE_BEFORE_RECEIVE_HOURS = 3;
+/** 입금 안내 문자 — 기한 이만큼 전 */
+export const PAYMENT_REMINDER_BEFORE_HOURS = 3;
+/** 접수하고 적어도 이만큼은 기다림 (당일 예약 등 기한이 너무 짧을 때) */
+const MIN_WAIT_HOURS = 1;
+
+/** 자동 취소한 예약의 매장 메모 첫 글자 — 취소 안내 문자를 "자동 취소" 문구로 고를 때도 씀 */
+export const AUTO_CANCEL_MEMO_MARK = "⏰ 입금 기한이 지나 자동 취소";
+
+/** 매장 예약 넣기로 넣은 예약 (server/actions/store 의 매장 메모) */
+const STORE_MEMO_MARK = "📞 매장 예약";
+
+const HOUR = 60 * 60 * 1000;
+
+export type AutoCancelReservation = Pick<StoredReservation, "createdAt" | "status" | "request"> &
+  Partial<Pick<StoredReservation, "adminMemo" | "cancelRequest">>;
+
+function kst(dateKey: string, hour: number) {
+  return new Date(`${dateKey}T${String(hour).padStart(2, "0")}:00:00+09:00`);
+}
+
+/** 자동 취소 대상 — 기능 켠 뒤 접수된, 입금 전, 계좌이체(토스 아님) 손님 신청 */
+export function isAutoCancelTarget(reservation: AutoCancelReservation) {
+  const { request } = reservation;
+  return (
+    reservation.status === "received" &&
+    request.paymentMethod === "bank" &&
+    !request.tossPayment &&
+    !request.naver &&
+    !reservation.cancelRequest &&
+    !(reservation.adminMemo ?? "").startsWith(STORE_MEMO_MARK) &&
+    new Date(reservation.createdAt) >= new Date(AUTO_CANCEL_START)
+  );
+}
+
+/** 입금 기한 (이 시각이 되면 자동 취소) */
+export function paymentDeadline(reservation: AutoCancelReservation): Date {
+  const created = new Date(reservation.createdAt).getTime();
+  const at = kst(reservation.request.date, getSlotHour(reservation.request.time)).getTime();
+  let deadline = Math.min(created + PAYMENT_DEADLINE_HOURS * HOUR, at - DEADLINE_BEFORE_RECEIVE_HOURS * HOUR);
+
+  // 밤 0시~아침 10시 → 그날 아침 10시 (받는 시간 1시간 전보다 늦으면 전날 밤 11시)
+  const local = toNowInTimeZone(new Date(deadline));
+  if (local.minutes < 10 * 60) {
+    const ten = kst(local.dateKey, 10).getTime();
+    deadline = ten <= at - HOUR ? ten : kst(addDaysToKey(local.dateKey, -1), 23).getTime();
+  }
+  return new Date(Math.max(deadline, created + MIN_WAIT_HOURS * HOUR));
+}
+
+/** 입금 안내 문자를 보낼 때 — 기한 3시간 전부터 기한까지 (접수가 그보다 늦으면 접수하자마자) */
+export function paymentReminderWindow(reservation: AutoCancelReservation) {
+  const deadline = paymentDeadline(reservation);
+  const from = Math.max(new Date(reservation.createdAt).getTime(), deadline.getTime() - PAYMENT_REMINDER_BEFORE_HOURS * HOUR);
+  return { from: new Date(from), until: deadline };
+}
+
+/** 지금 자동 취소할 예약인가 */
+export function shouldAutoCancel(reservation: AutoCancelReservation, now: Date) {
+  return isAutoCancelTarget(reservation) && now >= paymentDeadline(reservation);
+}
+
+/** "12/1 오후 2시" · "12/1 오후 2시 30분" (문자·메모용, 한국 시각) */
+export function formatDeadline(deadline: Date) {
+  const { dateKey, minutes } = toNowInTimeZone(deadline);
+  const [, month, day] = dateKey.split("-").map(Number);
+  const hour = Math.floor(minutes / 60);
+  const minute = minutes % 60;
+  const hourText = hour < 12 ? `오전 ${hour === 0 ? 12 : hour}시` : `오후 ${hour === 12 ? 12 : hour - 12}시`;
+  return `${month}/${day} ${hourText}${minute ? ` ${minute}분` : ""}`;
+}
+
+/** 자동 취소 때 매장 메모에 붙이는 줄 */
+export function autoCancelMemoLine(reservation: AutoCancelReservation) {
+  return `${AUTO_CANCEL_MEMO_MARK} (기한 ${formatDeadline(paymentDeadline(reservation))})`;
+}
+
+/** 자동 취소된 예약인가 (매장 메모로 알아봄) */
+export function wasAutoCanceled(reservation: AutoCancelReservation) {
+  return reservation.status === "canceled" && (reservation.adminMemo ?? "").includes(AUTO_CANCEL_MEMO_MARK);
+}

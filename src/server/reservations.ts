@@ -2,6 +2,7 @@ import "server-only";
 
 import { getEventOn } from "@/data/events";
 import { isReservationStatus } from "@/data/reservationStatus";
+import { AUTO_CANCEL_START } from "@/lib/autoCancel";
 import type {
   CancelRequest,
   ReservationDelivery,
@@ -170,7 +171,7 @@ export async function listAutoSmsReservations(
   paidSince: Date,
 ): Promise<(StoredReservation & { updatedAt: string })[]> {
   const client = createDatabaseClient();
-  const [upcoming, canceled, paid] = await Promise.all([
+  const [upcoming, canceled, paid, unpaid] = await Promise.all([
     client.from(TABLE).select(COLUMNS).in("reservation_date", dateKeys).neq("status", "canceled").limit(1000),
     client.from(TABLE).select(COLUMNS).eq("status", "canceled").gte("updated_at", canceledSince.toISOString()).limit(200),
     client
@@ -180,12 +181,18 @@ export async function listAutoSmsReservations(
       .gte("reservation_date", dateKeys[0])
       .gte("updated_at", paidSince.toISOString())
       .limit(500),
+    listUnpaidSince(AUTO_CANCEL_START),
   ]);
   if (upcoming.error) throw upcoming.error;
   if (canceled.error) throw canceled.error;
   if (paid.error) throw paid.error;
   const seen = new Set<string>();
-  return [...(upcoming.data as ReservationRow[]), ...(canceled.data as ReservationRow[]), ...(paid.data as ReservationRow[])]
+  return [
+    ...(upcoming.data as ReservationRow[]),
+    ...(canceled.data as ReservationRow[]),
+    ...(paid.data as ReservationRow[]),
+    ...unpaid,
+  ]
     .filter((row) => {
       if (seen.has(row.id)) return false;
       seen.add(row.id);
@@ -195,6 +202,38 @@ export async function listAutoSmsReservations(
       ...fromRow(row),
       updatedAt: row.updated_at ?? row.created_at,
     }));
+}
+
+/** since 뒤에 접수된 "접수"(입금 전) 예약 — 입금 기한 안내·자동 취소(lib/autoCancel)용 */
+async function listUnpaidSince(since: string): Promise<ReservationRow[]> {
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .select(COLUMNS)
+    .eq("status", "received")
+    .gte("created_at", since)
+    .limit(500);
+  if (error) throw error;
+  return data as ReservationRow[];
+}
+
+/** 입금 기한 확인용 "접수" 예약 (기능 켠 뒤 접수분). 호출하는 쪽(app/cron)이 CRON_SECRET을 먼저 확인 */
+export async function listUnpaidReservations(): Promise<StoredReservation[]> {
+  return (await listUnpaidSince(AUTO_CANCEL_START)).map(fromRow);
+}
+
+/**
+ * 입금 기한이 지난 예약 자동 취소 — 그사이 입금 확인됐거나(상태가 바뀜) 손님이 취소 요청했으면 안 바꾸고 false
+ */
+export async function autoCancelUnpaidReservation(id: string, adminMemo: string): Promise<boolean> {
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .update({ status: "canceled", admin_memo: adminMemo, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "received")
+    .is("cancel_request", null)
+    .select("id");
+  if (error) throw error;
+  return data.length > 0;
 }
 
 /**

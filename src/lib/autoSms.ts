@@ -1,6 +1,8 @@
 import { getEventOn } from "@/data/events";
-import { businessInfo, storeContact } from "@/data/shop";
+import { bankAccount, businessInfo, storeContact } from "@/data/shop";
 import { BOOKING_SITE_URL } from "@/data/siteAddress";
+import { ko } from "@/i18n/ko";
+import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWindow, wasAutoCanceled } from "@/lib/autoCancel";
 import { addDaysToKey } from "@/lib/date";
 import { completionPhotoPageUrl, toSmsPhoneNumber } from "@/lib/ordererSms";
 import { getSlotHour, toNowInTimeZone } from "@/lib/time";
@@ -32,7 +34,9 @@ export type AutoSmsKind =
   /** 예약 취소 — 예약자에게 */
   | "canceled"
   /** 입금·결제 확인 — 예약자에게 (2026-11-26 사용자 요청, 예약 조회 링크 포함) */
-  | "paymentConfirmed";
+  | "paymentConfirmed"
+  /** 입금 전 계좌이체 — 입금 기한 3시간 전, 예약자에게 (2026-11-30 사용자 요청, 기한은 lib/autoCancel) */
+  | "paymentReminder";
 
 export type AutoSms = {
   kind: AutoSmsKind;
@@ -69,7 +73,7 @@ export const CANCEL_NOTICE_HOURS = 24;
 const INSTITUTE_DELIVERY_TIME = "08:00";
 
 export type AutoSmsReservation = Pick<StoredReservation, "id" | "createdAt" | "status" | "request" | "reminderSentAt"> &
-  Partial<Pick<StoredReservation, "cancelRequest" | "payment">> & {
+  Partial<Pick<StoredReservation, "cancelRequest" | "payment" | "adminMemo">> & {
     /** 마지막으로 바뀐 시각 — 취소 문자용 */
     updatedAt: string;
     /** 취소 전에 입금 확인 문자가 나갔는지 (서버가 auto_sms_log로 채움) — 입금된 예약 = 환불한 예약 */
@@ -165,6 +169,17 @@ export const autoSmsText = {
 예약 조회: ${BOOKING_SITE_URL}/check
 감사합니다.`;
   },
+  paymentReminder: (ordererName: string, dateKey: string, time: string, receipt: string, amount: number, deadline: string) => {
+    const [, month, day] = dateKey.split("-").map(Number);
+    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) 입금이 아직 확인되지 않았어요. ${deadline}까지 입금이 확인되지 않으면 예약이 자동 취소됩니다.
+입금 계좌: ${ko.bankCard.bank} ${bankAccount.number} ${bankAccount.holder}
+금액: ${amount.toLocaleString("ko-KR")}원
+이미 입금하셨다면 ${businessInfo.phone}으로 알려 주세요.`;
+  },
+  autoCanceled: (ordererName: string, dateKey: string, time: string, receipt: string, deadline: string) => {
+    const [, month, day] = dateKey.split("-").map(Number);
+    return `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt})은 입금 기한(${deadline})까지 입금이 확인되지 않아 자동 취소되었습니다. 다시 예약하시려면 ${BOOKING_SITE_URL} 문의: ${businessInfo.phone}`;
+  },
   canceled: (ordererName: string, dateKey: string, time: string, receipt: string, refunded: boolean) => {
     const [, month, day] = dateKey.split("-").map(Number);
     const done = refunded ? "취소가 완료되었습니다. 환불도 완료되었습니다." : "취소가 완료되었습니다.";
@@ -200,18 +215,44 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
       plans.push({
         kind: "canceled",
         phoneNumber: orderer,
-        text: autoSmsText.canceled(
-          request.ordererName,
-          request.date,
-          request.time,
-          reservation.id.slice(0, 8).toUpperCase(),
-          wasPaidBeforeCancel(reservation),
-        ),
+        text: wasAutoCanceled(reservation)
+          ? autoSmsText.autoCanceled(
+              request.ordererName,
+              request.date,
+              request.time,
+              reservation.id.slice(0, 8).toUpperCase(),
+              formatDeadline(paymentDeadline(reservation)),
+            )
+          : autoSmsText.canceled(
+              request.ordererName,
+              request.date,
+              request.time,
+              reservation.id.slice(0, 8).toUpperCase(),
+              wasPaidBeforeCancel(reservation),
+            ),
         withPhoto: false,
         window: { from: canceledAt, until: new Date(canceledAt.getTime() + CANCEL_NOTICE_HOURS * HOUR) },
       });
     }
     return plans;
+  }
+
+  // 입금 전 계좌이체 예약 — 입금 기한 3시간 전 안내 (기한이 지나면 server/autoCancel이 취소, 2026-11-30 사용자 요청)
+  if (orderer && isAutoCancelTarget(reservation)) {
+    plans.push({
+      kind: "paymentReminder",
+      phoneNumber: orderer,
+      text: autoSmsText.paymentReminder(
+        request.ordererName,
+        request.date,
+        request.time,
+        reservation.id.slice(0, 8).toUpperCase(),
+        request.totalPrice,
+        formatDeadline(paymentDeadline(reservation)),
+      ),
+      withPhoto: false,
+      window: paymentReminderWindow(reservation),
+    });
   }
   if (!PAID_STATUSES.includes(reservation.status)) return plans;
 
@@ -359,4 +400,5 @@ export const autoSmsKindLabel: Record<AutoSmsKind, string> = {
   recipientPhoneMissing: "받는 분 연락처 요청(예약자)",
   canceled: "취소·환불 완료 안내(예약자)",
   paymentConfirmed: "입금·결제 확인 안내(예약자)",
+  paymentReminder: "입금 기한 안내 — 아직 입금 확인 전(예약자)",
 };

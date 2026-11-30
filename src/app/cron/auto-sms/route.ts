@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { autoCancelUnpaidReservations } from "@/server/autoCancel";
 import { sendDueAutoSms } from "@/server/autoSms";
 import { autoDeliverOldReservations } from "@/server/autoStatus";
 import { getCronSecret } from "@/server/env";
@@ -23,6 +24,11 @@ export async function GET(request: Request) {
   // 받는 날 2일 지난 예약 → 전달 완료 (문자와 따로 — 실패해도 문자는 보냄)
   await autoDeliverOldReservations().catch((error) => {
     console.error("[cron] 자동 전달 완료 실패", error instanceof Error ? error.message : "unknown");
+  });
+
+  // 입금 기한 지난 계좌이체 예약 → 자동 취소 (문자보다 먼저 — 같은 실행에서 취소 안내 문자가 나감)
+  await autoCancelUnpaidReservations().catch((error) => {
+    console.error("[cron] 자동 취소 실패", error instanceof Error ? error.message : "unknown");
   });
 
   try {

@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { allProducts } from "@/data/products";
+import {
+  autoCancelMemoLine,
+  formatDeadline,
+  isAutoCancelTarget,
+  paymentDeadline,
+  paymentReminderWindow,
+  shouldAutoCancel,
+} from "@/lib/autoCancel";
+import { getDueAutoSms, type AutoSmsReservation } from "@/lib/autoSms";
+import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
+
+const bouquet = allProducts.find((product) => product.category === "bouquet")!;
+
+function reservation({
+  date,
+  time,
+  createdAt,
+  status = "received",
+  paymentMethod = "bank",
+  adminMemo = "",
+  extra = {},
+}: {
+  date: string;
+  time: string;
+  createdAt: string;
+  status?: ReservationStatus;
+  paymentMethod?: ReservationRequest["paymentMethod"];
+  adminMemo?: string;
+  extra?: Partial<ReservationRequest>;
+}): AutoSmsReservation {
+  const request = {
+    items: [{ productId: bouquet.id, category: bouquet.category, price: bouquet.price, quantity: 1 }],
+    deliveries: [],
+    chocolates: [],
+    totalQuantity: 1,
+    totalPrice: 62000,
+    date,
+    time,
+    ordererName: "홍길동",
+    ordererPhone: "010-1111-2222",
+    color: "auto",
+    colorOther: "",
+    receiveMethod: "pickup",
+    forEvent: false,
+    orchidDelivery: null,
+    paymentMethod,
+    cardKind: "keyin",
+    tossPayment: false,
+    paypalEmail: "",
+    paypalAmount: 0,
+    cashReceiptType: "none",
+    cashReceiptNumber: "",
+    cardPayer: "same",
+    cardPayerContact: "",
+    documents: [],
+    documentCompany: "",
+    documentBusinessNumber: "",
+    submittedAt: createdAt,
+    privacyAgreed: true,
+    locale: "ko",
+    ...extra,
+  } as ReservationRequest;
+  return { id: "5d7bbc7e-1111-2222-3333-444455556666", createdAt, updatedAt: createdAt, status, request, reminderSentAt: null, adminMemo };
+}
+
+const kst = (iso: string) => new Date(`${iso}+09:00`);
+const deadlineOf = (r: AutoSmsReservation) => formatDeadline(paymentDeadline(r));
+
+describe("입금 안 된 계좌이체 자동 취소 (lib/autoCancel)", () => {
+  it("기본 — 접수 후 24시간, 안내는 3시간 전", () => {
+    const r = reservation({ date: "2026-12-09", time: "14:00", createdAt: "2026-12-07T14:00:00+09:00" });
+    assert.equal(deadlineOf(r), "12/8 오후 2시");
+    assert.deepEqual(paymentReminderWindow(r).from, kst("2026-12-08T11:00:00"));
+    assert.equal(shouldAutoCancel(r, kst("2026-12-08T13:59:00")), false);
+    assert.equal(shouldAutoCancel(r, kst("2026-12-08T14:00:00")), true);
+  });
+
+  it("받는 시간이 가까우면 받는 시간 3시간 전 (당일 예약은 바로 안내)", () => {
+    const r = reservation({ date: "2026-12-07", time: "15:00", createdAt: "2026-12-07T09:00:00+09:00" });
+    assert.equal(deadlineOf(r), "12/7 오후 12시");
+    assert.deepEqual(paymentReminderWindow(r).from, kst("2026-12-07T09:00:00"));
+  });
+
+  it("기한이 밤~아침 10시 전이면 아침 10시로", () => {
+    const r = reservation({ date: "2026-12-10", time: "15:00", createdAt: "2026-12-07T01:00:00+09:00" });
+    assert.equal(deadlineOf(r), "12/8 오전 10시");
+    assert.deepEqual(paymentReminderWindow(r).from, kst("2026-12-08T07:00:00"));
+  });
+
+  it("다음날 오후 1시 예약을 전날 오후 4시에 — 받는 시간 3시간 전(오전 10시)", () => {
+    const r = reservation({ date: "2026-12-08", time: "13:00", createdAt: "2026-12-07T16:00:00+09:00" });
+    assert.equal(deadlineOf(r), "12/8 오전 10시");
+  });
+
+  it("다음날 오전 10시 예약을 밤 10시 반에 — 아침 10시는 너무 늦어 전날 밤(접수 1시간 뒤)", () => {
+    const r = reservation({ date: "2026-12-08", time: "10:00", createdAt: "2026-12-07T22:30:00+09:00" });
+    assert.equal(deadlineOf(r), "12/7 오후 11시 30분");
+  });
+
+  it("대상 아님 — 카드·PayPal·토스·네이버·매장 예약·취소 요청·입금 확인·기능 켜기 전 접수", () => {
+    const base = { date: "2026-12-09", time: "14:00", createdAt: "2026-12-07T14:00:00+09:00" };
+    assert.equal(isAutoCancelTarget(reservation(base)), true);
+    assert.equal(isAutoCancelTarget(reservation({ ...base, paymentMethod: "card" })), false);
+    assert.equal(isAutoCancelTarget(reservation({ ...base, paymentMethod: "paypal" })), false);
+    assert.equal(isAutoCancelTarget(reservation({ ...base, extra: { tossPayment: true } })), false);
+    assert.equal(
+      isAutoCancelTarget(reservation({ ...base, extra: { naver: { bookingNumber: "1", paidAmount: 0, paymentLabel: "", requestNote: "" } } })),
+      false,
+    );
+    assert.equal(isAutoCancelTarget(reservation({ ...base, adminMemo: "📞 매장 예약 (관리자가 넣음)" })), false);
+    assert.equal(
+      isAutoCancelTarget({ ...reservation(base), cancelRequest: { requestedAt: "", paid: true, refundBank: "", refundAccount: "", refundHolder: "" } }),
+      false,
+    );
+    assert.equal(isAutoCancelTarget(reservation({ ...base, status: "confirmed" })), false);
+    assert.equal(isAutoCancelTarget(reservation({ ...base, createdAt: "2026-11-29T14:00:00+09:00" })), false);
+  });
+
+  it("문자 — 기한 3시간 전 입금 안내(계좌·금액), 취소 뒤 자동 취소 안내", () => {
+    const r = reservation({ date: "2026-12-09", time: "14:00", createdAt: "2026-12-07T14:00:00+09:00" });
+    assert.deepEqual(getDueAutoSms(r, kst("2026-12-08T10:50:00")).map((sms) => sms.kind), []);
+    const reminder = getDueAutoSms(r, kst("2026-12-08T11:00:00"));
+    assert.deepEqual(reminder.map((sms) => sms.kind), ["paymentReminder"]);
+    assert.match(reminder[0].text, /12\/9 오후 2시 예약\(접수번호 5D7BBC7E\) 입금이 아직 확인되지 않았어요\. 12\/8 오후 2시까지/);
+    assert.match(reminder[0].text, /입금 계좌: 농협 302-0690-4409-61 김래인\n금액: 62,000원/);
+
+    const canceled = { ...r, status: "canceled" as const, adminMemo: autoCancelMemoLine(r), updatedAt: "2026-12-08T14:00:00+09:00" };
+    const notice = getDueAutoSms(canceled, kst("2026-12-08T14:10:00"));
+    assert.deepEqual(notice.map((sms) => sms.kind), ["canceled"]);
+    assert.match(notice[0].text, /입금 기한\(12\/8 오후 2시\)까지 입금이 확인되지 않아 자동 취소되었습니다/);
+    // 매장이 직접 취소한 건 예전 취소 문구
+    const manual = { ...canceled, adminMemo: "" };
+    assert.match(getDueAutoSms(manual, kst("2026-12-08T14:10:00"))[0].text, /취소가 완료되었습니다/);
+  });
+});
