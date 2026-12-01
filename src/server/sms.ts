@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { GatewayMessageSummary } from "@/lib/smsGateHealth";
 import { getSmsGateEnv } from "./env";
 
 /**
@@ -108,4 +109,30 @@ export async function sendSms({
     }
   }
   return { state: "pending" };
+}
+
+/**
+ * 최근 문자 목록 + 폰 마지막 연결 시각 — 폰이 멈췄는지 살필 때 (server/smsHealth.ts).
+ * 설정이 없거나 문자 서버에 못 닿으면 null
+ */
+export async function getSmsGateStatus(limit = 30): Promise<{ messages: GatewayMessageSummary[]; lastSeen: Date | null } | null> {
+  const env = getSmsGateEnv();
+  if (!env) return null;
+  const headers = { Authorization: authHeader(env.username, env.password) };
+  try {
+    const [messagesResponse, devicesResponse] = await Promise.all([
+      fetch(`${API}?limit=${limit}`, { headers, cache: "no-store" }),
+      fetch(API.replace(/messages$/, "devices"), { headers, cache: "no-store" }),
+    ]);
+    if (!messagesResponse.ok) return null;
+    const messages = (await messagesResponse.json()) as GatewayMessageSummary[];
+    const devices = devicesResponse.ok ? ((await devicesResponse.json()) as { lastSeen?: string }[]) : [];
+    const seen = devices
+      .map((device) => (device.lastSeen ? new Date(device.lastSeen) : null))
+      .filter((time): time is Date => time !== null && !Number.isNaN(time.getTime()))
+      .sort((a, b) => b.getTime() - a.getTime())[0];
+    return { messages: Array.isArray(messages) ? messages : [], lastSeen: seen ?? null };
+  } catch {
+    return null;
+  }
 }

@@ -3,6 +3,7 @@ import { autoCancelUnpaidReservations } from "@/server/autoCancel";
 import { sendDueAutoSms } from "@/server/autoSms";
 import { autoDeliverOldReservations } from "@/server/autoStatus";
 import { getCronSecret } from "@/server/env";
+import { checkSmsGateHealth } from "@/server/smsHealth";
 
 /**
  * 자동 문자 — Supabase pg_cron이 10분마다 부름 (schema.sql 2026-11-18 추가 SQL).
@@ -30,6 +31,9 @@ export async function GET(request: Request) {
   await autoCancelUnpaidReservations().catch((error) => {
     console.error("[cron] 자동 취소 실패", error instanceof Error ? error.message : "unknown");
   });
+
+  // 매장 폰(SMS Gate)이 멈춰 문자가 쌓여 있으면 텔레그램으로 알림 (예외 안 던짐)
+  await checkSmsGateHealth();
 
   try {
     const result = await sendDueAutoSms();
