@@ -1,8 +1,9 @@
 import { strFromU8, unzipSync } from "fflate";
+import { isCompoundFile, parseXls } from "@/lib/xlsRead";
 
 /**
  * 표 읽기 — 엑셀에서 복사해 붙여넣은 글, .xlsx, .csv, 은행이 주는 "HTML로 된 .xls" 파일을 모두 칸 배열로.
- * 순수 함수(브라우저·Node 공용). 옛날 .xls(이진 파일)는 못 읽어서 안내 오류를 냄.
+ * 순수 함수(브라우저·Node 공용). 옛날 .xls(이진 파일, 홈택스)는 lib/xlsRead가 읽고, 못 읽으면(암호 등) 안내 오류.
  */
 export type Table = string[][];
 
@@ -140,9 +141,11 @@ function decodeText(bytes: Uint8Array) {
 /** 올린 파일 하나를 표로 */
 export function readSpreadsheetBytes(bytes: Uint8Array): Table {
   if (bytes[0] === 0x50 && bytes[1] === 0x4b) return parseXlsx(bytes);
-  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) {
+  if (isCompoundFile(bytes)) {
+    const table = parseXls(bytes);
+    if (table) return table;
     throw new UnreadableFileError(
-      "옛날 엑셀(.xls) 파일이라 바로 못 읽어요. 엑셀에서 열어 표 전체를 복사해 아래 칸에 붙여넣거나, '다른 이름으로 저장 → .xlsx'로 바꿔 올려 주세요.",
+      "이 엑셀(.xls) 파일은 읽지 못했어요(암호가 걸렸거나 아주 옛날 형식). 엑셀에서 열어 표 전체를 복사해 아래 칸에 붙여넣거나, '다른 이름으로 저장 → .xlsx'로 바꿔 올려 주세요.",
     );
   }
   const text = decodeText(bytes);

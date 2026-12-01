@@ -72,8 +72,8 @@ describe("표 읽기 (lib/spreadsheetRead)", () => {
     assert.deepEqual(readSpreadsheetBytes(bytes), [["작성일자", "", "상호"], ["46329", "", "꽃&잎"]]);
   });
 
-  it("옛날 .xls는 안내 오류", () => {
-    assert.throws(() => readSpreadsheetBytes(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0])), UnreadableFileError);
+  it("못 읽는 옛날 .xls(망가진 파일)는 안내 오류 — 읽히는 .xls는 tests/xlsRead.test.ts", () => {
+    assert.throws(() => readSpreadsheetBytes(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0])), UnreadableFileError);
   });
 });
 
