@@ -8,7 +8,9 @@ import {
   checkStatusHints,
   checkStatusLabels,
   formatBizNo,
+  formatMonth,
   formatShortDate,
+  monthlyBreakdown,
   monthOf,
   needsAction,
   payeeKey,
@@ -23,7 +25,7 @@ const shortDate = (date: string) => date.slice(5).replace("-", "/");
 const smallButton =
   "rounded-md border border-field bg-white px-2 py-0.5 text-[12px] font-semibold text-brand-dark transition hover:border-brand disabled:opacity-50";
 
-/** 매입 계산서 확인 — 업체 한 곳의 한 달(또는 전체 기간) 결과 */
+/** 매입 계산서 확인 — 업체 한 곳의 1년(또는 전체 기간) 결과 + 달별 표 */
 export default function PurchaseVendorCard({
   vendor,
   month,
@@ -75,12 +77,16 @@ export default function PurchaseVendorCard({
             <dd className="font-semibold text-body">{formatShortDate(vendor.deadline)}까지</dd>
           </>
         )}
-        {vendor.status === "diff" && (
+        {problem && gap > 0 && (
+          <>
+            <dt className="text-sub">발행 안 된 금액</dt>
+            <dd className="font-bold text-danger">{price(gap)}</dd>
+          </>
+        )}
+        {vendor.status === "diff" && gap < 0 && (
           <>
             <dt className="text-sub">차이</dt>
-            <dd className="font-bold text-danger">
-              {gap > 0 ? `계산서가 ${price(gap)} 적어요` : `계산서가 ${price(-gap)} 많아요`}
-            </dd>
+            <dd className="font-bold text-danger">계산서가 {price(-gap)} 많아요</dd>
           </>
         )}
       </dl>
@@ -95,7 +101,7 @@ export default function PurchaseVendorCard({
             disabled={disabled}
             onChange={(event) => onPaper(vendor.key, event.target.checked)}
           />
-          이 달 계산서는 종이로 받았어요
+          {month.length === 4 ? `${month}년` : "이 달"} 계산서는 종이로 받았어요
         </label>
       )}
 
@@ -157,9 +163,35 @@ export default function PurchaseVendorCard({
 
       <details className="mt-1.5 text-[12.5px]">
         <summary className="cursor-pointer font-semibold text-sub">
-          자세히 (출금 {vendor.payments.length}건 · 계산서 {vendor.invoices.length}장)
+          자세히 — 달별 · 출금 {vendor.payments.length}건 · 계산서 {vendor.invoices.length}장
         </summary>
-        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+        <table className="mt-1 w-full text-left text-[12.5px]">
+          <thead className="text-sub">
+            <tr>
+              <th className="py-0.5 font-semibold">달</th>
+              <th className="py-0.5 text-right font-semibold">보낸 돈</th>
+              <th className="py-0.5 text-right font-semibold">계산서</th>
+              <th className="py-0.5 text-right font-semibold">차이</th>
+            </tr>
+          </thead>
+          <tbody>
+            {monthlyBreakdown(vendor).map((row) => {
+              const diff = row.paid - row.invoiced;
+              return (
+                <tr key={row.month} className="border-t border-line">
+                  <td className="py-0.5 text-body">{formatMonth(row.month)}</td>
+                  <td className="py-0.5 text-right text-body">{row.paid ? price(row.paid) : "-"}</td>
+                  <td className="py-0.5 text-right text-body">{row.invoiced ? price(row.invoiced) : "-"}</td>
+                  <td className={`py-0.5 text-right ${diff > 0 ? "font-semibold text-danger" : "text-sub"}`}>
+                    {diff === 0 ? "✓" : diff > 0 ? `${price(diff)} 부족` : `${price(-diff)} 많음`}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <p className="mt-0.5 text-[11.5px] text-faint">달마다 차이가 있어도 1년 합계가 맞으면 괜찮아요.</p>
+        <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
           <ul className="space-y-0.5">
             <li className="font-semibold text-body">🏦 통장 출금</li>
             {vendor.payments.length === 0 && <li className="text-faint">없음</li>}

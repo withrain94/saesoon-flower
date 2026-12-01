@@ -8,6 +8,9 @@ import {
   invoiceDeadline,
   buildPurchaseCheck,
   emptyPurchaseRules,
+  formatPeriod,
+  monthlyBreakdown,
+  summarizeUnissued,
   guessSupplier,
   paperKey,
   parseAmount,
@@ -337,6 +340,64 @@ describe("발행 기한 · 다음 달 결제 · 요청 문구 · 매달 알림",
       assert.equal(vendor(check, "2026-11")!.status, "diff");
       check = buildPurchaseCheck([invoice("i1", "2026-11-30", 200000)], [pay("p1", "2026-07-20", 100000), pay("p2", "2026-11-05", 100000)], rules(), TODAY);
       assert.equal(vendor(check, "2026-07")!.status, "missing");
+    });
+  });
+
+  describe("1년 총액으로 보기 (2026-12-01 사용자 요청)", () => {
+    const inv = (id: string, bizNo: string, name: string, date: string, total: number) => ({ id, date, bizNo, supplierName: name, ceoName: "", total, item: "" });
+    const pay = (id: string, payee: string, date: string, amount: number) => ({ id, date, payee, amount });
+    const invs = [
+      inv("a1", "1111111111", "가꽃도매", "2026-03-31", 100000), // 3월에 보낸 돈이 4·5월에도 있지만 1년 합계만 맞으면 됨
+      inv("a2", "1111111111", "가꽃도매", "2026-06-30", 230000),
+      inv("b1", "2222222222", "나자재", "2026-05-10", 50000),
+      inv("c1", "3333333333", "다리본", "2026-08-01", 90000),
+      inv("x1", "1111111111", "가꽃도매", "2025-12-31", 70000),
+    ];
+    const pays = [
+      pay("p1", "가꽃도매", "2026-03-10", 60000),
+      pay("p2", "가꽃도매", "2026-04-10", 70000),
+      pay("p3", "가꽃도매", "2026-05-10", 100000),
+      pay("p4", "가꽃도매", "2026-07-10", 100000),
+      pay("q1", "나자재", "2026-05-01", 80000), // 계산서 50,000 → 30,000 발행 안 됨
+      pay("r1", "다리본", "2026-08-01", 60000), // 계산서가 30,000 많음
+      pay("s1", "가꽃도매", "2025-12-01", 70000),
+    ];
+    const check = buildPurchaseCheck(invs, pays, rules(), "2027-02-01");
+
+    it("해 탭 — 최근 해부터, 업체별 1년 합계로 상태", () => {
+      assert.deepEqual(check.years, ["2026", "2025"]);
+      const y = Object.fromEntries(check.byYear["2026"].map((v) => [v.name, v]));
+      assert.equal(y["가꽃도매"].status, "ok"); // 330,000 = 330,000 (달마다는 안 맞음)
+      assert.equal(y["가꽃도매"].paid, 330000);
+      assert.equal(y["나자재"].status, "diff");
+      assert.equal(y["다리본"].status, "diff");
+      assert.equal(check.byYear["2026"][0].name, "나자재"); // 발행 안 된 금액이 큰 업체가 위
+      assert.equal(check.byYear["2025"][0].status, "ok");
+    });
+
+    it("발행 안 된 금액 합계 / 계산서가 더 많은 곳은 따로", () => {
+      assert.deepEqual(summarizeUnissued(check.byYear["2026"]), { unissued: 30000, unissuedVendors: 1, waiting: 0, over: 30000, overVendors: 1 });
+    });
+
+    it("업체 카드 달별 표", () => {
+      const ga = check.byYear["2026"].find((v) => v.name === "가꽃도매")!;
+      assert.deepEqual(
+        monthlyBreakdown(ga).map((r) => [r.month, r.paid, r.invoiced]),
+        // 5/10 보낸 100,000원은 3/31 계산서 100,000원과 금액이 같아 3월로 묶임(나눠 보낸 돈 맞추기)
+        [
+          ["2026-03", 160000, 100000],
+          ["2026-04", 70000, 0],
+          ["2026-06", 0, 230000],
+          ["2026-07", 100000, 0],
+        ],
+      );
+      assert.match(buildInvoiceRequestText(check.byYear["2026"][0], "2026")!, /2026년 거래분/);
+      assert.equal(formatPeriod("2026"), "2026년");
+    });
+
+    it("12월에 보낸 돈은 다음 해 1월 10일까지 '기한 전'", () => {
+      const dec = buildPurchaseCheck([], [pay("d1", "나자재", "2026-12-20", 40000)], { ...rules(), payees: { [payeeKey("나자재")]: { kind: "vendor", bizNo: null, name: "나자재" } } }, "2027-01-05");
+      assert.deepEqual(summarizeUnissued(dec.byYear["2026"]), { unissued: 0, unissuedVendors: 0, waiting: 40000, over: 0, overVendors: 0 });
     });
   });
 

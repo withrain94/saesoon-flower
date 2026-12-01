@@ -8,7 +8,8 @@ import {
   buildPurchaseCheck,
   checkStatusLabels,
   formatBizNo,
-  formatMonth,
+  formatPeriod,
+  summarizeUnissued,
   listSuppliers,
   needsAction,
   parseBankTable,
@@ -111,8 +112,9 @@ export default function PurchaseInvoiceChecker({ initialRules, today }: { initia
   const suppliers = useMemo(() => listSuppliers(invoices), [invoices]);
   const hasInvoices = sources.some((s) => s.kind === "invoice");
   const hasBank = sources.some((s) => s.kind === "bank");
-  const activeMonth = month && (month === ALL_MONTHS || check.months.includes(month)) ? month : (check.months[0] ?? ALL_MONTHS);
-  const vendors = check.byMonth[activeMonth] ?? [];
+  const activeMonth = month && (month === ALL_MONTHS || check.years.includes(month)) ? month : (check.years[0] ?? ALL_MONTHS);
+  const vendors = check.byYear[activeMonth] ?? [];
+  const summary = summarizeUnissued(vendors);
 
   const save = (action: () => Promise<PurchaseRulesResult>) =>
     startTransition(async () => {
@@ -227,10 +229,10 @@ export default function PurchaseInvoiceChecker({ initialRules, today }: { initia
       {hasInvoices && hasBank && (
         <section>
           <h2 className="px-1 text-[15px] font-bold text-ink">3. 업체별 결과</h2>
-          <nav aria-label="달 선택" className="-mx-4 mt-2 overflow-x-auto px-4">
+          <nav aria-label="해 선택" className="-mx-4 mt-2 overflow-x-auto px-4">
             <ul className="flex gap-1.5 whitespace-nowrap">
-              {[...check.months, ALL_MONTHS].map((key) => {
-                const problemCount = (check.byMonth[key] ?? []).filter((v) => needsAction(v.status)).length;
+              {[...check.years, ALL_MONTHS].map((key) => {
+                const problemCount = (check.byYear[key] ?? []).filter((v) => needsAction(v.status)).length;
                 const selected = key === activeMonth;
                 return (
                   <li key={key}>
@@ -242,7 +244,7 @@ export default function PurchaseInvoiceChecker({ initialRules, today }: { initia
                         selected ? "border-brand bg-brand text-white" : "border-field bg-white text-body hover:border-brand"
                       }`}
                     >
-                      {key === ALL_MONTHS ? "전체 기간" : formatMonth(key)}
+                      {formatPeriod(key)}
                       {problemCount > 0 && <span className={selected ? "text-white/80" : "text-danger"}>확인 {problemCount}</span>}
                     </button>
                   </li>
@@ -250,17 +252,31 @@ export default function PurchaseInvoiceChecker({ initialRules, today }: { initia
               })}
             </ul>
           </nav>
-          <p className="mt-2 rounded-xl bg-white px-3 py-2 text-[13px] text-body">
-            {(Object.keys(checkStatusLabels) as CheckStatus[])
-              .filter((status) => counts[status])
-              .map((status) => `${checkStatusLabels[status]} ${counts[status]}곳`)
-              .join(" · ") || "이 달에는 맞춰 볼 업체가 없어요."}
-          </p>
-          {activeMonth === ALL_MONTHS && (
-            <p className="mt-1 px-1 text-[12px] text-sub">
-              올린 기간 전체를 합쳐 본 결과예요. 달마다 다르지만 전체로는 맞으면, 보낸 달과 계산서 달이 다른 것뿐이에요.
+          <div className={`mt-2 rounded-xl bg-white px-3.5 py-3 ring-1 ${summary.unissued > 0 ? "ring-danger/50" : "ring-line"}`}>
+            <p className="text-[13px] text-sub">{formatPeriod(activeMonth)} 발행 안 된 금액 (보낸 돈 − 계산서, 업체별 1년 합계)</p>
+            <p className={`text-[22px] font-bold ${summary.unissued > 0 ? "text-danger" : "text-ink"}`}>
+              {price(summary.unissued)}
+              {summary.unissuedVendors > 0 && <span className="ml-1.5 text-[14px] font-semibold">업체 {summary.unissuedVendors}곳</span>}
             </p>
-          )}
+            {summary.waiting > 0 && (
+              <p className="text-[12.5px] text-body">⏳ 아직 발행 기한 전: {price(summary.waiting)} (기한 지나면 위 금액에 더해져요)</p>
+            )}
+            {summary.over > 0 && (
+              <p className="text-[12.5px] text-body">
+                ❔ 계산서가 보낸 돈보다 많은 곳 {summary.overVendors}곳 · {price(summary.over)} (카드·현금으로 냈거나 다른 해에 보낸 돈)
+              </p>
+            )}
+            <p className="mt-1 text-[12px] text-sub">
+              {(Object.keys(checkStatusLabels) as CheckStatus[])
+                .filter((status) => counts[status])
+                .map((status) => `${checkStatusLabels[status]} ${counts[status]}곳`)
+                .join(" · ") || "이 기간에는 맞춰 볼 업체가 없어요."}
+            </p>
+          </div>
+          <p className="mt-1 px-1 text-[12px] text-sub">
+            달마다 맞출 필요 없이 1년 합계만 봐요. 어느 달에 빠졌는지는 업체 카드의 &quot;달별&quot;에서 볼 수 있어요.
+            {activeMonth === ALL_MONTHS && " (전체 기간 = 올린 자료 전부)"}
+          </p>
           <ul className="mt-2 space-y-2">
             {vendors.map((vendor) => (
               <PurchaseVendorCard

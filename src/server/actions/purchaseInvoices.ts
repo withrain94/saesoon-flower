@@ -41,10 +41,10 @@ export async function saveVendorShift(vendorKey: string, on: boolean): Promise<P
   });
 }
 
-/** 그 달 그 업체를 "종이 계산서로 받음"으로 표시 / 풀기 */
+/** 그 해(또는 예전 달 단위) 그 업체를 "종이 계산서로 받음"으로 표시 / 풀기 */
 export async function savePaperReceived(month: string, vendorKey: string, on: boolean): Promise<PurchaseRulesResult> {
   await requireAdmin();
-  if (!/^\d{4}-\d{2}$/.test(month) || !vendorKey || vendorKey.length > 120) return { error: "잘못된 요청이에요." };
+  if (!/^\d{4}(-\d{2})?$/.test(month) || !vendorKey || vendorKey.length > 120) return { error: "잘못된 요청이에요." };
   const key = `${month}|${vendorKey}`;
   return update((rules) => {
     if (on) rules.paper[key] = true;

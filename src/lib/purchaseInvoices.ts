@@ -327,7 +327,7 @@ export const checkStatusHints: Record<CheckStatus, string> = {
   missing: "돈은 보냈는데 홈택스에 계산서가 없어요 → 업체에 발행을 요청하세요.",
   diff: "보낸 돈과 계산서 금액이 달라요 → 업체에 확인하세요. (여러 번 나눠 보낸 돈은 합이 계산서 한 장과 정확히 같을 때만 자동으로 묶어요)",
   waiting: "아직 계산서 발행 기한(다음 달 10일) 전이라 기다리는 중이에요. 기한이 지나도 없으면 빨간색으로 바뀌어요.",
-  invoiceOnly: "계산서는 왔는데 이 달 통장 출금이 없어요 → 카드·현금으로 냈거나, 다른 달에 보냈거나, 잘못 온 계산서예요.",
+  invoiceOnly: "계산서는 왔는데 이 기간 통장 출금이 없어요 → 카드·현금으로 냈거나, 다른 기간에 보냈거나, 잘못 온 계산서예요.",
   paper: "종이 계산서로 받았다고 표시했어요.",
   ok: "보낸 돈과 계산서 금액이 같아요.",
 };
@@ -369,6 +369,10 @@ export type PurchaseCheck = {
   months: string[];
   /** 달 → 업체별 결과 (문제 있는 것부터). "all" = 올린 기간 전체 */
   byMonth: Record<string, VendorCheck[]>;
+  /** 자료가 있는 해 (최근 해부터) — 화면은 1년 총액으로 봄(2026-12-01 사용자 요청) */
+  years: string[];
+  /** 해 → 업체별 결과. "all" = 올린 기간 전체 */
+  byYear: Record<string, VendorCheck[]>;
   /** 누구인지 정해야 하는 통장 이름 (출금 많은 순) */
   unknown: UnknownPayee[];
   /** "계산서 필요 없음"으로 정한 통장 이름 */
@@ -514,8 +518,10 @@ export function buildPurchaseCheck(
     (a, b) => b.localeCompare(a),
   );
 
+  /** key = 달("2026-11")·해("2026")·전체("all") — 출금은 맞춘 달(forMonth), 계산서는 작성 달로 거름 */
   const build = (month: string): VendorCheck[] => {
     const all = month === ALL_MONTHS;
+    const inPeriod = (m: string) => all || m === month || (month.length === 4 && m.startsWith(`${month}-`));
     const map = new Map<string, VendorCheck>();
     const get = (vendorKey: string) => {
       let check = map.get(vendorKey);
@@ -539,14 +545,14 @@ export function buildPurchaseCheck(
       return check;
     };
     for (const { payment, vendorKey, auto } of assigned) {
-      if (!all && payment.forMonth !== month) continue;
+      if (!inPeriod(payment.forMonth)) continue;
       const check = get(vendorKey);
       check.paid += payment.amount;
       check.payments.push(payment);
       if (!check.payees.some((p) => payeeKey(p.payee) === payeeKey(payment.payee))) check.payees.push({ payee: payment.payee, auto });
     }
     for (const invoice of invoices) {
-      if (!all && monthOf(invoice.date) !== month) continue;
+      if (!inPeriod(monthOf(invoice.date))) continue;
       const check = get(`biz:${invoice.bizNo}`);
       check.invoiced += invoice.total;
       check.invoices.push(invoice);
@@ -570,16 +576,67 @@ export function buildPurchaseCheck(
       check.payments.sort((a, b) => a.date.localeCompare(b.date));
       check.invoices.sort((a, b) => a.date.localeCompare(b.date));
     }
+    // 문제 있는 것부터, 같은 상태끼리는 발행 안 된(계산서가 모자란) 곳 먼저, 그다음 차이가 큰 순
     return list.sort(
       (a, b) =>
-        STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || Math.max(b.paid, b.invoiced) - Math.max(a.paid, a.invoiced),
+        STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) ||
+        Number(b.paid > b.invoiced) - Number(a.paid > a.invoiced) ||
+        Math.abs(b.paid - b.invoiced) - Math.abs(a.paid - a.invoiced) ||
+        Math.max(b.paid, b.invoiced) - Math.max(a.paid, a.invoiced),
     );
   };
 
   const byMonth: Record<string, VendorCheck[]> = { [ALL_MONTHS]: build(ALL_MONTHS) };
   for (const month of months) byMonth[month] = build(month);
+  const years = [...new Set(months.map((m) => m.slice(0, 4)))];
+  const byYear: Record<string, VendorCheck[]> = { [ALL_MONTHS]: byMonth[ALL_MONTHS] };
+  for (const year of years) byYear[year] = build(year);
 
-  return { months, byMonth, unknown: groupPayees(unknownPayments), ignored: groupPayees(ignoredPayments) };
+  return { months, byMonth, years, byYear, unknown: groupPayees(unknownPayments), ignored: groupPayees(ignoredPayments) };
+}
+
+/** 기간 이름 — "2026년" / "2026년 11월" / "전체 기간" */
+export function formatPeriod(key: string) {
+  if (key === ALL_MONTHS) return "전체 기간";
+  return key.length === 4 ? `${key}년` : formatMonth(key);
+}
+
+export type UnissuedSummary = {
+  /** 발행 안 된 금액 합계 (보낸 돈 > 계산서, 기한 지남) */
+  unissued: number;
+  unissuedVendors: number;
+  /** 아직 기한 전이라 기다리는 금액 */
+  waiting: number;
+  /** 계산서가 보낸 돈보다 많은 금액 합계 */
+  over: number;
+  overVendors: number;
+};
+
+/** 한 기간(보통 1년) 업체 결과 → 발행 안 된 금액 합계. 종이로 받음은 뺌 */
+export function summarizeUnissued(vendors: VendorCheck[]): UnissuedSummary {
+  const summary: UnissuedSummary = { unissued: 0, unissuedVendors: 0, waiting: 0, over: 0, overVendors: 0 };
+  for (const vendor of vendors) {
+    const gap = vendor.paid - vendor.invoiced;
+    if (vendor.status === "paper") continue;
+    if (gap > 0 && vendor.status === "waiting") summary.waiting += gap;
+    else if (gap > 0) {
+      summary.unissued += gap;
+      summary.unissuedVendors++;
+    } else if (gap < 0) {
+      summary.over += -gap;
+      summary.overVendors++;
+    }
+  }
+  return summary;
+}
+
+/** 업체 카드의 달별 표 — 어느 달에 계산서가 빠졌는지 찾기 (출금은 맞춘 달 기준) */
+export function monthlyBreakdown(vendor: VendorCheck): { month: string; paid: number; invoiced: number }[] {
+  const map = new Map<string, { month: string; paid: number; invoiced: number }>();
+  const row = (month: string) => map.get(month) ?? map.set(month, { month, paid: 0, invoiced: 0 }).get(month)!;
+  for (const payment of vendor.payments) row(payment.forMonth).paid += payment.amount;
+  for (const invoice of vendor.invoices) row(monthOf(invoice.date)).invoiced += invoice.total;
+  return [...map.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
 
 /**
@@ -589,7 +646,7 @@ export function buildPurchaseCheck(
 export function buildInvoiceRequestText(vendor: VendorCheck, month: string): string | null {
   if (!needsAction(vendor.status)) return null;
   const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
-  const period = month === ALL_MONTHS ? "거래분" : `${Number(month.slice(5))}월 거래분`;
+  const period = month === ALL_MONTHS ? "거래분" : month.length === 4 ? `${month}년 거래분` : `${Number(month.slice(5))}월 거래분`;
   const sent = vendor.payments.map((p) => `${formatShortDate(p.date)} ${won(p.amount)}`).join(", ");
   const head = `안녕하세요, ${businessInfo.tradeName}(사업자등록번호 ${businessInfo.businessNumber})입니다.`;
   if (vendor.status === "missing") {
