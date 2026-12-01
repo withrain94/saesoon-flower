@@ -325,7 +325,7 @@ export const checkStatusLabels: Record<CheckStatus, string> = {
 
 export const checkStatusHints: Record<CheckStatus, string> = {
   missing: "돈은 보냈는데 홈택스에 계산서가 없어요 → 업체에 발행을 요청하세요.",
-  diff: "보낸 돈과 계산서 금액이 달라요 → 업체에 확인하세요. (앞뒤 달에 나뉘어 있을 수도 있어요)",
+  diff: "보낸 돈과 계산서 금액이 달라요 → 업체에 확인하세요. (여러 번 나눠 보낸 돈은 합이 계산서 한 장과 정확히 같을 때만 자동으로 묶어요)",
   waiting: "아직 계산서 발행 기한(다음 달 10일) 전이라 기다리는 중이에요. 기한이 지나도 없으면 빨간색으로 바뀌어요.",
   invoiceOnly: "계산서는 왔는데 이 달 통장 출금이 없어요 → 카드·현금으로 냈거나, 다른 달에 보냈거나, 잘못 온 계산서예요.",
   paper: "종이 계산서로 받았다고 표시했어요.",
@@ -396,6 +396,68 @@ function groupPayees(payments: BankPayment[]): UnknownPayee[] {
   return [...map.values()].sort((a, b) => b.total - a.total);
 }
 
+const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
+
+/** 나눠 보낸 돈을 찾는 범위: 계산서 날짜 기준 앞 93일 ~ 뒤 62일 (두세 달치를 한 장으로 끊거나, 계산서 뒤에 나눠 내는 경우) */
+const SPLIT_BEFORE_DAYS = 93;
+const SPLIT_AFTER_DAYS = 62;
+
+/**
+ * 여러 번 나눠 보낸 돈 ↔ 한 번에 발행된 계산서 (2026-11-30 사용자 요청).
+ * 같은 달 안이면 원래도 합계로 맞춰 보므로, 업체·달 합계가 안 맞는 달에서만 찾음:
+ * 계산서 한 장마다 그 업체의 남은 출금 중 날짜가 이어진 몇 건(1건 이상)의 합이 계산서 금액과 같으면
+ * 그 출금들을 계산서 달에 맞춘 것으로 옮김(forMonth) — 화면에는 "N월 계산서와 맞춤"으로 보임.
+ * 후보가 여러 개면 계산서 날짜에 가장 가까운 묶음. 금액이 정확히 같을 때만.
+ */
+function combineSplitPayments(assigned: { payment: MatchedPayment; vendorKey: string }[], invoices: PurchaseInvoice[]) {
+  const byVendor = new Map<string, typeof assigned>();
+  for (const item of assigned) {
+    if (!item.vendorKey.startsWith("biz:")) continue;
+    byVendor.set(item.vendorKey, [...(byVendor.get(item.vendorKey) ?? []), item]);
+  }
+  for (const [vendorKey, items] of byVendor) {
+    const vendorInvoices = invoices.filter((invoice) => `biz:${invoice.bizNo}` === vendorKey);
+    const paidBy = new Map<string, number>();
+    const invoicedBy = new Map<string, number>();
+    for (const { payment } of items) paidBy.set(payment.forMonth, (paidBy.get(payment.forMonth) ?? 0) + payment.amount);
+    for (const invoice of vendorInvoices) invoicedBy.set(monthOf(invoice.date), (invoicedBy.get(monthOf(invoice.date)) ?? 0) + invoice.total);
+    const balanced = (month: string) => (paidBy.get(month) ?? 0) === (invoicedBy.get(month) ?? 0);
+
+    const pool = items.filter((item) => !balanced(item.payment.forMonth)).sort((a, b) => a.payment.date.localeCompare(b.payment.date));
+    const used = new Set<(typeof items)[number]>();
+    const open = vendorInvoices.filter((invoice) => invoice.total > 0 && !balanced(monthOf(invoice.date))).sort((a, b) => a.date.localeCompare(b.date));
+    for (const invoice of open) {
+      const day = dayNumber(invoice.date);
+      const free = pool.filter((item) => {
+        const d = dayNumber(item.payment.date);
+        return !used.has(item) && d >= day - SPLIT_BEFORE_DAYS && d <= day + SPLIT_AFTER_DAYS;
+      });
+      let best: typeof free | null = null;
+      let bestDistance = Infinity;
+      for (let start = 0; start < free.length; start++) {
+        let sum = 0;
+        for (let end = start; end < free.length; end++) {
+          sum += free[end].payment.amount;
+          if (sum > invoice.total) break;
+          if (sum === invoice.total) {
+            const distance = Math.max(Math.abs(dayNumber(free[start].payment.date) - day), Math.abs(dayNumber(free[end].payment.date) - day));
+            if (distance < bestDistance) {
+              best = free.slice(start, end + 1);
+              bestDistance = distance;
+            }
+            break;
+          }
+        }
+      }
+      if (!best) continue;
+      for (const item of best) {
+        used.add(item);
+        item.payment = { ...item.payment, forMonth: monthOf(invoice.date) };
+      }
+    }
+  }
+}
+
 /**
  * @param today 오늘 한국 날짜 YYYY-MM-DD — 발행 기한(다음 달 10일) 전인 달은 "기한 전"으로
  */
@@ -444,6 +506,8 @@ export function buildPurchaseCheck(
     if (guess) assign(payment, `biz:${guess.bizNo}`, true);
     else unknownPayments.push(payment);
   }
+
+  combineSplitPayments(assigned, invoices);
 
   // 2) 달별·업체별로 모으기
   const months = [...new Set([...invoices.map((i) => monthOf(i.date)), ...assigned.map((a) => a.payment.forMonth)])].sort(

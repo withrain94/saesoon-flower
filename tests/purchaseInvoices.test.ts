@@ -261,11 +261,16 @@ describe("발행 기한 · 다음 달 결제 · 요청 문구 · 매달 알림",
     const monthly = [
       { id: "i1", date: "2026-11-30", bizNo: "5555555555", supplierName: "월말꽃도매", ceoName: "", total: 400000, item: "" },
     ];
+    // 금액이 계산서와 정확히 같으면 체크 없이도 자동으로 맞춤, 다르면(380,000) 체크해야 함
     const paid = [{ id: "p1", date: "2026-12-03", payee: "월말꽃도매", amount: 400000 }];
+    assert.equal(buildPurchaseCheck(monthly, paid, rules(), "2027-01-20").byMonth["2026-11"][0].status, "ok");
+    const short = [{ id: "p1", date: "2026-12-03", payee: "월말꽃도매", amount: 380000 }];
     const base = rules();
-    let check = buildPurchaseCheck(monthly, paid, base, "2027-01-20");
+    let check = buildPurchaseCheck(monthly, short, base, "2027-01-20");
     assert.equal(check.byMonth["2026-11"][0].status, "invoiceOnly");
     assert.equal(check.byMonth["2026-12"][0].status, "missing");
+    check = buildPurchaseCheck(monthly, short, { ...base, shift: { "biz:5555555555": true } }, "2027-01-20");
+    assert.equal(check.byMonth["2026-11"][0].status, "diff");
 
     base.shift["biz:5555555555"] = true;
     check = buildPurchaseCheck(monthly, paid, base, "2027-01-20");
@@ -274,6 +279,65 @@ describe("발행 기한 · 다음 달 결제 · 요청 문구 · 매달 알림",
     assert.equal(nov.status, "ok");
     assert.equal(nov.shifted, true);
     assert.equal(nov.payments[0].forMonth, "2026-11");
+  });
+
+  describe("나눠 보낸 돈 ↔ 한 번에 발행된 계산서", () => {
+    const biz = "7777777777";
+    const invoice = (id: string, date: string, total: number) => ({ id, date, bizNo: biz, supplierName: "나눔꽃도매", ceoName: "", total, item: "" });
+    const pay = (id: string, date: string, amount: number) => ({ id, date, payee: "나눔꽃도매", amount });
+    const TODAY = "2027-03-01";
+    const vendor = (check: ReturnType<typeof buildPurchaseCheck>, month: string) => check.byMonth[month]?.find((v) => v.name === "나눔꽃도매");
+
+    it("10월·11월에 세 번 나눠 보냄 → 11월 말 계산서 한 장과 맞춤 (10월 '계산서 없음' 안 뜸)", () => {
+      const check = buildPurchaseCheck(
+        [invoice("i1", "2026-11-30", 300000)],
+        [pay("p1", "2026-10-20", 100000), pay("p2", "2026-11-05", 120000), pay("p3", "2026-11-20", 80000)],
+        rules(),
+        TODAY,
+      );
+      assert.deepEqual(check.months, ["2026-11"]);
+      const nov = vendor(check, "2026-11")!;
+      assert.equal(nov.status, "ok");
+      assert.equal(nov.paid, 300000);
+      assert.equal(nov.payments[0].forMonth, "2026-11"); // 10/20 보낸 돈 → 화면에 "11월 계산서와 맞춤"
+      assert.equal(vendor(check, "2026-10"), undefined);
+    });
+
+    it("계산서를 먼저 받고 다음 달에 나눠 냄", () => {
+      const check = buildPurchaseCheck(
+        [invoice("i1", "2026-10-31", 500000)],
+        [pay("p1", "2026-11-10", 250000), pay("p2", "2026-12-10", 250000)],
+        rules(),
+        TODAY,
+      );
+      assert.equal(vendor(check, "2026-10")!.status, "ok");
+      assert.deepEqual(check.months, ["2026-10"]);
+    });
+
+    it("다른 달 것은 그대로 — 달마다 맞는 계산서가 있으면 옮기지 않음", () => {
+      const check = buildPurchaseCheck(
+        [invoice("i1", "2026-10-31", 100000), invoice("i2", "2026-11-30", 200000)],
+        [pay("p1", "2026-10-20", 100000), pay("p2", "2026-11-05", 120000), pay("p3", "2026-11-20", 80000)],
+        rules(),
+        TODAY,
+      );
+      assert.equal(vendor(check, "2026-10")!.status, "ok");
+      assert.equal(vendor(check, "2026-11")!.status, "ok");
+      assert.equal(vendor(check, "2026-11")!.paid, 200000);
+    });
+
+    it("합이 계산서와 정확히 같지 않으면 옮기지 않음 / 너무 먼(4달 전) 출금은 안 묶음", () => {
+      let check = buildPurchaseCheck(
+        [invoice("i1", "2026-11-30", 300000)],
+        [pay("p1", "2026-10-20", 100000), pay("p2", "2026-11-05", 150000)],
+        rules(),
+        TODAY,
+      );
+      assert.equal(vendor(check, "2026-10")!.status, "missing");
+      assert.equal(vendor(check, "2026-11")!.status, "diff");
+      check = buildPurchaseCheck([invoice("i1", "2026-11-30", 200000)], [pay("p1", "2026-07-20", 100000), pay("p2", "2026-11-05", 100000)], rules(), TODAY);
+      assert.equal(vendor(check, "2026-07")!.status, "missing");
+    });
   });
 
   it("요청 문구 — 계산서 없음·금액 다름만, 우리 상호·사업자번호·보낸 날짜와 금액", () => {
