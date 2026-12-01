@@ -49,6 +49,10 @@ const RECEIVE_COLUMN = NOTION_TABLE_HEADERS.indexOf("받는 방법");
 const PRICE_COLUMN = NOTION_TABLE_HEADERS.indexOf("금액");
 const SCHEDULE_COLUMN = NOTION_TABLE_HEADERS.indexOf("날짜/시간대");
 const ORDERER_NAME_COLUMN = NOTION_TABLE_HEADERS.indexOf("보내는분 성함");
+const TOPPER_COLUMN = NOTION_TABLE_HEADERS.indexOf("토퍼");
+
+/** 토퍼를 넣는 상품인데 보내는 분을 안 적었을 때 토퍼 칸 글자 */
+export const TOPPER_EMPTY = "(비어 있음)";
 
 /** 이 상태면 노션 표에 올림 (접수되자마자 — 취소만 새로 올리지 않음) */
 export const NOTION_SYNC_STATUSES: ReservationStatus[] = ["received", "confirmed", "made", "delivered"];
@@ -153,6 +157,31 @@ export function buildNameTags(tableRows: string[][]) {
   return { title: `${NAME_TAG_TITLE} (${names.length}장 · 상품 1개당 1장)`, lines };
 }
 
+/** 토퍼 문구 모음 제목 앞부분 — 노션에서 이 글자로 시작하는 제목을 찾아 새로 고침 */
+export const TOPPER_LIST_TITLE = "토퍼 문구";
+
+/**
+ * 노션 표 줄(머리글 제외) → 토퍼 문구 모음 (2026-12-01 사용자 요청 — 토퍼에 들어갈 보내는 분을 따로 나열).
+ * 상품 1개당 한 줄 "문구  ← 받는분 ○○ · 접수번호", 표 순서 그대로. 취소·토퍼 없는 상품(행사 꽃 "아니요" 등)은 뺌,
+ * 보내는 분을 안 적었으면 "(비어 있음)"
+ */
+export function buildTopperList(tableRows: string[][]) {
+  const rows = tableRows
+    .filter((cells) => !cells[KIND_COLUMN]?.startsWith(CANCELED_MARK.trim()))
+    .filter((cells) => (cells[TOPPER_COLUMN] ?? "").trim() !== "");
+  const emptyCount = rows.filter((cells) => cells[TOPPER_COLUMN].trim() === TOPPER_EMPTY).length;
+  const texts = rows.map((cells) => {
+    const recipient = (cells[RECIPIENT_NAME_COLUMN] ?? "").trim() || "(성함 미입력)";
+    return `${cells[TOPPER_COLUMN].trim()}  ← 받는분 ${recipient} · ${(cells[NOTION_RECEIPT_COLUMN] ?? "").trim()}`;
+  });
+  const lines: string[] = [];
+  for (let index = 0; index < texts.length; index += NAME_TAG_CHUNK) {
+    lines.push(texts.slice(index, index + NAME_TAG_CHUNK).join("\n"));
+  }
+  const empty = emptyCount ? ` · 비어 있음 ${emptyCount}개` : "";
+  return { title: `${TOPPER_LIST_TITLE} (${texts.length}개${empty})`, lines };
+}
+
 /** 제작 체크 목록 제목 앞부분 */
 export const MAKE_CHECK_TITLE = "제작 체크";
 
@@ -184,6 +213,12 @@ export function buildMakeChecklist(tableRows: string[][]) {
       return { key, text: `${text} (${key})` };
     });
   return { title: `${MAKE_CHECK_TITLE} (${items.length}개)`, items };
+}
+
+/** 토퍼를 넣는 상품인지 — 특별한 날 + 행사 꽃 "예" + 토퍼 넣는 종류 */
+function needsTopper(request: ReservationRequest, delivery: ReservationDelivery) {
+  const event = getEventOn(request.date);
+  return Boolean(event && request.forEvent && event.topperCategories.includes(delivery.category));
 }
 
 /** "2026-10-30" → "인재개발원 26/10/30" (특별한 날) / "예약 26/10/15" */
@@ -258,7 +293,7 @@ export function buildNotionRows({ id, status, adminMemo, request }: StoredReserv
       // 꽃다발·꽃바구니는 적은 주소, 호접난은 배송 식당
       배송지: describeDeliveryAddress(request, delivery) ?? "",
       // 수료식이면 "수료 과정 … · 보내는 분 …" (표 칸 수는 그대로)
-      토퍼: describeDeliveryTopper(delivery) ?? "",
+      토퍼: describeDeliveryTopper(delivery) ?? (needsTopper(request, delivery) ? TOPPER_EMPTY : ""),
       "결제 방법": `${paidMark}${payment}`,
       접수번호: receipt,
       "매장 메모": adminMemo,

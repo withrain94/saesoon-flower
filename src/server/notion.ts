@@ -4,6 +4,7 @@ import {
   buildContactLists,
   buildMakeChecklist,
   buildNameTags,
+  buildTopperList,
   buildNotionRows,
   CONTACT_LIST_TITLES,
   hasContactLists,
@@ -14,6 +15,7 @@ import {
   NOTION_SYNC_STATUSES,
   NOTION_TABLE_HEADERS,
   notionPageTitle,
+  TOPPER_LIST_TITLE,
 } from "@/lib/notionReservation";
 import { formatReceiptNumber } from "@/lib/format";
 import type { StoredReservation } from "@/types/reservation";
@@ -178,6 +180,21 @@ async function refreshContactLists(token: string, pageId: string) {
  * 이전에 만든 목록(제목이 NAME_TAG_TITLE로 시작하는 소제목 + 바로 뒤 인용 블록들)만 지우고 다시 넣음
  */
 async function refreshNameTags(token: string, pageId: string) {
+  await refreshQuoteList(token, pageId, NAME_TAG_TITLE, buildNameTags);
+}
+
+/** 표 바로 아래 토퍼 문구 모음 — 인재개발원 날짜 페이지 (2026-12-01 사용자 요청) */
+async function refreshTopperList(token: string, pageId: string) {
+  await refreshQuoteList(token, pageId, TOPPER_LIST_TITLE, buildTopperList);
+}
+
+/** 소제목 + 인용 블록 목록을 표 내용에 맞게 새로 씀 — 제목이 titlePrefix로 시작하는 이전 목록만 지움 */
+async function refreshQuoteList(
+  token: string,
+  pageId: string,
+  titlePrefix: string,
+  build: (rows: string[][]) => { title: string; lines: string[] },
+) {
   const blocks = await listChildren(token, pageId);
   const table = blocks.find((block) => block.type === "table");
   if (!table) return;
@@ -185,14 +202,14 @@ async function refreshNameTags(token: string, pageId: string) {
   const oldBlocks: NotionBlock[] = [];
   let inList = false;
   for (const block of blocks) {
-    if (block.type === "heading_3") inList = blockText(block).startsWith(NAME_TAG_TITLE);
+    if (block.type === "heading_3") inList = blockText(block).startsWith(titlePrefix);
     else if (block.type !== "quote") inList = false;
     if (inList) oldBlocks.push(block);
   }
   for (const block of oldBlocks) await notionFetch(token, `/blocks/${block.id}`, "DELETE");
 
   const rows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row").slice(1).map(cellTexts);
-  const { title, lines } = buildNameTags(rows);
+  const { title, lines } = build(rows);
   const children = [
     { object: "block", type: "heading_3", heading_3: { rich_text: textContent(title) } },
     ...(lines.length ? lines : ["(없음)"]).map((line) => ({ object: "block", type: "quote", quote: { rich_text: textContent(line) } })),
@@ -266,9 +283,11 @@ export async function syncReservationToNotion(reservation: StoredReservation): P
     const title = notionPageTitle(reservation.request.date);
     if (kind === "skipped" || !pageId) return { kind: "skipped" };
     if (hasContactLists(reservation.request.date)) await refreshContactLists(token, pageId);
-    // 표 바로 아래 순서: 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
+    // 표 바로 아래 순서: (토퍼 문구) → 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
     await refreshMakeChecklist(token, pageId);
     await refreshNameTags(token, pageId);
+    // 토퍼 문구 모음은 맨 마지막에 넣어 표 바로 아래에 옴
+    if (hasContactLists(reservation.request.date)) await refreshTopperList(token, pageId);
     return { kind, title };
   } catch (error) {
     // 고객 정보는 남기지 않고 오류 종류만

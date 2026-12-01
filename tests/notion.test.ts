@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { buildMakeChecklist, buildNameTags, buildNotionRows, makeCheckKey, NOTION_TABLE_HEADERS } from "@/lib/notionReservation";
+import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, makeCheckKey, NOTION_TABLE_HEADERS } from "@/lib/notionReservation";
 import type { StoredReservation } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -127,6 +127,27 @@ describe("받는분 이름표 목록", () => {
     ]);
     assert.equal(tags.title, "받는분 이름표 (3장 · 상품 1개당 1장)");
     assert.deepEqual(tags.lines, ["김하나\n김하나\n(성함 미입력)"]);
+  });
+});
+
+describe("토퍼 문구 모음", () => {
+  const row = (topper: string, name: string, receipt: string, kind = "꽃다발") => {
+    const cells: string[] = NOTION_TABLE_HEADERS.map(() => "");
+    cells[NOTION_TABLE_HEADERS.indexOf("토퍼")] = topper;
+    cells[NOTION_TABLE_HEADERS.indexOf("받는분 성함")] = name;
+    cells[NOTION_TABLE_HEADERS.indexOf("접수번호")] = receipt;
+    cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] = kind;
+    return cells;
+  };
+  it("상품 1개당 1줄, 취소·토퍼 없는 줄은 빼고, 빈 칸은 (비어 있음)으로 셈", () => {
+    const list = buildTopperList([
+      row("총무과 일동", "김하나", "AAAA1111"),
+      row("(비어 있음)", "", "BBBB2222"),
+      row("", "이두리", "CCCC3333"),
+      row("감사과", "박세리", "DDDD4444", "[취소] 꽃바구니"),
+    ]);
+    assert.equal(list.title, "토퍼 문구 (2개 · 비어 있음 1개)");
+    assert.deepEqual(list.lines, ["총무과 일동  ← 받는분 김하나 · AAAA1111\n(비어 있음)  ← 받는분 (성함 미입력) · BBBB2222"]);
   });
 });
 
