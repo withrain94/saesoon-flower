@@ -10,7 +10,7 @@ const inputClass =
   "w-full rounded-lg border border-field bg-white px-3 py-2 text-[14px] text-ink placeholder:text-faint focus:border-brand focus:outline-none";
 
 const hourOptions = Array.from({ length: 17 }, (_, index) => `${String(index + 6).padStart(2, "0")}:00`);
-const emptyRecipient: StoreRecipient = { name: "", phone: "", address: "", course: "" };
+const emptyRecipient: StoreRecipient = { name: "", phone: "", address: "", course: "", sender: "" };
 
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return (
@@ -223,6 +223,11 @@ export default function StoreDraftCard({
                   />
                 </Field>
               )}
+              {draft.recipients.length > 1 && (
+                <Field label="이 분 꽃의 보내는 분 (비우면 아래 공통 칸)" wide>
+                  <input className={inputClass} value={recipient.sender ?? ""} onChange={(e) => change({ sender: e.target.value })} />
+                </Field>
+              )}
               {asksCourse && (
                 <Field label="토퍼 · 수료 과정" wide>
                   <input className={inputClass} value={recipient.course} onChange={(e) => change({ course: e.target.value })} />
@@ -266,6 +271,18 @@ export default function StoreDraftCard({
             </label>
           ))}
         </div>
+        {draft.paymentMethod === "bank" && (
+          <div className="mt-2">
+            <Field label="현금영수증 번호 (휴대폰 = 소득공제 · 사업자번호 = 지출증빙, 비우면 신청 안 함)">
+              <input
+                className={inputClass}
+                inputMode="tel"
+                value={draft.cashReceiptNumber ?? ""}
+                onChange={(e) => update({ cashReceiptNumber: e.target.value })}
+              />
+            </Field>
+          </div>
+        )}
         <label className="mt-2 flex items-center gap-2 text-[14px] font-semibold text-ink">
           <input
             type="checkbox"

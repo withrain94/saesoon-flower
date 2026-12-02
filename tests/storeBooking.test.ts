@@ -74,4 +74,39 @@ describe("매장 예약 넣기 (lib/storeBooking)", () => {
     assert.equal(ok.request.paymentMethod, "bank");
     assert.equal(build({ ...draft, items: [{ productId: "bouquet-80000", quantity: 1 }], receiveMethod: "delivery" }).ok, false); // 배송지 없음
   });
+
+  it("번호 목록(1. 받는 분 연락처 / 상품 / (보내는 사람 …)) → 한 예약, 받는 분·보내는 분은 번호마다 + 현금영수증 번호", () => {
+    const text = [
+      "지방자치인재개발원  12월 4일 수료식",
+      "",
+      "받는 사람",
+      "1. 가나다 010-1111-0001",
+      " - 꽃바구니 10만원",
+      "    (보내는 사람 라마바, 사아자)",
+      "",
+      "2. 차카타 010-1111-0002",
+      "  - 꽃다발 6만원",
+      "   (보내는 사람 사아자)",
+      "",
+      "예약자 사아자 010-2222-0000",
+      "현금영수증 010-3333-0000",
+    ].join("\n");
+    const drafts = parseStoreBookings(text, "2026-12-02");
+    assert.equal(drafts.length, 1);
+    const [draft] = drafts;
+    assert.equal(draft.ordererName, "사아자");
+    assert.deepEqual(draft.recipients.map((r) => [r.name, r.phone, r.sender]), [
+      ["가나다", "010-1111-0001", "라마바, 사아자"],
+      ["차카타", "010-1111-0002", "사아자"],
+    ]);
+    assert.equal(draft.cashReceiptNumber, "010-3333-0000");
+    const built = buildStoreReservationRequest(draft, "2026-12-02T10:00:00+09:00");
+    assert.ok(built.ok);
+    assert.deepEqual(built.request.deliveries.map((d) => [d.productId, d.recipientName, d.topperSender]), [
+      ["basket-100000", "가나다", "라마바, 사아자"],
+      ["bouquet-60000", "차카타", "사아자"],
+    ]);
+    assert.equal(built.request.cashReceiptType, "income");
+    assert.equal(built.request.totalPrice, 160000);
+  });
 });

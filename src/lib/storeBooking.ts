@@ -21,8 +21,9 @@ import type {
 
 export type StoreDraftItem = { productId: string; quantity: number };
 
-/** 받는 분 — 상품 1개마다 다른 분이면 여러 명 (상품 순서대로, 모자라면 마지막 분을 따라감) */
-export type StoreRecipient = { name: string; phone: string; address: string; course: string };
+/** 받는 분 — 상품 1개마다 다른 분이면 여러 명 (상품 순서대로, 모자라면 마지막 분을 따라감).
+ * sender = 이 분 꽃의 보내는 분(토퍼) — 비우면 예약 공통 보내는 분 */
+export type StoreRecipient = { name: string; phone: string; address: string; course: string; sender: string };
 
 export type StoreDraft = {
   ordererName: string;
@@ -42,6 +43,8 @@ export type StoreDraft = {
   message: string;
   colorNote: string;
   paymentMethod: Extract<PaymentMethod, "bank" | "card">;
+  /** 현금영수증 번호 (계좌이체만) — 휴대폰이면 소득공제, 사업자번호 10자리면 지출증빙, 비우면 신청 안 함 */
+  cashReceiptNumber: string;
   /** 입금·결제 확인됐는지 — 예면 "입금·결제 확인", 아니면 "접수"로 저장 */
   paid: boolean;
   /** 입금 확인 자동 문자를 보낼지 (paid일 때만) */
@@ -67,12 +70,13 @@ export function emptyStoreDraft(): StoreDraft {
     items: [{ productId: "", quantity: 1 }],
     shoppingBags: 0,
     receiveMethod: "pickup",
-    recipients: [{ name: "", phone: "", address: "", course: "" }],
+    recipients: [{ name: "", phone: "", address: "", course: "", sender: "" }],
     sender: "",
     forEvent: false,
     message: "",
     colorNote: "",
     paymentMethod: "bank",
+    cashReceiptNumber: "",
     paid: true,
     sendPaidSms: true,
     allowDuplicate: false,
@@ -172,6 +176,44 @@ function defaultAddress(date: string) {
   return event.kind === "instituteLongCourse" ? "지방자치인재개발원 장기과정 수료식" : "지방자치인재개발원 승진식";
 }
 
+/**
+ * 번호 목록으로 받는 분을 나열한 글 (2026-12-02 사용자 요청 — 한 분이 여러 분께 보내는 주문):
+ *   1. 강성기 010-…  / - 꽃바구니 10만원 / (보내는 사람 황윤근, 이정아)
+ *   2. 태세희 010-…  / - 꽃바구니 8만원 / (보내는 사람 이정아)
+ * 번호마다 받는 분 1명 + 그 분의 상품·보내는 분. 연락처가 든 번호 줄이 2개 이상일 때만.
+ */
+function numberedRecipientBlocks(text: string, ordererPhone: string) {
+  const blocks: string[][] = [];
+  for (const line of text.split("\n")) {
+    if (/예약자|주문자|주문하신|결제|입금|계좌/.test(line)) {
+      blocks.push([]); // 예약자 줄부터는 받는 분 칸이 아님
+      continue;
+    }
+    if (/^\s*\d{1,2}\s*[.)]\s*\S/.test(line)) blocks.push([line]);
+    else if (blocks.length > 0 && blocks[blocks.length - 1].length > 0) blocks[blocks.length - 1].push(line);
+  }
+  const found = blocks
+    .filter((lines) => lines.length > 0)
+    .map((lines) => {
+      const block = lines.join("\n");
+      const phone =
+        [...block.matchAll(PHONE)].map((match) => match[0].trim()).find((value) => digits(value) !== digits(ordererPhone)) ?? "";
+      const head = lines[0].replace(/^\s*\d{1,2}\s*[.)]\s*/, "");
+      const beforePhone = phone && head.includes(phone) ? head.slice(0, head.indexOf(phone)) : head;
+      const name = /([가-힣]{2,4})(?:\s*님)?[\s(:：/,-]*$/.exec(beforePhone)?.[1] ?? "";
+      return { block, name, phone, address: labeled(block, "주소|배송지"), sender: senderIn(block) };
+    });
+  return found.filter((item) => item.phone).length >= 2 ? found : [];
+}
+
+/** "현금영수증 010-…" · "현금영수증: 123-45-67890" → 번호 */
+function cashReceiptIn(text: string): string {
+  const line = text.split("\n").find((value) => /현금\s*영수증/.test(value));
+  if (!line) return "";
+  const after = line.slice(line.search(/현금\s*영수증/));
+  return after.match(PHONE)?.[0].trim() ?? /\d{3}-?\d{2}-?\d{5}/.exec(after)?.[0] ?? "";
+}
+
 /** 카톡·문자 글 한 건 → 칸 */
 function parseMessage(text: string, todayKey: string): StoreDraft {
   const draft = emptyStoreDraft();
@@ -187,13 +229,14 @@ function parseMessage(text: string, todayKey: string): StoreDraft {
     draft.ordererName = /([가-힣]{2,4})\s*(?:님)?\s*[(:：/,]?\s*$/.exec(before)?.[1] ?? "";
   }
 
-  const recipientAt = text.search(/받는\s*분|받으시는|수령인|받는사람/);
+  const recipientAt = text.search(/받는\s*분|받으시는|수령인|받는\s*사람/);
   const recipientText = recipientAt >= 0 ? text.slice(recipientAt).split(/\n(?=\S*(?:보내는|메시지|메세지|문구|토퍼|날짜|일시|시간|결제|입금|상품))/)[0] : "";
   const others = phones.filter((phone) => digits(phone) !== digits(draft.ordererPhone));
   const parsed = recipientText ? parseRecipients(recipientText, draft.ordererPhone, "") : [];
   draft.recipients = (parsed.length ? parsed : [{ name: "", phone: others[0] ?? "", address: "" }]).map((recipient) => ({
     ...recipient,
     course: "",
+    sender: "",
   }));
 
   draft.date = date;
@@ -201,6 +244,24 @@ function parseMessage(text: string, todayKey: string): StoreDraft {
   const items = itemsIn(text, categoryOf(text));
   draft.items = items.length ? items : [{ productId: "", quantity: 1 }];
   draft.shoppingBags = bagsIn(text);
+
+  // 번호 목록이면 번호마다 받는 분 + 그 분 상품 (상품 순서 = 받는 분 순서)
+  const numbered = numberedRecipientBlocks(text, draft.ordererPhone);
+  if (numbered.length > 0) {
+    const blockItems: StoreDraftItem[] = [];
+    const blockRecipients: StoreRecipient[] = [];
+    for (const entry of numbered) {
+      const recipient = { name: entry.name, phone: entry.phone, address: entry.address, course: "", sender: entry.sender };
+      const found = itemsIn(entry.block, categoryOf(entry.block));
+      if (found.length === 0) blockRecipients.push(recipient);
+      for (const item of found) {
+        blockItems.push(item);
+        for (let count = 0; count < item.quantity; count += 1) blockRecipients.push({ ...recipient });
+      }
+    }
+    if (blockItems.length > 0) draft.items = blockItems;
+    draft.recipients = blockRecipients;
+  }
 
   const event = date ? getEventOn(date) : undefined;
   draft.forEvent = !!event && event.topperCategories.length > 0 && !/행사\s*꽃\s*아니|토퍼\s*(없|빼)/.test(text);
@@ -212,10 +273,12 @@ function parseMessage(text: string, todayKey: string): StoreDraft {
   if (draft.receiveMethod === "delivery" && !draft.recipients[0].address) draft.recipients[0].address = defaultAddress(date);
   const course = event?.topperAsksCourse ? courseIn(text) : "";
   draft.recipients = draft.recipients.map((recipient) => ({ ...recipient, course }));
-  draft.sender = senderIn(text);
+  // 번호 목록이라 받는 분마다 보내는 분이 있으면 공통 칸은 비움
+  draft.sender = draft.recipients.every((recipient) => recipient.sender) ? "" : senderIn(text);
   draft.message = labeled(text, "메시지|메세지|문구|카드\\s*내용|리본").slice(0, NOTE_MAX);
   draft.colorNote = labeled(text, "색감|색상|원하는\\s*색").slice(0, 100);
   draft.paymentMethod = /카드/.test(text) && !/계좌|입금/.test(text) ? "card" : "bank";
+  draft.cashReceiptNumber = cashReceiptIn(text);
   draft.paid = /입금\s*(완료|했|확인|됨)|결제\s*(완료|했|됨)|완납/.test(text);
   draft.sendPaidSms = draft.paid;
   return draft;
@@ -242,6 +305,7 @@ function parseTableRow(line: string, todayKey: string) {
       phone: phoneAt[1] !== undefined ? cells[phoneAt[1]] : "",
       address: "",
       course: courseCell,
+      sender: "",
     },
     date,
     time: parseStoreTime(line.replace(/\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.?/, ""), date),
@@ -328,12 +392,13 @@ export function buildStoreReservationRequest(draft: StoreDraft, submittedAt: str
   if (bags < 0 || bags > STORE_MAX_QUANTITY) return { ok: false, error: "쇼핑백 수량을 확인해 주세요." };
 
   const receiveMethod: ReceiveMethod = draft.receiveMethod === "delivery" ? "delivery" : "pickup";
-  const recipients = (draft.recipients?.length ? draft.recipients : [{ name: "", phone: "", address: "", course: "" }]).map(
+  const recipients = (draft.recipients?.length ? draft.recipients : [{ name: "", phone: "", address: "", course: "", sender: "" }]).map(
     (recipient) => ({
       name: clip(recipient.name, 40),
       phone: clip(recipient.phone, 30),
       address: receiveMethod === "delivery" ? clip(recipient.address) : "",
       course: clip(recipient.course, 40),
+      sender: clip(recipient.sender, 40),
     }),
   );
   if (recipients.length > STORE_MAX_QUANTITY) return { ok: false, error: "받는 분이 너무 많아요." };
@@ -345,8 +410,8 @@ export function buildStoreReservationRequest(draft: StoreDraft, submittedAt: str
 
   const event = getEventOn(draft.date);
   const forEvent = !!event && event.topperCategories.length > 0 && !!draft.forEvent;
-  const sender = clip(draft.sender, 40);
-  const message = [!forEvent && sender ? `보내는 분: ${sender}` : "", clip(draft.message, NOTE_MAX)].filter(Boolean).join("\n");
+  const commonSender = clip(draft.sender, 40);
+  const note = clip(draft.message, NOTE_MAX);
 
   const unitCount = new Map<string, number>();
   const deliveries: ReservationDelivery[] = units.map((product, index) => {
@@ -354,6 +419,8 @@ export function buildStoreReservationRequest(draft: StoreDraft, submittedAt: str
     unitCount.set(product.id, unitNo);
     const topper = forEvent && !!event && event.topperCategories.includes(product.category);
     const recipient = recipientFor(index);
+    const sender = recipient.sender || commonSender;
+    const message = [!forEvent && sender ? `보내는 분: ${sender}` : "", note].filter(Boolean).join("\n");
     return {
       productId: product.id,
       category: product.category,
@@ -384,6 +451,12 @@ export function buildStoreReservationRequest(draft: StoreDraft, submittedAt: str
   const colorNote = clip(draft.colorNote, 100);
   const hasOrchid = items.some((item) => item.category === "orchid");
   const paymentMethod: PaymentMethod = draft.paymentMethod === "card" ? "card" : "bank";
+  const cashReceiptNumber = paymentMethod === "bank" ? clip(draft.cashReceiptNumber, 30) : "";
+  const receiptDigits = digits(cashReceiptNumber);
+  const businessNumber = receiptDigits.length === 10 && !receiptDigits.startsWith("01");
+  if (cashReceiptNumber && !businessNumber && !/^01\d{8,9}$/.test(receiptDigits)) {
+    return { ok: false, error: "현금영수증 번호를 확인해 주세요 (휴대폰 번호 또는 사업자번호 10자리)." };
+  }
 
   return {
     ok: true,
@@ -409,8 +482,8 @@ export function buildStoreReservationRequest(draft: StoreDraft, submittedAt: str
       paymentMethod,
       paypalEmail: "",
       paypalAmount: 0,
-      cashReceiptType: "none",
-      cashReceiptNumber: "",
+      cashReceiptType: !cashReceiptNumber ? "none" : businessNumber ? "expense" : "income",
+      cashReceiptNumber,
       cardKind: "keyin",
       tossPayment: false,
       cardPayer: "same",
