@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { countItems, itemFilterTabs, parseItemFilter } from "@/lib/adminItemFilter";
+import type { StoredReservation } from "@/types/reservation";
+
+const reservation = (items: [StoredReservation["request"]["items"][number]["category"], number][]) =>
+  ({ request: { items: items.map(([category, quantity]) => ({ productId: `${category}-1`, category, price: 1, quantity })) } }) as unknown as StoredReservation;
+
+describe("관리자 품목 고르기 (lib/adminItemFilter)", () => {
+  it("주소 값 읽기 — 모르는 값은 전체", () => {
+    assert.equal(parseItemFilter("basket"), "basket");
+    assert.equal(parseItemFilter("xyz"), null);
+    assert.equal(parseItemFilter(undefined), null);
+  });
+  it("종류별 상품 개수·탭(꽃바구니·꽃다발은 늘, 나머지는 있을 때만)", () => {
+    const list = [reservation([["basket", 2], ["bouquet", 1]]), reservation([["bouquet", 3]])];
+    assert.equal(countItems(list[0], "basket"), 2);
+    assert.equal(countItems(list[1], "basket"), 0);
+    assert.deepEqual(
+      itemFilterTabs(list).map((tab) => [tab.id, tab.count]),
+      [["basket", 1], ["bouquet", 2]],
+    );
+  });
+});

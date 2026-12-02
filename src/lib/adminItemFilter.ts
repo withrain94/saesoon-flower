@@ -1,0 +1,30 @@
+import { ko } from "@/i18n/ko";
+import type { ProductCategoryId, StoredReservation } from "@/types/reservation";
+
+/**
+ * 관리자 목록 품목 고르기 (2026-12-02 사용자 요청 — 꽃다발 따로, 꽃바구니 따로).
+ * 주소 ?item=basket 처럼. 그 종류 상품이 하나라도 든 예약만 보이고, 날짜마다 그 종류 상품 개수를 셈
+ */
+
+/** 탭 순서 — 꽃바구니·꽃다발이 먼저 (노션 표와 같은 순서) */
+const ITEM_ORDER: ProductCategoryId[] = ["basket", "bouquet", "doll", "orchid", "xmastree"];
+
+export function parseItemFilter(value: string | string[] | undefined): ProductCategoryId | null {
+  return typeof value === "string" && (ITEM_ORDER as string[]).includes(value) ? (value as ProductCategoryId) : null;
+}
+
+/** 이 예약에 든 그 종류 상품 개수 */
+export function countItems(reservation: StoredReservation, category: ProductCategoryId) {
+  return reservation.request.items
+    .filter((item) => item.category === category)
+    .reduce((sum, item) => sum + item.quantity, 0);
+}
+
+/** 탭 목록 — 꽃바구니·꽃다발은 늘 보이고, 나머지는 지금 목록에 있을 때만. count = 그 종류가 든 예약 수 */
+export function itemFilterTabs(reservations: StoredReservation[]) {
+  return ITEM_ORDER.map((id) => ({
+    id,
+    label: ko.categories[id].name,
+    count: reservations.filter((reservation) => countItems(reservation, id) > 0).length,
+  })).filter((tab) => tab.id === "basket" || tab.id === "bouquet" || tab.count > 0);
+}
