@@ -52,6 +52,23 @@ export function reorderTableRows(header: string[], rows: string[][]): string[][]
   return rows.map((cells) => from.map((index) => cells[index] ?? ""));
 }
 
+/**
+ * 표 줄 정렬 (2026-12-02 사용자 요청) — 꽃바구니 → 꽃다발(치이카와·초콜릿 꽃다발 포함) → 그 밖(호접난·트리 등).
+ * 같은 묶음 안은 원래 순서(올린 순서) 그대로. 머리글은 빼고 넘김
+ */
+export function sortNotionRows(rows: string[][]): string[][] {
+  const rank = (cells: string[]) => {
+    const kind = (cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] ?? "").replace(/^\[취소\]\s*/, "").trim();
+    if (kind === ko.categories.basket.name) return 0;
+    if (kind.endsWith(ko.categories.bouquet.name)) return 1;
+    return 2;
+  };
+  return rows
+    .map((cells, index) => ({ cells, index, rank: rank(cells) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((row) => row.cells);
+}
+
 /** 이미 올린 줄을 찾을 때 보는 칸 */
 export const NOTION_RECEIPT_COLUMN = NOTION_TABLE_HEADERS.indexOf("접수번호");
 const ORDERER_PHONE_COLUMN = NOTION_TABLE_HEADERS.indexOf("보내는분 연락처");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, makeCheckKey, NOTION_TABLE_HEADERS, reorderTableRows } from "@/lib/notionReservation";
+import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, makeCheckKey, NOTION_TABLE_HEADERS, reorderTableRows, sortNotionRows } from "@/lib/notionReservation";
 import type { StoredReservation } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -212,5 +212,19 @@ describe("꽃다발·꽃바구니 이름표 따로 (2026-12-02)", () => {
     assert.ok(bouquet.title.startsWith("꽃다발 이름표 (2장"));
     assert.ok(basket.title.startsWith("꽃바구니 이름표 (1장"));
     assert.equal(buildNameTags(rows).lines[0].split("\n").length, 4);
+  });
+});
+
+describe("노션 표 정렬 — 꽃바구니 → 꽃다발 → 그 밖 (2026-12-02)", () => {
+  it("묶음 순서대로, 같은 묶음 안은 원래 순서, [취소] 표시는 무시", () => {
+    const row = (kind: string, id: string) => {
+      const cells: string[] = NOTION_TABLE_HEADERS.map(() => "");
+      cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] = kind;
+      cells[NOTION_TABLE_HEADERS.indexOf("접수번호")] = id;
+      return cells;
+    };
+    const rows = [row("꽃다발", "1"), row("호접난", "2"), row("꽃바구니", "3"), row("치이카와 꽃다발", "4"), row("[취소] 꽃바구니", "5"), row("꽃다발", "6")];
+    const order = sortNotionRows(rows).map((cells) => cells[NOTION_TABLE_HEADERS.indexOf("접수번호")]);
+    assert.deepEqual(order, ["3", "5", "1", "4", "6", "2"]);
   });
 });

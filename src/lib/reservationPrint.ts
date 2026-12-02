@@ -21,7 +21,44 @@ export type PrintRow = {
   cells: string[];
   /** 입금 전 — PDF에서 결제 칸을 눈에 띄게 */
   unpaid: boolean;
+  /** 배송 표 — 같은 받는 분 묶음의 첫 줄 (PDF에서 굵은 선) */
+  groupStart?: boolean;
+  /** 배송 표 — 받는 분 한 분에게 2개 이상 가는 줄 (PDF에서 옅은 바탕) */
+  sameRecipient?: boolean;
 };
+
+/** 같은 받는 분 판단 — 이름(띄어쓰기 무시) + 연락처 숫자. 이름·연락처가 모두 없으면 묶지 않음 */
+function recipientKey(name: string, phone: string) {
+  const cleanName = name.startsWith("(") ? "" : name.replace(/\s/g, "");
+  const digits = phone.replace(/\D/g, "");
+  return cleanName || digits ? `${cleanName}|${digits}` : null;
+}
+
+/**
+ * 배송 줄을 받는 분별로 모음 (2026-12-02 사용자 요청 — 한 분에게 여러 개 가면 찾기 쉽게).
+ * 묶음 순서는 그 분이 처음 나온 순서(시간 순), 여러 개면 받는분 칸에 "같은 분 1/3"
+ */
+function groupByRecipient(rows: (PrintRow & { key: string | null })[]): PrintRow[] {
+  const groups = new Map<string, (PrintRow & { key: string | null })[]>();
+  rows.forEach((row, index) => {
+    const key = row.key ?? `solo-${index}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  });
+  const recipientColumn = DELIVERY_COLUMNS.indexOf("받는분");
+  return [...groups.values()].flatMap((group) =>
+    group.map((row, index) => ({
+      unpaid: row.unpaid,
+      groupStart: index === 0,
+      sameRecipient: group.length > 1,
+      cells:
+        group.length > 1
+          ? row.cells.map((text, column) =>
+              column === recipientColumn ? `${text}\n같은 분 ${index + 1}/${group.length}` : text,
+            )
+          : row.cells,
+    })),
+  );
+}
 
 export type PrintList = {
   title: string;
@@ -50,7 +87,7 @@ function paymentText(reservation: StoredReservation) {
 /** 하루치 예약(취소 제외, 시간 순) → 픽업 표(예약 1건당 한 줄) + 배송 참고 표(상품 1개당 한 줄) */
 export function buildPrintList(dateKey: string, reservations: StoredReservation[]): PrintList {
   const pickups: PrintRow[] = [];
-  const deliveries: PrintRow[] = [];
+  const deliveries: (PrintRow & { key: string | null })[] = [];
   let pickupFlowers = 0;
 
   for (const reservation of reservations) {
@@ -63,13 +100,15 @@ export function buildPrintList(dateKey: string, reservations: StoredReservation[
       rows.forEach((cells, index) => {
         deliveries.push({
           unpaid,
+          key: recipientKey(cells[col("받는분 성함")], cells[col("받는분 연락처")]),
           cells: [
             formatAdminTime(request.time),
             joinLines(cells[col("예약종류")], ko.format.price(request.deliveries[index].price)),
             plain(cells[col("보내는분 성함")]),
             joinLines(cells[col("받는분 성함")], cells[col("받는분 연락처")]),
             plain(cells[col("배송지")]),
-            index === 0 ? plain(payment) : "",
+            // 받는 분별로 모으면 예약 첫 줄이 떨어질 수 있어 줄마다 결제 표시
+            plain(payment),
           ],
         });
       });
@@ -104,7 +143,7 @@ export function buildPrintList(dateKey: string, reservations: StoredReservation[
     title: `새순 픽업 목록 — ${formatAdminDate(dateKey)}${kind}`,
     summary: `픽업 ${pickups.length}건 · 꽃 ${pickupFlowers}개 / 배송 ${deliveryCount}건 (취소 제외)`,
     pickups,
-    deliveries,
+    deliveries: groupByRecipient(deliveries),
   };
 }
 

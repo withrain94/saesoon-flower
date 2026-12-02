@@ -17,6 +17,7 @@ import {
   NOTION_TABLE_HEADERS,
   notionPageTitle,
   reorderTableRows,
+  sortNotionRows,
   TOPPER_LIST_TITLE,
   topperListTitles,
 } from "@/lib/notionReservation";
@@ -309,8 +310,25 @@ export async function syncReservationToNotion(reservation: StoredReservation): P
   }
 }
 
+/**
+ * 표 줄을 꽃바구니 → 꽃다발 → 그 밖 순으로 (2026-12-02 사용자 요청, 규칙은 lib의 sortNotionRows).
+ * 노션은 줄을 옮길 수 없어서 자리가 바뀐 줄의 내용만 다시 씀. 표 아래 이름표·제작 체크도 이 순서를 따름
+ */
+async function sortTable(token: string, pageId: string) {
+  const table = (await listChildren(token, pageId)).find((block) => block.type === "table");
+  if (!table) return;
+  const rows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row").slice(1);
+  const current = rows.map(cellTexts);
+  const sorted = sortNotionRows(current);
+  for (const [index, block] of rows.entries()) {
+    if (JSON.stringify(current[index]) === JSON.stringify(sorted[index])) continue;
+    await notionFetch(token, `/blocks/${block.id}`, "PATCH", { table_row: tableRow(sorted[index]).table_row });
+  }
+}
+
 /** 표 아래 목록들을 표 내용에 맞게 새로 씀 */
 async function refreshPageLists(token: string, pageId: string, dateKey: string) {
+  await sortTable(token, pageId);
   if (hasContactLists(dateKey)) await refreshContactLists(token, pageId);
   // 표 바로 아래 순서: (토퍼 문구) → 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
   await refreshMakeChecklist(token, pageId);

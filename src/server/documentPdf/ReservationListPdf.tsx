@@ -24,6 +24,8 @@ const styles = StyleSheet.create({
   table: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: COLOR.line },
   row: { flexDirection: "row", borderBottomWidth: 0.8, borderColor: COLOR.line },
   head: { backgroundColor: COLOR.head, fontWeight: 700 },
+  groupStart: { borderTopWidth: 1.4, borderTopColor: COLOR.ink },
+  sameRecipient: { backgroundColor: COLOR.head },
   cell: { paddingVertical: 5, paddingHorizontal: 4, borderRightWidth: 0.5, borderColor: COLOR.line },
   checkCell: { alignItems: "center", justifyContent: "flex-start", paddingTop: 6 },
   checkBox: { width: 16, height: 16, borderWidth: 1.2, borderColor: COLOR.ink },
@@ -100,7 +102,16 @@ export function buildReservationListPdf(list: PrintList, printedAt: string) {
             <View style={[styles.table, styles.small]}>
               <HeadRow labels={DELIVERY_COLUMNS} widths={DELIVERY_WIDTHS} small />
               {list.deliveries.map((row, rowIndex) => (
-                <View key={rowIndex} style={styles.row} wrap={false}>
+                <View
+                  key={rowIndex}
+                  // 받는 분이 바뀌는 곳에 굵은 선 (같은 분에게 가는 꽃은 모아서 — 2026-12-02)
+                  style={[
+                    styles.row,
+                    row.groupStart && rowIndex > 0 ? styles.groupStart : {},
+                    row.sameRecipient ? styles.sameRecipient : {},
+                  ]}
+                  wrap={false}
+                >
                   {row.cells.map((text, index) => (
                     <Text
                       key={index}

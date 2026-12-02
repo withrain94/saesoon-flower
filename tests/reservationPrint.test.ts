@@ -103,3 +103,25 @@ describe("픽업 목록 인쇄 (lib/reservationPrint)", () => {
     assert.equal(list.summary, "픽업 1건 · 꽃 2개 / 배송 1건 (취소 제외)");
   });
 });
+
+describe("픽업 목록 PDF — 배송은 받는 분별로 모음 (2026-12-02)", () => {
+  it("같은 받는 분(이름·연락처) 꽃은 붙여서 '같은 분 1/2', 묶음 첫 줄 표시, 시간 순 처음 나온 자리", () => {
+    const make = (id: string, time: string, name: string, phone: string): StoredReservation => ({
+      ...reservation,
+      id,
+      request: {
+        ...reservation.request,
+        time,
+        deliveries: [{ ...reservation.request.deliveries[0], recipientName: name, recipientPhone: phone }],
+      },
+    });
+    const list = buildPrintList("2026-11-12", [
+      make("aaaaaaaa-1", "08:00", "김영희", "010-3333-4444"),
+      make("bbbbbbbb-2", "08:00", "이철수", "010-5555-6666"),
+      make("cccccccc-3", "09:00", "김 영희", "01033334444"),
+    ]);
+    const recipients = list.deliveries.map((row) => row.cells[DELIVERY_COLUMNS.indexOf("받는분")]);
+    assert.deepEqual(recipients, ["김영희\n010-3333-4444\n같은 분 1/2", "김 영희\n01033334444\n같은 분 2/2", "이철수\n010-5555-6666"]);
+    assert.deepEqual(list.deliveries.map((row) => row.groupStart), [true, false, true]);
+  });
+});
