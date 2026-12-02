@@ -18,6 +18,7 @@ import {
   formatAdminTime,
   localeNames,
 } from "@/lib/adminFormat";
+import { paymentRequestSmsText } from "@/lib/autoSms";
 import { formatReceiptNumber } from "@/lib/format";
 import { notionPageTitle } from "@/lib/notionReservation";
 import type { CompletionPhoto } from "@/server/completionPhotos";
@@ -27,6 +28,7 @@ import CancelRequestCard from "./CancelRequestCard";
 import CompletionPanel from "./CompletionPanel";
 import AdminMemoForm from "./AdminMemoForm";
 import NotionSyncButton from "./NotionSyncButton";
+import OrdererSmsSender from "./OrdererSmsSender";
 import CashReceiptIssuedCheckbox from "./CashReceiptIssuedCheckbox";
 import ReminderToggle from "./ReminderToggle";
 import StatusBadge from "./StatusBadge";
@@ -82,6 +84,18 @@ export default function ReservationDetail({
             }
           />
         </div>
+        {status === "received" && !request.naver && (
+          <div className="mt-3 border-t border-line pt-3">
+            <OrdererSmsSender
+              id={id}
+              request={request}
+              photos={[]}
+              configured={smsConfigured}
+              kind="payment"
+              defaultText={paymentRequestSmsText(reservation, new Date())}
+            />
+          </div>
+        )}
         {status !== "canceled" && (
           <div className="mt-3 border-t border-line pt-3">
             <ReminderToggle id={id} sentAt={reservation.reminderSentAt} />

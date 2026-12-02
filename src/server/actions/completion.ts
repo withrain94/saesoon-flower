@@ -94,9 +94,15 @@ export type SendSmsResult =
 
 /**
  * [지금 문자 보내기] — 예약자 연락처로 문자 발송. 사진을 고르면 사진 문자(MMS).
- * 보내면 "안내 문자 보냄" 표시도 자동으로 켬
+ * 보내면 "안내 문자 보냄" 표시도 자동으로 켬.
+ * kind "payment" = [💳 입금 요청 문자] (접수 상태 예약만, 보냄 표시 안 켬 — 2026-12-02 사용자 요청)
  */
-export async function sendOrdererSms(id: string, text: string, photoName: string | null): Promise<SendSmsResult> {
+export async function sendOrdererSms(
+  id: string,
+  text: string,
+  photoName: string | null,
+  kind: "notice" | "payment" = "notice",
+): Promise<SendSmsResult> {
   await requireAdmin();
   const body = text.trim();
   if (!isReservationId(id) || (photoName !== null && !isPhotoName(photoName))) {
@@ -108,6 +114,9 @@ export async function sendOrdererSms(id: string, text: string, photoName: string
   const reservation = await getReservation(id).catch(() => null);
   if (!reservation) return { ok: false, error: "예약을 찾지 못했어요." };
   if (reservation.status === "canceled") return { ok: false, error: "취소된 예약에는 문자를 보내지 않아요." };
+  if (kind === "payment" && reservation.status !== "received") {
+    return { ok: false, error: "이미 입금·결제가 확인된 예약이에요. 새로고침해 주세요." };
+  }
   const phoneNumber = toSmsPhoneNumber(reservation.request.ordererPhone);
   if (!phoneNumber) return { ok: false, error: "예약자 연락처가 휴대폰 번호 형식이 아니에요. 직접 전화로 안내해 주세요." };
 
@@ -123,6 +132,9 @@ export async function sendOrdererSms(id: string, text: string, photoName: string
     };
   }
   if (result.state === "failed") return { ok: false, error: result.error };
+
+  // 입금 요청 문자는 "안내 문자 보냄" 표시를 켜지 않음 (예약 전 안내 문자와 다름)
+  if (kind === "payment") return { ok: true, state: result.state, markError: null };
 
   let markError: string | null = null;
   try {

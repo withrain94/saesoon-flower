@@ -9,7 +9,7 @@ import {
   paymentReminderWindow,
   shouldAutoCancel,
 } from "@/lib/autoCancel";
-import { getDueAutoSms, type AutoSmsReservation } from "@/lib/autoSms";
+import { getDueAutoSms, paymentRequestSmsText, type AutoSmsReservation } from "@/lib/autoSms";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -134,5 +134,20 @@ describe("입금 안 된 계좌이체 자동 취소 (lib/autoCancel)", () => {
     // 매장이 직접 취소한 건 예전 취소 문구
     const manual = { ...canceled, adminMemo: "" };
     assert.match(getDueAutoSms(manual, kst("2026-12-08T14:10:00"))[0].text, /취소가 완료되었습니다/);
+  });
+});
+
+describe("관리자 입금 요청 문자 문구 (paymentRequestSmsText)", () => {
+  it("자동 취소 대상이고 기한 전이면 기한 안내, 매장 예약·기한 지남이면 기한 없는 입금 부탁", () => {
+    const r = reservation({ date: "2026-12-08", time: "14:00", createdAt: "2026-12-05T14:00:00+09:00" });
+    const before = paymentRequestSmsText(r, kst("2026-12-05T15:00:00"));
+    assert.match(before, /자동 취소됩니다/);
+    assert.match(before, /62,000원/);
+    const after = paymentRequestSmsText(r, kst("2026-12-07T15:00:00"));
+    assert.match(after, /입금 부탁드립니다/);
+    assert.doesNotMatch(after, /자동 취소/);
+    const store = paymentRequestSmsText({ ...r, adminMemo: "📞 매장 예약" }, kst("2026-12-05T15:00:00"));
+    assert.match(store, /입금 부탁드립니다/);
+    assert.match(store, /접수번호 5D7BBC7E/);
   });
 });

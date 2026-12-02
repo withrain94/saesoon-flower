@@ -176,6 +176,14 @@ export const autoSmsText = {
 금액: ${amount.toLocaleString("ko-KR")}원
 이미 입금하셨다면 ${businessInfo.phone}으로 알려 주세요.`;
   },
+  /** 관리자 [입금 요청 문자] — 자동 취소 대상이 아닌 예약(매장 예약·카드 등)용, 기한 줄 없음 (2026-12-02 사용자 요청) */
+  paymentRequest: (ordererName: string, dateKey: string, time: string, receipt: string, amount: number) => {
+    const [, month, day] = dateKey.split("-").map(Number);
+    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) 입금이 아직 확인되지 않았어요. 아래 계좌로 입금 부탁드립니다.
+입금 계좌: ${ko.bankCard.bank} ${bankAccount.number} ${bankAccount.holder}
+금액: ${amount.toLocaleString("ko-KR")}원
+이미 입금하셨다면 ${businessInfo.phone}으로 알려 주세요.`;
+  },
   autoCanceled: (ordererName: string, dateKey: string, time: string, receipt: string, deadline: string) => {
     const [, month, day] = dateKey.split("-").map(Number);
     return `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt})은 입금 기한(${deadline})까지 입금이 확인되지 않아 자동 취소되었습니다. 다시 예약하시려면 ${BOOKING_SITE_URL} 문의: ${businessInfo.phone}`;
@@ -186,6 +194,26 @@ export const autoSmsText = {
     return `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) ${done}${refunded ? " 환불 금액이 들어오기까지 카드사·은행에 따라 며칠 걸릴 수 있습니다." : ""} 문의: ${businessInfo.phone}`;
   },
 };
+
+/**
+ * 관리자가 직접 보내는 입금 요청 문자 기본 문구 — 자동 취소 대상이고 기한이 아직이면 기한 안내 문구,
+ * 아니면 기한 없는 입금 부탁 문구 (2026-12-02 사용자 요청)
+ */
+export function paymentRequestSmsText(
+  reservation: Pick<StoredReservation, "id" | "createdAt" | "status" | "request"> &
+    Partial<Pick<StoredReservation, "adminMemo" | "cancelRequest">>,
+  now: Date,
+) {
+  const { request } = reservation;
+  const receipt = reservation.id.slice(0, 8).toUpperCase();
+  if (isAutoCancelTarget(reservation)) {
+    const deadline = paymentDeadline(reservation);
+    if (deadline > now) {
+      return autoSmsText.paymentReminder(request.ordererName, request.date, request.time, receipt, request.totalPrice, formatDeadline(deadline));
+    }
+  }
+  return autoSmsText.paymentRequest(request.ordererName, request.date, request.time, receipt, request.totalPrice);
+}
 
 /** 언제부터 언제까지 보낼 수 있는지 — 시작 전이거나 마감이 지나면 안 보냄 */
 type Window = { from: Date; until: Date };

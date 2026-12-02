@@ -16,13 +16,20 @@ export default function OrdererSmsSender({
   request,
   photos,
   configured,
+  kind = "notice",
+  defaultText,
 }: {
   id: string;
   request: ReservationRequest;
   photos: CompletionPhoto[];
   /** SMS Gate 설정이 있는지 (없으면 휴대폰 문자 앱 열기만) */
   configured: boolean;
+  /** "payment" = 입금 요청 문자 (사진 없음, 안내 문자 보냄 표시 안 켬) */
+  kind?: "notice" | "payment";
+  /** 미리보기에 처음 채울 문구 (없으면 예약 안내 문구) */
+  defaultText?: string;
 }) {
+  const payment = kind === "payment";
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [photoName, setPhotoName] = useState<string | null>(null);
@@ -34,9 +41,9 @@ export default function OrdererSmsSender({
   function start() {
     // 문자 앱 링크 모양이 아이폰·안드로이드가 달라서, 미리보기를 열 때 이 기기를 확인
     setIos(isAppleMobile(navigator.userAgent, navigator.maxTouchPoints));
-    setText(buildOrdererSmsText(id, request, { hasPhotos: photos.length > 0 }));
+    setText(defaultText ?? buildOrdererSmsText(id, request, { hasPhotos: photos.length > 0 }));
     // 기본: 가장 최근에 올린 완성 사진을 붙임
-    setPhotoName(photos.at(-1)?.name ?? null);
+    setPhotoName(payment ? null : (photos.at(-1)?.name ?? null));
     setError(null);
     setDone(null);
     setOpen(true);
@@ -45,7 +52,7 @@ export default function OrdererSmsSender({
   function send() {
     setError(null);
     startTransition(async () => {
-      const result: SendSmsResult = await sendOrdererSms(id, text, photoName).catch(() => ({
+      const result: SendSmsResult = await sendOrdererSms(id, text, photoName, kind).catch(() => ({
         ok: false as const,
         error: "보내지 못했어요. 잠시 후 다시 시도해 주세요.",
       }));
@@ -69,9 +76,13 @@ export default function OrdererSmsSender({
         <button
           type="button"
           onClick={start}
-          className="w-full rounded-xl bg-brand px-4 py-3 text-[16px] font-extrabold text-white transition hover:bg-brand-dark"
+          className={
+            payment
+              ? "w-full rounded-xl border-2 border-brand bg-white px-4 py-3 text-[16px] font-extrabold text-brand-dark transition hover:bg-brand-tint"
+              : "w-full rounded-xl bg-brand px-4 py-3 text-[16px] font-extrabold text-white transition hover:bg-brand-dark"
+          }
         >
-          📱 지금 문자 보내기
+          {payment ? "💳 입금 요청 문자 보내기" : "📱 지금 문자 보내기"}
         </button>
         {done && <p className="mt-2 text-[13.5px] font-semibold text-ink">{done}</p>}
       </div>
@@ -95,7 +106,7 @@ export default function OrdererSmsSender({
         />
       </label>
 
-      {photos.length > 0 && (
+      {!payment && photos.length > 0 && (
         <div>
           <p className="text-[13px] font-semibold text-sub">함께 보낼 완성 사진</p>
           <div className="mt-1 flex flex-wrap gap-2">
