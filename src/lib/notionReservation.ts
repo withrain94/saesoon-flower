@@ -187,13 +187,23 @@ export const nameTagKinds: Record<NameTagKind, { title: string; match: (kind: st
 export const TOPPER_LIST_TITLE = "토퍼 문구";
 
 /**
+ * 종류별 토퍼 문구 모음 (2026-12-02 사용자 요청 — 꽃바구니 토퍼·꽃다발 토퍼를 따로). 합친 "토퍼 문구" 모음은 지우고 이 둘로 씀.
+ * 제목이 TOPPER_LIST_TITLE로 시작하지 않아야 예전 합친 모음을 지울 때 같이 안 지워짐
+ */
+export const topperListTitles: Record<NameTagKind, string> = {
+  bouquet: "꽃다발 토퍼 문구",
+  basket: "꽃바구니 토퍼 문구",
+};
+
+/**
  * 노션 표 줄(머리글 제외) → 토퍼 문구 모음 (2026-12-01 사용자 요청 — 토퍼에 들어갈 보내는 분을 따로 나열).
  * 상품 1개당 한 줄 "문구  ← 받는분 ○○ · 접수번호", 표 순서 그대로. 취소·토퍼 없는 상품(행사 꽃 "아니요" 등)은 뺌,
  * 보내는 분을 안 적었으면 "(비어 있음)"
  */
-export function buildTopperList(tableRows: string[][]) {
+export function buildTopperList(tableRows: string[][], kind?: NameTagKind) {
   const rows = tableRows
     .filter((cells) => !cells[KIND_COLUMN]?.startsWith(CANCELED_MARK.trim()))
+    .filter((cells) => !kind || nameTagKinds[kind].match((cells[KIND_COLUMN] ?? "").trim()))
     .filter((cells) => (cells[TOPPER_COLUMN] ?? "").trim() !== "");
   const emptyCount = rows.filter((cells) => cells[TOPPER_COLUMN].trim() === TOPPER_EMPTY).length;
   const texts = rows.map((cells) => {
@@ -205,7 +215,8 @@ export function buildTopperList(tableRows: string[][]) {
     lines.push(texts.slice(index, index + NAME_TAG_CHUNK).join("\n"));
   }
   const empty = emptyCount ? ` · 비어 있음 ${emptyCount}개` : "";
-  return { title: `${TOPPER_LIST_TITLE} (${texts.length}개${empty})`, lines };
+  const title = kind ? topperListTitles[kind] : TOPPER_LIST_TITLE;
+  return { title: `${title} (${texts.length}개${empty})`, lines };
 }
 
 /** 제작 체크 목록 제목 앞부분 */

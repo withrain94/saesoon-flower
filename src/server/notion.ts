@@ -18,6 +18,7 @@ import {
   notionPageTitle,
   reorderTableRows,
   TOPPER_LIST_TITLE,
+  topperListTitles,
 } from "@/lib/notionReservation";
 import { formatReceiptNumber } from "@/lib/format";
 import type { StoredReservation } from "@/types/reservation";
@@ -194,7 +195,12 @@ async function refreshKindNameTags(token: string, pageId: string) {
 
 /** 표 바로 아래 토퍼 문구 모음 — 인재개발원 날짜 페이지 (2026-12-01 사용자 요청) */
 async function refreshTopperList(token: string, pageId: string) {
-  await refreshQuoteList(token, pageId, TOPPER_LIST_TITLE, buildTopperList);
+  // 2026-12-02 사용자 요청: 꽃바구니·꽃다발 토퍼를 따로 — 예전 합친 모음은 지우기만
+  await refreshQuoteList(token, pageId, TOPPER_LIST_TITLE, null);
+  // 나중에 넣은 것이 표 바로 아래 → 표 아래 순서: 꽃바구니 토퍼 → 꽃다발 토퍼
+  for (const kind of ["bouquet", "basket"] as const) {
+    await refreshQuoteList(token, pageId, topperListTitles[kind], (rows) => buildTopperList(rows, kind));
+  }
 }
 
 /** 소제목 + 인용 블록 목록을 표 내용에 맞게 새로 씀 — 제목이 titlePrefix로 시작하는 이전 목록만 지움 */
@@ -202,7 +208,8 @@ async function refreshQuoteList(
   token: string,
   pageId: string,
   titlePrefix: string,
-  build: (rows: string[][]) => { title: string; lines: string[] },
+  /** null이면 예전 목록을 지우기만 함 */
+  build: ((rows: string[][]) => { title: string; lines: string[] }) | null,
 ) {
   const blocks = await listChildren(token, pageId);
   const table = blocks.find((block) => block.type === "table");
@@ -216,6 +223,7 @@ async function refreshQuoteList(
     if (inList) oldBlocks.push(block);
   }
   for (const block of oldBlocks) await notionFetch(token, `/blocks/${block.id}`, "DELETE");
+  if (!build) return;
 
   const rows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row").slice(1).map(cellTexts);
   const { title, lines } = build(rows);
