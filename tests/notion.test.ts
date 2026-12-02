@@ -182,3 +182,23 @@ describe("노션 표 칸 순서 (예약종류 맨 앞 — 2026-12-02)", () => {
     assert.equal(reorderTableRows(["다른 칸", ...oldHeader.slice(1)], [oldRow]), null);
   });
 });
+
+describe("꽃다발·꽃바구니 이름표 따로 (2026-12-02)", () => {
+  it("꽃다발(치이카와 꽃다발 포함)·꽃바구니만 골라 담고, 취소·픽업은 빼며 제목이 전체 이름표와 겹치지 않음", () => {
+    const row = (kind: string, name: string, receive = "배송") => {
+      const cells: string[] = NOTION_TABLE_HEADERS.map(() => "");
+      cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] = kind;
+      cells[NOTION_TABLE_HEADERS.indexOf("받는분 성함")] = name;
+      cells[NOTION_TABLE_HEADERS.indexOf("받는 방법")] = receive;
+      return cells;
+    };
+    const rows = [row("꽃다발", "가"), row("꽃바구니", "나"), row("치이카와 꽃다발", "다"), row("[취소] 꽃바구니", "라"), row("호접난", "마"), row("꽃다발", "바", "매장에서 픽업")];
+    const bouquet = buildNameTags(rows, "bouquet");
+    const basket = buildNameTags(rows, "basket");
+    assert.deepEqual(bouquet.lines, ["가\n다"]);
+    assert.deepEqual(basket.lines, ["나"]);
+    assert.ok(bouquet.title.startsWith("꽃다발 이름표 (2장"));
+    assert.ok(basket.title.startsWith("꽃바구니 이름표 (1장"));
+    assert.equal(buildNameTags(rows).lines[0].split("\n").length, 4);
+  });
+});

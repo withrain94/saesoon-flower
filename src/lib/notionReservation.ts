@@ -155,9 +155,10 @@ export const NAME_TAG_CHUNK = 60;
  * 노션 표 줄(머리글 제외) → 받는분 이름표 목록 (2026-11-26 사용자 요청 — 제작이 끝나면 이름표를 프린트해 붙임).
  * 상품 1개당 이름 1줄(같은 분이 여러 개면 그만큼), 표 순서 그대로. 취소·매장 픽업은 뺌, 이름이 없으면 "(성함 미입력)"
  */
-export function buildNameTags(tableRows: string[][]) {
+export function buildNameTags(tableRows: string[][], kind?: NameTagKind) {
   const names = tableRows
     .filter((cells) => !cells[KIND_COLUMN]?.startsWith(CANCELED_MARK.trim()))
+    .filter((cells) => !kind || nameTagKinds[kind].match((cells[KIND_COLUMN] ?? "").trim()))
     .filter((cells) => cells[RECEIVE_COLUMN] !== ko.receive.methods.pickup.label)
     .map((cells) => {
       const name = (cells[RECIPIENT_NAME_COLUMN] ?? "").trim();
@@ -167,8 +168,20 @@ export function buildNameTags(tableRows: string[][]) {
   for (let index = 0; index < names.length; index += NAME_TAG_CHUNK) {
     lines.push(names.slice(index, index + NAME_TAG_CHUNK).join("\n"));
   }
-  return { title: `${NAME_TAG_TITLE} (${names.length}장 · 상품 1개당 1장)`, lines };
+  const title = kind ? nameTagKinds[kind].title : NAME_TAG_TITLE;
+  return { title: `${title} (${names.length}장 · 상품 1개당 1장)`, lines };
 }
+
+/**
+ * 종류별 이름표 목록 (2026-12-02 사용자 요청 — 꽃다발·꽃바구니를 따로 프린트). 전체 "받는분 이름표"는 그대로 두고 하나씩 더.
+ * 제목이 NAME_TAG_TITLE("받는분 이름표")로 시작하면 전체 목록을 새로 쓸 때 같이 지워지므로 다른 글자로 시작함.
+ * 꽃다발 = 예약종류가 "꽃다발"로 끝남(치이카와·초콜릿 꽃다발 포함), 꽃바구니 = "꽃바구니". 호접난·트리 등은 전체 목록에만
+ */
+export type NameTagKind = "bouquet" | "basket";
+export const nameTagKinds: Record<NameTagKind, { title: string; match: (kind: string) => boolean }> = {
+  bouquet: { title: "꽃다발 이름표", match: (kind) => kind.endsWith(ko.categories.bouquet.name) },
+  basket: { title: "꽃바구니 이름표", match: (kind) => kind === ko.categories.basket.name },
+};
 
 /** 토퍼 문구 모음 제목 앞부분 — 노션에서 이 글자로 시작하는 제목을 찾아 새로 고침 */
 export const TOPPER_LIST_TITLE = "토퍼 문구";

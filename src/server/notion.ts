@@ -11,6 +11,7 @@ import {
   MAKE_CHECK_TITLE,
   makeCheckKey,
   NAME_TAG_TITLE,
+  nameTagKinds,
   NOTION_RECEIPT_COLUMN,
   NOTION_SYNC_STATUSES,
   NOTION_TABLE_HEADERS,
@@ -181,7 +182,14 @@ async function refreshContactLists(token: string, pageId: string) {
  * 이전에 만든 목록(제목이 NAME_TAG_TITLE로 시작하는 소제목 + 바로 뒤 인용 블록들)만 지우고 다시 넣음
  */
 async function refreshNameTags(token: string, pageId: string) {
-  await refreshQuoteList(token, pageId, NAME_TAG_TITLE, buildNameTags);
+  await refreshQuoteList(token, pageId, NAME_TAG_TITLE, (rows) => buildNameTags(rows));
+}
+
+/** 꽃다발·꽃바구니 이름표를 따로 (2026-12-02 사용자 요청) — 전체 이름표 위에 꽃다발, 그 위에 꽃바구니 */
+async function refreshKindNameTags(token: string, pageId: string) {
+  for (const kind of ["bouquet", "basket"] as const) {
+    await refreshQuoteList(token, pageId, nameTagKinds[kind].title, (rows) => buildNameTags(rows, kind));
+  }
 }
 
 /** 표 바로 아래 토퍼 문구 모음 — 인재개발원 날짜 페이지 (2026-12-01 사용자 요청) */
@@ -268,7 +276,7 @@ async function refreshMakeChecklist(token: string, pageId: string) {
 /**
  * 예약 한 건을 노션 표에 맞춤 — 여러 번 불러도 줄이 겹치지 않음 (접수번호 칸으로 찾음).
  * - 접수 이후 상태: 받는 날짜 페이지(없으면 만듦)의 표에 줄 추가, 이미 있으면 내용 갱신
- * - 취소: 이미 올라간 줄만 갱신 (예약종류 앞에 [취소])
+ * - 취소: 이미 올라간 줄을 표에서 지움 (2026-12-02, 예전엔 [취소] 표시)
  * - 인재개발원 날짜 페이지는 표가 바뀔 때마다 표 아래 연락처 모음도 새로 씀
  * 실패해도 예외를 던지지 않음 — 노션 문제로 관리자 상태 저장이 막히면 안 되므로
  */
@@ -299,6 +307,7 @@ async function refreshPageLists(token: string, pageId: string, dateKey: string) 
   // 표 바로 아래 순서: (토퍼 문구) → 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
   await refreshMakeChecklist(token, pageId);
   await refreshNameTags(token, pageId);
+  await refreshKindNameTags(token, pageId);
   // 토퍼 문구 모음은 맨 마지막에 넣어 표 바로 아래에 옴
   if (hasContactLists(dateKey)) await refreshTopperList(token, pageId);
 }
@@ -415,6 +424,12 @@ async function syncRows(
     if (!shouldList) return { kind: "skipped" };
     await notionFetch(token, `/blocks/${table.id}/children`, "PATCH", { children: rows.map(tableRow) });
     return { kind: "added", pageId: dayPage.id };
+  }
+
+  // 취소된 예약은 표에서 줄을 지움 (2026-12-02 사용자 요청 — 예전엔 [취소] 표시로 남겼음). 표 아래 목록은 부르는 쪽이 다시 씀
+  if (!shouldList) {
+    for (const block of existing) await notionFetch(token, `/blocks/${block.id}`, "DELETE");
+    return { kind: "updated", pageId: dayPage.id };
   }
 
   // 이미 올라간 줄은 순서대로 내용 갱신, 모자라면 뒤에 추가
