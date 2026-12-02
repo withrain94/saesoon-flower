@@ -140,12 +140,12 @@ export default function ReservationLookup() {
               {done === "canceled" ? l.cancel.canceledDone : done === "edited" ? l.edit.done : l.cancel.requestedDone}
             </p>
           )}
-          <LookupReservationDetails reservation={reservation} phone={phone} />
+          <LookupReservationDetails reservation={reservation} phone={reservation.request.ordererPhone} />
           <LookupRecipientEditPanel
-            key={`edit-${reservation.receiptNumber}-${reservation.status}-${reservation.cancelRequestedAt}-${JSON.stringify([reservation.request.deliveries, reservation.request.orchidDelivery])}`}
+            key={`edit-${reservation.receiptNumber}-${reservation.status}-${reservation.cancelRequestedAt}-${JSON.stringify([reservation.request.ordererName, reservation.request.ordererPhone, reservation.request.deliveries, reservation.request.orchidDelivery])}`}
             reservation={reservation}
-            name={name}
-            phone={phone}
+            name={reservation.request.ordererName}
+            phone={reservation.request.ordererPhone}
             onChange={(next) => {
               setResults((current) =>
                 (current ?? []).map((item) => (item.receiptNumber === next.receiptNumber ? next : item)),
@@ -157,8 +157,8 @@ export default function ReservationLookup() {
           <LookupCancelPanel
             key={`${reservation.receiptNumber}-${reservation.status}-${reservation.cancelRequestedAt}`}
             reservation={reservation}
-            name={name}
-            phone={phone}
+            name={reservation.request.ordererName}
+            phone={reservation.request.ordererPhone}
             onChange={(next, result) => {
               setResults((current) =>
                 (current ?? []).map((item) => (item.receiptNumber === next.receiptNumber ? next : item)),

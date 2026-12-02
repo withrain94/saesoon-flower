@@ -112,3 +112,30 @@ describe("받는 분 정보 고치기 (lib/recipientEdit)", () => {
     assert.equal(pickup.ok && pickup.request.deliveries[0].recipientAddress, "");
   });
 });
+
+describe("보내는 분(예약자)·토퍼 보내는 분 고치기 (2026-12-02)", () => {
+  it("예약자 성함·연락처를 바꾸고 형식 검사, 알림에 전→후, 토퍼 없는 상품은 토퍼 칸을 바꾸지 않음", () => {
+    const before = request();
+    const same = { recipientName: before.deliveries[0].recipientName, recipientPhone: before.deliveries[0].recipientPhone, recipientAddress: before.deliveries[0].recipientAddress };
+    const ok = applyRecipientEdit(before, { orderer: { name: "새예약자", phone: "010-7777-8888" }, deliveries: [{ ...same, topperSender: "총무과" }], orchid: null });
+    assert.equal(ok.ok, true);
+    if (ok.ok) {
+      assert.equal(ok.request.ordererName, "새예약자");
+      assert.equal(ok.request.ordererPhone, "010-7777-8888");
+      assert.equal(ok.request.deliveries[0].topperSender, before.deliveries[0].topperSender);
+      const notice = buildRecipientEditNotice("5d7bbc7e-1111", before, ok.request, "confirmed", null);
+      assert.match(notice, /예약자\(보내는 분\) 연락처: .* → 010-7777-8888/);
+    }
+    assert.deepEqual(applyRecipientEdit(before, { orderer: { name: "", phone: "010-7777-8888" }, deliveries: [same], orchid: null }), { ok: false, code: "ordererName" });
+    assert.deepEqual(applyRecipientEdit(before, { orderer: { name: "가", phone: "12" }, deliveries: [same], orchid: null }), { ok: false, code: "ordererPhone" });
+  });
+
+  it("행사 날 행사 꽃 '예'인 상품은 토퍼 보내는 분을 고칠 수 있음", () => {
+    const base = request();
+    const event = { ...base, date: "2026-12-18", forEvent: true };
+    const same = { recipientName: base.deliveries[0].recipientName, recipientPhone: base.deliveries[0].recipientPhone, recipientAddress: base.deliveries[0].recipientAddress };
+    const ok = applyRecipientEdit(event, { deliveries: [{ ...same, topperSender: "총무과 일동" }], orchid: null });
+    assert.equal(ok.ok && ok.request.deliveries[0].topperSender, "총무과 일동");
+    if (ok.ok) assert.match(buildRecipientEditNotice("5d7bbc7e-1111", event, ok.request, "confirmed", null), /토퍼 보내는 분: .* → 총무과 일동/);
+  });
+});

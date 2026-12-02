@@ -52,16 +52,20 @@ export const lookupEn: LookupMessages = {
   },
 
   edit: {
-    title: "Edit recipient details",
-    open: "Edit recipient details",
-    scope: "Only the recipient's name, phone and delivery address can be changed. For date, time, items or messages, please call us.",
+    title: "Edit reservation details",
+    open: "Edit reservation details",
+    scope: "You can change the sender's (booker's) name and phone, and the recipient's name, phone and delivery address. For date, time, items or messages, please call us.",
     rule: "Weekend (Sat·Sun) reservations can be edited until 5 PM Friday, reservations at 9 AM or earlier until 5 PM the day before, and all others until 2 hours before the time.",
     deadline: (when: string) => `You can edit until ${when}`,
     closedInfo: "The editing deadline has passed. Please call us if anything needs to change.",
     submit: "Save changes",
     saving: "Saving…",
     close: "Cancel editing",
-    done: "Recipient details updated. We've let the shop know.",
+    done: "Reservation details updated. We've let the shop know.",
+    /** 보내는 분(예약자)도 고칠 수 있게 (2026-12-02) */
+    ordererTitle: "Sender (booker)",
+    ordererNote: "If you change the phone number, our text messages will go to the new number. Use the new name and phone to look up your reservation next time.",
+    recipientTitle: "Recipient",
   },
 
   cancel: {

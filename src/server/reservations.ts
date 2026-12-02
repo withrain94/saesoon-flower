@@ -412,7 +412,13 @@ export async function cancelUnpaidReservation(id: string, cancelRecord: CancelRe
 export async function saveCustomerRecipientEdit(id: string, request: ReservationRequest): Promise<boolean> {
   const { data, error } = await createDatabaseClient()
     .from(TABLE)
-    .update({ request, updated_at: new Date().toISOString() })
+    // 예약자(보내는 분)도 고칠 수 있어서 조회용 칸(orderer_name·orderer_phone)도 같이 맞춤 (2026-12-02)
+    .update({
+      request,
+      orderer_name: request.ordererName,
+      orderer_phone: request.ordererPhone,
+      updated_at: new Date().toISOString(),
+    })
     .eq("id", id)
     .in("status", ["received", "confirmed", "made"])
     .is("cancel_request", null)

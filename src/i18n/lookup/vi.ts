@@ -52,16 +52,20 @@ export const lookupVi: LookupMessages = {
   },
 
   edit: {
-    title: "Sửa thông tin người nhận",
-    open: "Sửa thông tin người nhận",
-    scope: "Chỉ có thể sửa tên, số điện thoại và địa chỉ giao của người nhận. Ngày, giờ, sản phẩm và lời nhắn vui lòng gọi điện.",
+    title: "Sửa thông tin đặt hoa",
+    open: "Sửa thông tin đặt hoa",
+    scope: "Có thể sửa tên, số điện thoại của người gửi (người đặt) và tên, số điện thoại, địa chỉ giao của người nhận. Ngày, giờ, sản phẩm và lời nhắn vui lòng gọi điện.",
     rule: "Đặt hoa thứ Bảy·Chủ nhật được sửa đến trước 5 giờ chiều thứ Sáu, đặt hoa lúc 9 giờ sáng hoặc sớm hơn được sửa đến trước 5 giờ chiều hôm trước, còn lại được sửa đến 2 tiếng trước giờ nhận.",
     deadline: (when: string) => `Có thể sửa đến trước ${when}`,
     closedInfo: "Đã quá hạn sửa. Nếu cần thay đổi, vui lòng gọi điện.",
     submit: "Lưu thay đổi",
     saving: "Đang lưu…",
     close: "Không sửa",
-    done: "Đã sửa thông tin người nhận và đã báo cho cửa hàng.",
+    done: "Đã sửa thông tin đặt hoa và đã báo cho cửa hàng.",
+    /** 보내는 분(예약자)도 고칠 수 있게 (2026-12-02) */
+    ordererTitle: "Người gửi (người đặt)",
+    ordererNote: "Nếu đổi số điện thoại, tin nhắn thông báo sẽ gửi đến số mới. Lần sau tra cứu, vui lòng dùng tên và số điện thoại mới.",
+    recipientTitle: "Người nhận",
   },
 
   cancel: {

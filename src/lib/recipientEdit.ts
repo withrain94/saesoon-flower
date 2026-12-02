@@ -1,3 +1,4 @@
+import { getEventOn } from "@/data/events";
 import { orchidRestaurants, PHONE_PATTERN } from "@/data/reservationOptions";
 import { ko } from "@/i18n/ko";
 import { describeDeliveryName, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
@@ -5,10 +6,11 @@ import { addDaysToKey, parseDateKey } from "@/lib/date";
 import { formatReceiptNumber } from "@/lib/format";
 import { getSlotHour, type Now } from "@/lib/time";
 import { needsDeliveryAddress } from "@/lib/units";
-import type { OrchidDelivery, ReservationRequest, ReservationStatus } from "@/types/reservation";
+import type { OrchidDelivery, ReservationDelivery, ReservationRequest, ReservationStatus } from "@/types/reservation";
 
 /**
- * 손님이 예약 조회 화면에서 받는 분 정보(성함·연락처·배송지, 호접난 식당)를 고치는 규칙 (2026-11-24 사용자 요청).
+ * 손님이 예약 조회 화면에서 받는 분 정보(성함·연락처·배송지, 호접난 식당)를 고치는 규칙 (2026-11-24 사용자 요청)
+ * + 보내는 분 정보(예약자 성함·연락처, 행사 날 토퍼의 보내는 분)도 (2026-12-02 사용자 요청).
  * 화면(components/lookup)과 서버 함수(server/actions/lookup)가 같이 씀. 날짜·시간·상품·금액·메시지는 고칠 수 없음.
  *
  * 고칠 수 있는 기한 (사용자 결정):
@@ -43,13 +45,17 @@ export function canEditRecipients(
 }
 
 export type RecipientEditInput = {
-  /** request.deliveries와 같은 순서·개수 */
-  deliveries: { recipientName: string; recipientPhone: string; recipientAddress: string }[];
+  /** 예약자(보내는 분) — 없으면 그대로 */
+  orderer?: { name: string; phone: string };
+  /** request.deliveries와 같은 순서·개수. topperSender는 토퍼를 넣는 상품만 (없으면 그대로) */
+  deliveries: { recipientName: string; recipientPhone: string; recipientAddress: string; topperSender?: string }[];
   /** 호접난 식당 배송일 때만 */
   orchid: { restaurant: string; reservationName: string } | null;
 };
 
 export type RecipientEditError =
+  | "ordererName"
+  | "ordererPhone"
   | "recipientName"
   | "recipientPhone"
   | "recipientAddress"
@@ -61,6 +67,12 @@ export type RecipientEditError =
 const PHONE = new RegExp(`^(?:${PHONE_PATTERN})$`);
 const str = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
+/** 토퍼를 넣는 상품인지 — 특별한 날 + 행사 꽃 "예" + 토퍼 넣는 종류 (신청서와 같은 조건) */
+export function hasTopper(request: ReservationRequest, delivery: ReservationDelivery) {
+  const event = getEventOn(request.date);
+  return Boolean(event && request.forEvent && event.topperCategories.includes(delivery.category));
+}
+
 /** 고친 값을 신청서 검사와 같은 규칙으로 확인하고, 받는 분 칸만 바꾼 예약 내용을 돌려줌 */
 export function applyRecipientEdit(
   request: ReservationRequest,
@@ -69,6 +81,15 @@ export function applyRecipientEdit(
   const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const rawDeliveries = Array.isArray(raw.deliveries) ? raw.deliveries : [];
   if (rawDeliveries.length !== request.deliveries.length) return { ok: false, code: "invalid" };
+
+  let { ordererName, ordererPhone } = request;
+  if (raw.orderer !== undefined) {
+    const orderer = (typeof raw.orderer === "object" && raw.orderer !== null ? raw.orderer : {}) as Record<string, unknown>;
+    ordererName = str(orderer.name, 50);
+    ordererPhone = str(orderer.phone, 25);
+    if (!ordererName) return { ok: false, code: "ordererName" };
+    if (!PHONE.test(ordererPhone)) return { ok: false, code: "ordererPhone" };
+  }
 
   const deliveries = [];
   for (const [index, delivery] of request.deliveries.entries()) {
@@ -81,7 +102,9 @@ export function applyRecipientEdit(
     if (needsAddress && !recipientName) return { ok: false, code: "recipientName" };
     if (needsAddress && !recipientPhone) return { ok: false, code: "recipientPhone" };
     if (needsAddress && !recipientAddress) return { ok: false, code: "recipientAddress" };
-    deliveries.push({ ...delivery, recipientName, recipientPhone, recipientAddress });
+    const topperSender =
+      hasTopper(request, delivery) && d.topperSender !== undefined ? str(d.topperSender, 40) : delivery.topperSender;
+    deliveries.push({ ...delivery, recipientName, recipientPhone, recipientAddress, topperSender });
   }
 
   let orchidDelivery: OrchidDelivery | null = request.orchidDelivery;
@@ -96,7 +119,7 @@ export function applyRecipientEdit(
     orchidDelivery = { ...orchidDelivery, restaurant, reservationName };
   }
 
-  const next = { ...request, deliveries, orchidDelivery };
+  const next = { ...request, ordererName, ordererPhone, deliveries, orchidDelivery };
   if (describeRecipientChanges(request, next).length === 0) return { ok: false, code: "unchanged" };
   return { ok: true, request: next };
 }
@@ -106,6 +129,8 @@ const show = (value: string) => value || "(비움)";
 /** 바뀐 칸 목록 (텔레그램 알림용, 한국어) */
 export function describeRecipientChanges(before: ReservationRequest, after: ReservationRequest) {
   const lines: string[] = [];
+  if (before.ordererName !== after.ordererName) lines.push(`• 예약자(보내는 분) 성함: ${show(before.ordererName)} → ${show(after.ordererName)}`);
+  if (before.ordererPhone !== after.ordererPhone) lines.push(`• 예약자(보내는 분) 연락처: ${show(before.ordererPhone)} → ${show(after.ordererPhone)}`);
   before.deliveries.forEach((old, index) => {
     const next = after.deliveries[index];
     if (!next) return;
@@ -113,6 +138,7 @@ export function describeRecipientChanges(before: ReservationRequest, after: Rese
       ["성함", old.recipientName, next.recipientName],
       ["연락처", old.recipientPhone, next.recipientPhone],
       ["배송지", old.recipientAddress, next.recipientAddress],
+      ["토퍼 보내는 분", old.topperSender, next.topperSender],
     ].filter(([, a, b]) => a !== b);
     if (fields.length === 0) return;
     lines.push(`• ${describeDeliveryName(before, old)}`);
@@ -140,7 +166,7 @@ export function buildRecipientEditNotice(
   adminUrl: string | null,
 ) {
   return [
-    `✏️ 손님이 받는 분 정보를 고쳤어요 · 접수번호 ${formatReceiptNumber(id)}`,
+    `✏️ 손님이 예약 정보(보내는 분·받는 분)를 고쳤어요 · 접수번호 ${formatReceiptNumber(id)}`,
     `📅 ${formatAdminDate(before.date)} ${formatAdminTime(before.time)} · ${ko.receive.methods[before.receiveMethod].label}`,
     `👤 ${before.ordererName} · ${before.ordererPhone}`,
     ...describeRecipientChanges(before, after),

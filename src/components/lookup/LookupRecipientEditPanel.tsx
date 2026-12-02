@@ -9,16 +9,17 @@ import { useLookupT } from "@/hooks/useLookupT";
 import { useT } from "@/hooks/useLocale";
 import { useNow } from "@/hooks/useNow";
 import { parseDateKey } from "@/lib/date";
-import { canEditRecipients, getRecipientEditDeadline } from "@/lib/recipientEdit";
+import { canEditRecipients, getRecipientEditDeadline, hasTopper } from "@/lib/recipientEdit";
 import { getSavedItemName } from "@/lib/selection";
 import { needsDeliveryAddress } from "@/lib/units";
 import { editRecipientsByCustomer } from "@/server/actions/lookup";
 import type { CustomerReservationView } from "@/types/reservation";
 
-const fieldCodes = ["recipientName", "recipientPhone", "recipientAddress", "orchidRestaurant", "orchidReservationName"] as const;
+const fieldCodes = ["ordererName", "ordererPhone", "recipientName","recipientPhone", "recipientAddress", "orchidRestaurant", "orchidReservationName"] as const;
 
 /**
- * 예약 조회 화면 "받는 분 정보 고치기" — 받는 분 성함·연락처·배송지, 호접난 식당만 (2026-11-24 사용자 요청).
+ * 예약 조회 화면 "예약 정보 고치기" — 받는 분 성함·연락처·배송지, 호접난 식당 (2026-11-24 사용자 요청)
+ * + 보내는 분(예약자 성함·연락처, 행사 날 토퍼의 보내는 분) (2026-12-02 사용자 요청).
  * 기한은 lib/recipientEdit, 저장은 server/actions/lookup의 editRecipientsByCustomer (접수번호 직접 입력 필요)
  */
 export default function LookupRecipientEditPanel({
@@ -30,6 +31,7 @@ export default function LookupRecipientEditPanel({
   reservation: CustomerReservationView;
   name: string;
   phone: string;
+  /** 예약자 성함·연락처를 바꿨으면 이후 조회·취소에 쓸 새 값도 함께 */
   onChange: (reservation: CustomerReservationView) => void;
 }) {
   const t = useT();
@@ -37,11 +39,13 @@ export default function LookupRecipientEditPanel({
   const now = useNow();
   const { request } = reservation;
   const [open, setOpen] = useState(false);
+  const [orderer, setOrderer] = useState(() => ({ name: request.ordererName, phone: request.ordererPhone }));
   const [deliveries, setDeliveries] = useState(() =>
-    request.deliveries.map(({ recipientName, recipientPhone, recipientAddress }) => ({
+    request.deliveries.map(({ recipientName, recipientPhone, recipientAddress, topperSender }) => ({
       recipientName,
       recipientPhone,
       recipientAddress,
+      topperSender,
     })),
   );
   const orchidRestaurant = request.orchidDelivery?.method === "restaurant" ? request.orchidDelivery : null;
@@ -90,7 +94,7 @@ export default function LookupRecipientEditPanel({
           typedReceipt,
           name,
           phone,
-          edit: { deliveries, orchid },
+          edit: { orderer, deliveries, orchid },
         });
         if (result.ok) {
           onChange(result.reservation);
@@ -123,6 +127,34 @@ export default function LookupRecipientEditPanel({
         <form onSubmit={submit} className="mt-2 space-y-3">
           <p className="text-[13px] text-body">{l.edit.scope}</p>
           <p className="text-[12px] text-sub">{l.edit.rule}</p>
+          <fieldset className="space-y-2 rounded-xl bg-soft px-3 py-2.5">
+            <legend className="sr-only">{l.edit.ordererTitle}</legend>
+            <p className="text-[14px] font-bold text-ink">{l.edit.ordererTitle}</p>
+            <input
+              aria-label={t.reserve.ordererName}
+              value={orderer.name}
+              onChange={(event) => setOrderer({ ...orderer, name: event.target.value })}
+              required
+              maxLength={50}
+              placeholder={t.reserve.ordererNamePlaceholder}
+              className={inputClassName}
+            />
+            <input
+              aria-label={t.reserve.ordererPhone}
+              value={orderer.phone}
+              onChange={(event) => setOrderer({ ...orderer, phone: event.target.value })}
+              required
+              type="tel"
+              inputMode="tel"
+              pattern={PHONE_PATTERN}
+              title={t.reserve.phoneTitle}
+              maxLength={25}
+              placeholder={t.reserve.phonePlaceholder}
+              className={inputClassName}
+            />
+            <p className="text-[12px] text-sub">{l.edit.ordererNote}</p>
+          </fieldset>
+          <p className="pt-1 text-[14px] font-bold text-ink">{l.edit.recipientTitle}</p>
           {request.deliveries.map((delivery, index) => {
             const itemName = getSavedItemName(delivery, t);
             const quantity = quantities[delivery.productId] ?? 1;
@@ -165,6 +197,19 @@ export default function LookupRecipientEditPanel({
                     placeholder={t.recipient.addressPlaceholder}
                     className={inputClassName}
                   />
+                )}
+                {hasTopper(request, delivery) && (
+                  <div>
+                    <input
+                      aria-label={t.topper.senderAria}
+                      value={value.topperSender}
+                      onChange={(event) => setDelivery(index, "topperSender", event.target.value)}
+                      maxLength={40}
+                      placeholder={t.topper.senderPlaceholder}
+                      className={inputClassName}
+                    />
+                    <p className="mt-1 text-[12px] font-semibold text-brand-dark">{t.topper.senderWarning}</p>
+                  </div>
                 )}
               </fieldset>
             );
