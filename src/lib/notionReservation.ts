@@ -250,7 +250,7 @@ export const topperListTitles: Record<NameTagKind, string> = {
 
 /**
  * 노션 표 줄(머리글 제외) → 토퍼 문구 모음 (2026-12-01 사용자 요청 — 토퍼에 들어갈 보내는 분을 따로 나열).
- * 상품 1개당 한 줄 "문구  · 접수번호"(받는 분 이름은 2026-12-02 사용자 요청으로 뺌), 표 순서 그대로. 취소·토퍼 없는 상품(행사 꽃 "아니요" 등)은 뺌,
+ * 상품 1개당 한 줄 "문구"만(받는 분 이름·접수번호는 2026-12-02 사용자 요청으로 뺌), 표 순서 그대로. 취소·토퍼 없는 상품(행사 꽃 "아니요" 등)은 뺌,
  * 보내는 분을 안 적었으면 "(비어 있음)"
  */
 export function buildTopperList(tableRows: string[][], kind?: NameTagKind) {
@@ -259,8 +259,8 @@ export function buildTopperList(tableRows: string[][], kind?: NameTagKind) {
     .filter((cells) => !kind || nameTagKinds[kind].match((cells[KIND_COLUMN] ?? "").trim()))
     .filter((cells) => (cells[TOPPER_COLUMN] ?? "").trim() !== "");
   const emptyCount = rows.filter((cells) => cells[TOPPER_COLUMN].trim() === TOPPER_EMPTY).length;
-  // 받는 분 이름은 안 적음 (2026-12-02 사용자 요청) — 문구 + 접수번호만
-  const texts = rows.map((cells) => `${cells[TOPPER_COLUMN].trim()}  · ${(cells[NOTION_RECEIPT_COLUMN] ?? "").trim()}`);
+  // 받는 분 이름·접수번호는 안 적음 (2026-12-02 사용자 요청) — 토퍼에 들어갈 문구만
+  const texts = rows.map((cells) => cells[TOPPER_COLUMN].trim());
   const lines: string[] = [];
   for (let index = 0; index < texts.length; index += NAME_TAG_CHUNK) {
     lines.push(texts.slice(index, index + NAME_TAG_CHUNK).join("\n"));
