@@ -152,3 +152,17 @@ describe("관리자 고치기 — 수료식 토퍼 수료 과정 (2026-12-02)", 
     assert.equal(keep.ok && keep.request.deliveries[0].topperCourse, "고위정책과정");
   });
 });
+
+describe("관리자 고치기 — 메시지 (2026-12-02)", () => {
+  const msg = (patch: Record<string, string>) => ({ messageType: "memo", memo: "", ribbonLeft: "", ribbonRight: "", blackboard: "", blackboardPreset: "", ...patch });
+  it("메모지 문구를 바꾸고 알림에 전→후, 그 종류에 없는 방식은 거절, 보내지 않으면 그대로", () => {
+    const before = request();
+    const same = { recipientName: before.deliveries[0].recipientName, recipientPhone: before.deliveries[0].recipientPhone, recipientAddress: before.deliveries[0].recipientAddress };
+    const ok = applyRecipientEdit(before, { deliveries: [{ ...same, message: msg({ memo: "생일 축하해 사랑해" }) as never }], orchid: null });
+    assert.equal(ok.ok && ok.request.deliveries[0].memo, "생일 축하해 사랑해");
+    if (ok.ok) assert.match(buildRecipientEditNotice("5d7bbc7e-1111", before, ok.request, "confirmed", null), /메시지: 메모지 · 축하해 → 메모지 · 생일 축하해 사랑해/);
+    assert.deepEqual(applyRecipientEdit(before, { deliveries: [{ ...same, message: msg({ messageType: "ribbon" }) as never }], orchid: null }), { ok: false, code: "invalid" });
+    const none = applyRecipientEdit(before, { deliveries: [{ ...same, message: msg({ messageType: "none", memo: "남은 글" }) as never }], orchid: null });
+    assert.equal(none.ok && none.request.deliveries[0].memo, "");
+  });
+});

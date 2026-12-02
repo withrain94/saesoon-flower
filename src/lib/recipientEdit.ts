@@ -1,12 +1,18 @@
 import { getEventOn } from "@/data/events";
-import { orchidRestaurants, PHONE_PATTERN } from "@/data/reservationOptions";
+import {
+  BLACKBOARD_CUSTOM,
+  blackboardPresetsByCategory,
+  messageOptionsByCategory,
+  orchidRestaurants,
+  PHONE_PATTERN,
+} from "@/data/reservationOptions";
 import { ko } from "@/i18n/ko";
-import { describeDeliveryName, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
+import { describeDeliveryMessage, describeDeliveryName, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { addDaysToKey, parseDateKey } from "@/lib/date";
 import { formatReceiptNumber } from "@/lib/format";
 import { getSlotHour, type Now } from "@/lib/time";
 import { needsDeliveryAddress } from "@/lib/units";
-import type { OrchidDelivery, ReservationDelivery, ReservationRequest, ReservationStatus } from "@/types/reservation";
+import type { MessageType, OrchidDelivery, ReservationDelivery, ReservationRequest, ReservationStatus } from "@/types/reservation";
 
 /**
  * 손님이 예약 조회 화면에서 받는 분 정보(성함·연락처·배송지, 호접난 식당)를 고치는 규칙 (2026-11-24 사용자 요청)
@@ -55,10 +61,54 @@ export type RecipientEditInput = {
     topperSender?: string;
     /** 장기과정 수료식 토퍼의 수료 과정 — 관리자 화면에서만 보냄 (없으면 그대로) */
     topperCourse?: string;
+    /** 메시지 — 관리자 화면에서만 보냄 (없으면 그대로, 2026-12-02 사용자 요청) */
+    message?: MessageEdit;
   }[];
   /** 호접난 식당 배송일 때만 */
   orchid: { restaurant: string; reservationName: string } | null;
 };
+
+export type MessageEdit = {
+  messageType: MessageType;
+  memo: string;
+  ribbonLeft: string;
+  ribbonRight: string;
+  blackboard: string;
+  /** 블랙보드 문구 선택지 id 또는 BLACKBOARD_CUSTOM(직접 입력) */
+  blackboardPreset: string;
+};
+
+/**
+ * 메시지 고치기 — 그 종류에서 고를 수 있는 방식만, 글자 수는 신청서 검사와 같게.
+ * 블랙보드 선택지(호접난 등)는 고른 문구를 그대로 적고, "알아서"면 비움
+ */
+function applyMessageEdit(delivery: ReservationDelivery, value: unknown): Pick<ReservationDelivery, keyof MessageEdit> | null {
+  if (value === undefined) return null;
+  const m = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  const types = messageOptionsByCategory[delivery.category];
+  const messageType = types.find((type) => type === m.messageType);
+  if (!messageType) return null;
+  let blackboard = messageType === "blackboard" ? str(m.blackboard, 100) : "";
+  let blackboardPreset = "";
+  if (messageType === "blackboard") {
+    const presets = blackboardPresetsByCategory[delivery.category];
+    const preset = presets?.find((item) => item.id === m.blackboardPreset);
+    if (preset) {
+      blackboardPreset = preset.id;
+      blackboard = preset.text;
+    } else {
+      blackboardPreset = BLACKBOARD_CUSTOM;
+    }
+  }
+  return {
+    messageType,
+    memo: messageType === "memo" ? str(m.memo, 500) : "",
+    ribbonLeft: messageType === "ribbon" ? str(m.ribbonLeft, 50) : "",
+    ribbonRight: messageType === "ribbon" ? str(m.ribbonRight, 50) : "",
+    blackboard,
+    blackboardPreset,
+  };
+}
 
 export type RecipientEditError =
   | "ordererName"
@@ -115,7 +165,9 @@ export function applyRecipientEdit(
     const asksCourse = hasTopper(request, delivery) && Boolean(getEventOn(request.date)?.topperAsksCourse);
     const topperCourse = asksCourse && d.topperCourse !== undefined ? str(d.topperCourse, 40) : delivery.topperCourse;
     if (asksCourse && d.topperCourse !== undefined && !topperCourse) return { ok: false, code: "topperCourse" };
-    deliveries.push({ ...delivery, recipientName, recipientPhone, recipientAddress, topperSender, topperCourse });
+    const message = d.message === undefined ? null : applyMessageEdit(delivery, d.message);
+    if (d.message !== undefined && !message) return { ok: false, code: "invalid" };
+    deliveries.push({ ...delivery, recipientName, recipientPhone, recipientAddress, topperSender, topperCourse, ...message });
   }
 
   let orchidDelivery: OrchidDelivery | null = request.orchidDelivery;
@@ -151,6 +203,7 @@ export function describeRecipientChanges(before: ReservationRequest, after: Rese
       ["배송지", old.recipientAddress, next.recipientAddress],
       ["토퍼 보내는 분", old.topperSender, next.topperSender],
       ["토퍼 수료 과정", old.topperCourse, next.topperCourse],
+      ["메시지", describeDeliveryMessage(old), describeDeliveryMessage(next)],
     ].filter(([, a, b]) => a !== b);
     if (fields.length === 0) return;
     lines.push(`• ${describeDeliveryName(before, old)}`);
