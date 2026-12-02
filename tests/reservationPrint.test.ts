@@ -67,7 +67,7 @@ const reservation: StoredReservation = {
 };
 
 describe("픽업 목록 인쇄 (lib/reservationPrint)", () => {
-  it("픽업은 예약 1건당 한 줄(상품 여러 줄·총액·끝 4자리·입금 전 표시), 배송은 아래 참고 표, 그림글자 빼기", () => {
+  it("픽업은 예약 1건당 한 줄(상품 여러 줄·총액·예약자 연락처·입금 전 표시), 배송은 아래 참고 표, 그림글자 빼기", () => {
     const pickup: StoredReservation = {
       ...reservation,
       status: "received",
@@ -88,7 +88,7 @@ describe("픽업 목록 인쇄 (lib/reservationPrint)", () => {
     assert.equal(list.deliveries.length, 1);
     const at = (header: (typeof PICKUP_COLUMNS)[number]) => list.pickups[0].cells[PICKUP_COLUMNS.indexOf(header)];
     assert.equal(at("시간"), "오후 3:00");
-    assert.equal(at("예약자"), "홍길동\n****2222");
+    assert.equal(at("예약자"), "홍길동\n010-1111-2222");
     assert.equal(at("상품").split("\n").length, 3);
     assert.match(at("상품"), /^총 /m);
     assert.equal(at("메시지"), "1) 생일 축하해");

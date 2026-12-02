@@ -39,12 +39,6 @@ const plain = (text: string) =>
 
 const joinLines = (...parts: string[]) => parts.map(plain).filter(Boolean).join("\n");
 
-/** 휴대폰 끝 4자리 — 찾으러 온 분 확인용 (종이에 전체 번호를 남기지 않음) */
-function phoneTail(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  return digits.length >= 4 ? `****${digits.slice(-4)}` : phone.trim();
-}
-
 /** 결제 칸 — 입금 여부를 먼저, 결제 방법은 짧게 (현금영수증 번호·이메일 등은 뺌) */
 function paymentText(reservation: StoredReservation) {
   const { request, status } = reservation;
@@ -93,7 +87,7 @@ export function buildPrintList(dateKey: string, reservations: StoredReservation[
       unpaid,
       cells: [
         formatAdminTime(request.time),
-        joinLines(request.ordererName, phoneTail(request.ordererPhone)),
+        joinLines(request.ordererName, request.ordererPhone),
         joinLines(...products),
         plain(rows[0]?.[col("원하시는 색감")] ?? ""),
         joinLines(...messages),

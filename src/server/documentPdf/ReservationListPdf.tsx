@@ -120,7 +120,7 @@ export function buildReservationListPdf(list: PrintList, printedAt: string) {
         )}
 
         <View style={styles.footer} fixed>
-          <Text>출력 {printedAt} · 찾아가시면 체크 · 연락처는 끝 4자리만 (전체 번호는 관리자 화면)</Text>
+          <Text>출력 {printedAt} · 찾아가시면 체크</Text>
           <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
         </View>
       </Page>
