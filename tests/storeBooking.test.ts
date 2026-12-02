@@ -110,3 +110,29 @@ describe("매장 예약 넣기 (lib/storeBooking)", () => {
     assert.equal(built.request.totalPrice, 160000);
   });
 });
+
+describe("매장 예약 넣기 — 직함·각 금액·기수", () => {
+  it("(보내는이)·직함·'각 3만원꽃다발'·'10기 승진' → 매장 전용 3만원 꽃다발 × 받는 분 수, 승진식 날", () => {
+    const text = [
+      "(보내는이)",
+      "부산시 자원순환과장 가나다",
+      "(문구) 10기 5급 승진리더과정 수료를 축하드립니다.",
+      "1.부산시 라마바 사무관",
+      "010 1111 0001",
+      "2.부산시 사아자 사무관",
+      "010 1111 0002",
+      "보내는분 연락처 010-2222-0000 각 3만원꽃다발로 주문",
+    ].join("\n");
+    const [draft] = parseStoreBookings(text, "2026-12-02");
+    assert.equal(draft.ordererName, "가나다");
+    assert.equal(draft.ordererPhone, "010-2222-0000");
+    assert.equal(draft.date, "2026-12-04");
+    assert.deepEqual(draft.items, [{ productId: "bouquet-30000", quantity: 2 }]);
+    assert.deepEqual(draft.recipients.map((r) => r.name), ["라마바", "사아자"]);
+    assert.equal(draft.sender, "부산시 자원순환과장 가나다");
+    const built = buildStoreReservationRequest(draft, "2026-12-02T10:00:00+09:00");
+    assert.ok(built.ok);
+    assert.equal(built.request.totalPrice, 60000);
+    assert.equal(built.request.deliveries[1].topperSender, "부산시 자원순환과장 가나다");
+  });
+});

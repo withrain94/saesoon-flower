@@ -6,7 +6,7 @@ import { ko } from "@/i18n/ko";
 import { formatDateLabel } from "@/lib/date";
 import { formatKoreanAmount } from "@/lib/format";
 import { taxFreeAmountOf } from "@/lib/tossPayment";
-import { getItemName } from "@/lib/selection";
+import { getItemName, getSavedItemName } from "@/lib/selection";
 import { formatTimeLabel, toNowInTimeZone } from "@/lib/time";
 import type { BusinessDocumentType, ReservationRequest } from "@/types/reservation";
 
@@ -75,7 +75,7 @@ export function buildBusinessDocument(
   const won = (value: number) => value.toLocaleString("ko-KR");
   const rows = reservation.items.map((item) => {
     const product = allProducts.find((candidate) => candidate.id === item.productId);
-    const name = product ? getItemName(product) : item.productId;
+    const name = product ? getItemName(product) : getSavedItemName(item);
     const taxable = Math.min(product?.taxableAmount ?? 0, item.price);
     return {
       // 초콜릿·인형이 든 패키지는 과세 부분(초콜릿·인형 값)을 이름 옆에 (1개 기준)

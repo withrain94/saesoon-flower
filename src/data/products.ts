@@ -388,6 +388,15 @@ export type ProductId = (typeof bouquet | typeof basket | typeof orchid | typeof
 
 export const allProducts: Product[] = productCategories.flatMap((category) => category.products);
 
+/**
+ * 매장 예약 넣기(관리자)에서만 고르는 상품 — 손님 화면·탭에는 안 나옴 (2026-12-02 사용자 요청: 기관 단체 주문 꽃다발 3만원).
+ * 이름은 저장된 예약에서 "꽃다발 3만원"(getSavedItemName의 종류+금액)으로 보임. 면세(꽃).
+ */
+export const storeOnlyProducts: Product[] = [{ id: "bouquet-30000", category: "bouquet", price: 30000, cover: 0, images: [] }];
+
+/** 매장 예약 넣기에서 고를 수 있는 전체 상품 */
+export const storeProducts: Product[] = [...allProducts, ...storeOnlyProducts];
+
 export function getCategory(id: ProductCategoryId): ProductCategory {
   const category = productCategories.find((item) => item.id === id);
   if (!category) throw new Error(`Unknown category: ${id}`);

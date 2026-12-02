@@ -3,8 +3,7 @@
 import Link from "next/link";
 import ErrorText from "@/components/ui/ErrorText";
 import { getEventOn } from "@/data/events";
-import { naverProductChoices } from "@/lib/naverBooking";
-import { STORE_MAX_QUANTITY, type StoreDraft, type StoreRecipient } from "@/lib/storeBooking";
+import { STORE_MAX_QUANTITY, storeProductChoices, type StoreDraft, type StoreRecipient } from "@/lib/storeBooking";
 
 const inputClass =
   "w-full rounded-lg border border-field bg-white px-3 py-2 text-[14px] text-ink placeholder:text-faint focus:border-brand focus:outline-none";
@@ -113,7 +112,7 @@ export default function StoreDraftCard({
               aria-label="상품"
             >
               <option value="">상품을 골라 주세요</option>
-              {naverProductChoices.map((choice) => (
+              {storeProductChoices.map((choice) => (
                 <option key={choice.id} value={choice.id}>
                   {choice.label}
                 </option>

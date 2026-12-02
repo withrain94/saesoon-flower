@@ -1,7 +1,8 @@
 import { shoppingBag } from "@/data/chocolates";
-import { getEventOn } from "@/data/events";
-import { allProducts, type Product } from "@/data/products";
-import { NAVER_MAX_QUANTITY, parseRecipients } from "@/lib/naverBooking";
+import { getEventOn, specialEvents } from "@/data/events";
+import { storeOnlyProducts, storeProducts as allProducts, type Product } from "@/data/products";
+import { formatAdminItemName } from "@/lib/adminFormat";
+import { NAVER_MAX_QUANTITY, naverProductChoices, parseRecipients } from "@/lib/naverBooking";
 import type {
   PaymentMethod,
   ProductCategoryId,
@@ -164,7 +165,7 @@ function courseIn(text: string): string {
 }
 
 function senderIn(text: string): string {
-  const label = labeled(text, "보내는\\s*분|보내는\\s*사람|토퍼|from");
+  const label = labeled(text, "보내는\\s*분(?!\\s*(?:연락처|번호|전화))|보내는\\s*사람|보내는\\s*이|토퍼|from");
   if (label) return label.slice(0, 40);
   const signed = /([^\n:：]{1,30}?\s*드림)/.exec(text);
   return signed ? signed[1].trim() : "";
@@ -182,10 +183,26 @@ function defaultAddress(date: string) {
  *   2. 태세희 010-…  / - 꽃바구니 8만원 / (보내는 사람 이정아)
  * 번호마다 받는 분 1명 + 그 분의 상품·보내는 분. 연락처가 든 번호 줄이 2개 이상일 때만.
  */
+/** 예약자(주문하신 분) 줄 — "예약자 …", "보내는분 연락처 010-…" */
+const ORDERER_LINE = /주문자|예약자|주문하신|보내시는|보내는\s*분\s*(?:연락처|번호|전화)/;
+/** 이름 뒤에 붙는 직함 — "부산시 홍성옥 사무관" → 홍성옥 */
+const TITLES = /^(사무관|주무관|서기관|부이사관|이사관|과장|팀장|국장|부장|차장|실장|계장|센터장|원장|소장|단장|주임|대리|선생님|교수|님)$/;
+
+/** 줄에서 사람 이름(한글 2~4자) — 연락처·직함을 빼고 마지막 낱말 */
+function personName(text: string): string {
+  const words = text
+    .replace(PHONE, " ")
+    .split(/[\s(),，/·:：-]+/)
+    .filter((word) => /^[가-힣]{2,4}$/.test(word));
+  while (words.length > 1 && TITLES.test(words[words.length - 1])) words.pop();
+  const last = words[words.length - 1] ?? "";
+  return /^(연락처|번호|전화|받는분|보내는분)$/.test(last) || TITLES.test(last) ? "" : last;
+}
+
 function numberedRecipientBlocks(text: string, ordererPhone: string) {
   const blocks: string[][] = [];
   for (const line of text.split("\n")) {
-    if (/예약자|주문자|주문하신|결제|입금|계좌/.test(line)) {
+    if (ORDERER_LINE.test(line) || /결제|입금|계좌/.test(line)) {
       blocks.push([]); // 예약자 줄부터는 받는 분 칸이 아님
       continue;
     }
@@ -200,7 +217,7 @@ function numberedRecipientBlocks(text: string, ordererPhone: string) {
         [...block.matchAll(PHONE)].map((match) => match[0].trim()).find((value) => digits(value) !== digits(ordererPhone)) ?? "";
       const head = lines[0].replace(/^\s*\d{1,2}\s*[.)]\s*/, "");
       const beforePhone = phone && head.includes(phone) ? head.slice(0, head.indexOf(phone)) : head;
-      const name = /([가-힣]{2,4})(?:\s*님)?[\s(:：/,-]*$/.exec(beforePhone)?.[1] ?? "";
+      const name = personName(beforePhone);
       return { block, name, phone, address: labeled(block, "주소|배송지"), sender: senderIn(block) };
     });
   return found.filter((item) => item.phone).length >= 2 ? found : [];
@@ -214,20 +231,30 @@ function cashReceiptIn(text: string): string {
   return after.match(PHONE)?.[0].trim() ?? /\d{3}-?\d{2}-?\d{5}/.exec(after)?.[0] ?? "";
 }
 
+/** 날짜 없이 "10기 … 승진" 이면 그 기수 승진식 날 (지난 날은 빼고) */
+function promotionDateIn(text: string, todayKey: string): string {
+  const term = /(\d{1,2})\s*기/.exec(text);
+  if (!term || !/승진/.test(text)) return "";
+  const event = specialEvents.find((item) => item.kind === "institutePromotion" && item.term === Number(term[1]));
+  return event && event.date >= todayKey ? event.date : "";
+}
+
 /** 카톡·문자 글 한 건 → 칸 */
 function parseMessage(text: string, todayKey: string): StoreDraft {
   const draft = emptyStoreDraft();
-  const date = parseStoreDate(text, todayKey);
+  const date = parseStoreDate(text, todayKey) || promotionDateIn(text, todayKey);
   const phones = [...text.matchAll(PHONE)].map((match) => match[0].trim());
 
-  const ordererLine = text.split("\n").find((line) => /주문자|예약자|주문하신|보내시는/.test(line)) ?? "";
+  const ordererLine = text.split("\n").find((line) => ORDERER_LINE.test(line)) ?? "";
   draft.ordererPhone = ordererLine.match(PHONE)?.[0].trim() ?? phones[0] ?? "";
   draft.ordererName = labeled(text, "주문자|예약자|주문하신\\s*분|보내시는\\s*분").split(/\s{2,}|\t/)[0].slice(0, 40);
   // 이름표가 없으면 예약자 연락처 바로 앞 이름 (예: "김철수 010-…")
   if (!draft.ordererName && draft.ordererPhone) {
     const before = text.slice(0, text.indexOf(draft.ordererPhone));
-    draft.ordererName = /([가-힣]{2,4})\s*(?:님)?\s*[(:：/,]?\s*$/.exec(before)?.[1] ?? "";
+    draft.ordererName = personName(/([가-힣]{2,4})\s*(?:님)?\s*[(:：/,]?\s*$/.exec(before)?.[1] ?? "");
   }
+  // 그래도 없으면 보내는 분 이름 (예: "(보내는이) 부산시 자원순환과장 이영애")
+  if (!draft.ordererName) draft.ordererName = personName(senderIn(text));
 
   const recipientAt = text.search(/받는\s*분|받으시는|수령인|받는\s*사람/);
   const recipientText = recipientAt >= 0 ? text.slice(recipientAt).split(/\n(?=\S*(?:보내는|메시지|메세지|문구|토퍼|날짜|일시|시간|결제|입금|상품))/)[0] : "";
@@ -260,6 +287,8 @@ function parseMessage(text: string, todayKey: string): StoreDraft {
       }
     }
     if (blockItems.length > 0) draft.items = blockItems;
+    // 번호마다 상품이 없고 글 전체에 상품이 하나면("각 3만원 꽃다발") 받는 분 수만큼
+    else if (items.length === 1) draft.items = [{ ...items[0], quantity: Math.min(blockRecipients.length, STORE_MAX_QUANTITY) }];
     draft.recipients = blockRecipients;
   }
 
@@ -497,3 +526,12 @@ export function buildStoreReservationRequest(draft: StoreDraft, submittedAt: str
     },
   };
 }
+
+/** 매장 예약 넣기 상품 선택 칸 — 사이트 상품 + 매장 전용 상품(손님 화면엔 없음) */
+export const storeProductChoices = [
+  ...naverProductChoices,
+  ...storeOnlyProducts.map((product) => ({
+    id: product.id,
+    label: `${formatAdminItemName({ productId: product.id, category: product.category, price: product.price })} (매장 전용)`,
+  })),
+];
