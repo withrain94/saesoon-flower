@@ -112,3 +112,9 @@ create unique index if not exists reservations_naver_booking_number_key
   on public.reservations ((request -> 'naver' ->> 'bookingNumber'))
   where request -> 'naver' ->> 'bookingNumber' is not null;
 notify pgrst, 'reload schema';
+
+-- ── 2026-12-02 추가: 환불 완료 표시 ───────────────────────────────────────
+-- 취소된 예약에서 관리자가 "환불 완료"를 체크한 시각 (안 했으면 null). 손님 화면에는 안 보임. 여러 번 실행해도 안전
+alter table public.reservations add column if not exists refund_completed_at timestamptz;
+
+notify pgrst, 'reload schema';

@@ -29,6 +29,8 @@ type ReservationRow = {
   reminder_sent_at?: string | null;
   /** 현금영수증 발급 표시 — schema.sql 2026-10-09 추가 SQL을 실행하기 전에는 없음 */
   cash_receipt_issued_at?: string | null;
+  /** 환불 완료 표시 — schema.sql 2026-12-02 추가 SQL을 실행하기 전에는 없음 */
+  refund_completed_at?: string | null;
   /** 토스페이먼츠 결제 기록 — schema.sql 2026-11-13 추가 SQL을 실행하기 전에는 없음 */
   payment?: TossPaymentRecord | null;
 };
@@ -78,6 +80,7 @@ function fromRow(row: ReservationRow): StoredReservation {
     cancelRequest: row.cancel_request ? { ...row.cancel_request, paid: row.cancel_request.paid ?? true } : null,
     reminderSentAt: row.reminder_sent_at ?? null,
     cashReceiptIssuedAt: row.cash_receipt_issued_at ?? null,
+    refundCompletedAt: row.refund_completed_at ?? null,
     payment: row.payment ?? null,
   };
 }
@@ -350,6 +353,7 @@ export async function updateReservation(
     adminMemo?: string;
     reminderSentAt?: string | null;
     cashReceiptIssuedAt?: string | null;
+    refundCompletedAt?: string | null;
     /** 관리자가 예약자·받는 분 정보를 고친 예약 내용 (조회용 예약자 칸도 같이 맞춤) */
     request?: ReservationRequest;
   },
@@ -361,6 +365,7 @@ export async function updateReservation(
       ...(patch.adminMemo !== undefined ? { admin_memo: patch.adminMemo } : {}),
       ...(patch.reminderSentAt !== undefined ? { reminder_sent_at: patch.reminderSentAt } : {}),
       ...(patch.cashReceiptIssuedAt !== undefined ? { cash_receipt_issued_at: patch.cashReceiptIssuedAt } : {}),
+      ...(patch.refundCompletedAt !== undefined ? { refund_completed_at: patch.refundCompletedAt } : {}),
       ...(patch.request
         ? {
             request: patch.request,

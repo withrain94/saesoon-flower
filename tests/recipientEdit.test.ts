@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts, storeOnlyProducts } from "@/data/products";
-import { buildEditedSmsText } from "@/lib/autoSms";
+import { buildEditedSmsText, buildRefundCompletedSmsText } from "@/lib/autoSms";
 import { applyProductEdit } from "@/lib/productEdit";
 import {
   applyRecipientEdit,
@@ -229,5 +229,19 @@ describe("관리자가 고친 뒤 주문자 안내 문자 (buildEditedSmsText, 2
     assert.ok(text.includes("변경된 일시: 12/10 오후 2시"));
     assert.match(text, /변경된 금액: 77,000원/);
     assert.equal(buildEditedSmsText(before, before, "5D7BBC7E"), null);
+  });
+});
+
+describe("환불 완료 문자 (buildRefundCompletedSmsText, 2026-12-02)", () => {
+  it("환불 은행이 있으면 '○○ 계좌로', 금액은 안 적음", () => {
+    const base = { id: "de1f5017-0000", request: { ...request(), date: "2026-12-04", time: "08:00", ordererName: "홍길동" } };
+    const withBank = buildRefundCompletedSmsText({
+      ...base,
+      cancelRequest: { requestedAt: "", paid: true, refundBank: "신한은행", refundAccount: "1", refundHolder: "홍길동" },
+    });
+    assert.ok(withBank.includes("홍길동님 12/4 아침 8시 예약(접수번호 DE1F5017) 요청하신 신한은행 계좌로 환불이 완료되었습니다."));
+    assert.ok(!/원/.test(withBank.split("\n")[0].replace("완료", "")));
+    const noBank = buildRefundCompletedSmsText({ ...base, cancelRequest: null });
+    assert.ok(noBank.includes("예약(접수번호 DE1F5017) 환불이 완료되었습니다."));
   });
 });

@@ -55,6 +55,9 @@ export default function ReservationListItem({ reservation }: { reservation: Stor
             {reservation.reminderSentAt ? "✅ 문자 보냄" : "📱 문자 전"}
           </span>
         )}
+        {reservation.status === "canceled" && reservation.refundCompletedAt && (
+          <span className="rounded bg-soft px-1.5 py-0.5 font-semibold text-body">💸 환불 완료</span>
+        )}
         {tags.map((tag) => (
           <span key={String(tag)} className="rounded bg-soft px-1.5 py-0.5 text-body">
             {tag}

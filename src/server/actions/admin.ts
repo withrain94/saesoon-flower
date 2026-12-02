@@ -8,7 +8,7 @@ import { ko } from "@/i18n/ko";
 import { getEventOn } from "@/data/events";
 import { NOTION_SYNC_STATUSES, notionPageTitle } from "@/lib/notionReservation";
 import type { ReservationRequest, StoredReservation } from "@/types/reservation";
-import { buildEditedSmsText, toKoreanMobile } from "@/lib/autoSms";
+import { buildEditedSmsText, buildRefundCompletedSmsText, toKoreanMobile } from "@/lib/autoSms";
 import { formatReceiptNumber } from "@/lib/format";
 import { applyProductEdit, productEditErrorText, type ProductEditInput } from "@/lib/productEdit";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
@@ -253,6 +253,47 @@ export async function setCashReceiptIssued(id: string, issued: boolean): Promise
   }
   refresh();
   return { error: null, savedAt: Date.now() };
+}
+
+/**
+ * 환불 완료 표시 켜기·끄기 (취소된 예약 상세, 2026-12-02 사용자 요청).
+ * 켤 때 notifyOrderer면 예약자에게 "환불이 완료되었습니다" 문자 (한국 휴대폰만, 매장 폰 SMS Gate)
+ */
+export async function setRefundCompleted(id: string, done: boolean, notifyOrderer = false): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+
+  try {
+    await updateReservation(id, { refundCompletedAt: done ? new Date().toISOString() : null });
+  } catch (error) {
+    const code = typeof error === "object" && error !== null ? (error as { code?: unknown }).code : undefined;
+    if (code === "PGRST204" || code === "42703") {
+      return { error: "DB에 '환불 완료' 칸이 아직 없어요. Supabase SQL Editor에서 supabase/schema.sql 맨 아래 '2026-12-02 추가' SQL을 실행해 주세요." };
+    }
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  let notice: string | undefined;
+  if (done && notifyOrderer) {
+    const reservation = await getReservation(id).catch(() => null);
+    const phoneNumber = reservation ? toKoreanMobile(reservation.request.ordererPhone) : null;
+    if (!reservation) notice = "예약을 불러오지 못해 문자는 보내지 않았어요.";
+    else if (!phoneNumber) notice = "예약자 번호가 한국 휴대폰 번호가 아니라 문자는 보내지 않았어요.";
+    else {
+      try {
+        const result = await sendSms({ phoneNumber, text: buildRefundCompletedSmsText(reservation), waitForResult: false });
+        notice =
+          result.state === "notConfigured"
+            ? "문자 설정(SMS Gate)이 없어 문자는 보내지 않았어요."
+            : result.state === "failed"
+              ? `환불 완료 문자를 보내지 못했어요 (${result.error}).`
+              : "예약자에게 환불 완료 문자를 보냈어요 📱";
+      } catch {
+        notice = "환불 완료 문자를 보내지 못했어요. 매장 폰을 확인해 주세요.";
+      }
+    }
+  }
+  refresh();
+  return { error: null, savedAt: Date.now(), notice };
 }
 
 /** 노션에 다시 올리기 (실패했을 때 상세 화면 버튼) */

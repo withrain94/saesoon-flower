@@ -30,6 +30,7 @@ import AdminMemoForm from "./AdminMemoForm";
 import NotionSyncButton from "./NotionSyncButton";
 import OrdererSmsSender from "./OrdererSmsSender";
 import CashReceiptIssuedCheckbox from "./CashReceiptIssuedCheckbox";
+import RefundCompletedCheckbox from "./RefundCompletedCheckbox";
 import ReminderToggle from "./ReminderToggle";
 import ReservationInfoEditor from "./ReservationInfoEditor";
 import ReservationProductEditor from "./ReservationProductEditor";
@@ -101,6 +102,12 @@ export default function ReservationDetail({
         {status !== "canceled" && (
           <div className="mt-3 border-t border-line pt-3">
             <ReminderToggle id={id} sentAt={reservation.reminderSentAt} />
+          </div>
+        )}
+        {/* 취소 뒤 환불을 마쳤는지 (2026-12-02 사용자 요청) */}
+        {status === "canceled" && (
+          <div className="mt-3 border-t border-line pt-3">
+            <RefundCompletedCheckbox id={id} completedAt={reservation.refundCompletedAt ?? null} />
           </div>
         )}
       </section>

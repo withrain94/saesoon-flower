@@ -476,3 +476,20 @@ export function buildEditedSmsText(before: StoredReservation["request"], after: 
     `문의: ${businessInfo.phone}`,
   ].join("\n");
 }
+
+/**
+ * 환불 완료 안내 문자 — 관리자가 "환불 완료"를 표시할 때 예약자에게 (2026-12-02 사용자 요청).
+ * 금액은 적지 않음(일부 환불일 수 있어서), 손님이 적어 준 환불 은행이 있으면 "○○은행 계좌로"
+ */
+export function buildRefundCompletedSmsText(reservation: Pick<StoredReservation, "id" | "request" | "cancelRequest">) {
+  const { request } = reservation;
+  const [, month, day] = request.date.split("-").map(Number);
+  const receipt = reservation.id.slice(0, 8).toUpperCase();
+  const bank = reservation.cancelRequest?.refundBank?.trim();
+  const where = bank ? `요청하신 ${bank} 계좌로 ` : "";
+  return [
+    `안녕하세요 새순입니다. ${request.ordererName}님 ${month}/${day} ${hourLabel(request.time)} 예약(접수번호 ${receipt}) ${where}환불이 완료되었습니다.`,
+    `확인 부탁드리며, 다음에 다시 찾아주세요. 감사합니다.`,
+    `문의: ${businessInfo.phone}`,
+  ].join("\n");
+}

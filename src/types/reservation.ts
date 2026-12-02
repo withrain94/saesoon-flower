@@ -294,6 +294,8 @@ export type StoredReservation = {
   reminderSentAt: string | null;
   /** 매장이 현금영수증을 발급했다고 표시한 시각 (ISO) — 안 했으면 null. 관리자 전용 */
   cashReceiptIssuedAt: string | null;
+  /** 취소 뒤 매장이 환불을 마쳤다고 표시한 시각 (ISO) — 안 했으면 null/없음. 관리자 전용 (2026-12-02) */
+  refundCompletedAt?: string | null;
   /** 토스페이먼츠 결제 기록 — 온라인 결제가 아니면 null */
   payment: TossPaymentRecord | null;
 };
