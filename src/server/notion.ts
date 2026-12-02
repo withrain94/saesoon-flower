@@ -19,6 +19,9 @@ import {
   reorderTableRows,
   sortNotionRows,
   TOPPER_LIST_TITLE,
+  UNPAID_LIST_TITLE,
+  buildUnpaidList,
+  isUnpaidRow,
   topperListTitles,
 } from "@/lib/notionReservation";
 import { formatReceiptNumber } from "@/lib/format";
@@ -102,12 +105,24 @@ async function listChildren(token: string, blockId: string): Promise<NotionBlock
   return blocks;
 }
 
+/** 입금 전 줄은 칸 전체를 빨간 바탕 + 굵게 (2026-12-02 사용자 요청 — 노션에서 한눈에 보이게). 입금 확인되면 다시 쓸 때 원래대로 */
 function tableRow(cells: readonly string[]) {
+  const unpaid = isUnpaidRow(cells);
   return {
     object: "block",
     type: "table_row",
     table_row: {
-      cells: cells.map((text) => (text ? [{ type: "text", text: { content: text.slice(0, MAX_TEXT) } }] : [])),
+      cells: cells.map((text) =>
+        text
+          ? [
+              {
+                type: "text",
+                text: { content: text.slice(0, MAX_TEXT) },
+                ...(unpaid ? { annotations: { bold: true, color: "red_background" } } : {}),
+              },
+            ]
+          : [],
+      ),
     },
   };
 }
@@ -336,6 +351,8 @@ async function refreshPageLists(token: string, pageId: string, dateKey: string) 
   await refreshKindNameTags(token, pageId);
   // 토퍼 문구 모음은 맨 마지막에 넣어 표 바로 아래에 옴
   if (hasContactLists(dateKey)) await refreshTopperList(token, pageId);
+  // 입금 전 주문 모음은 가장 마지막 = 표 바로 아래 맨 위 (2026-12-02 사용자 요청)
+  await refreshQuoteList(token, pageId, UNPAID_LIST_TITLE, buildUnpaidList);
 }
 
 /**

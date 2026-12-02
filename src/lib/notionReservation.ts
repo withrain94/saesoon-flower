@@ -203,6 +203,42 @@ export const nameTagKinds: Record<NameTagKind, { title: string; match: (kind: st
 /** 토퍼 문구 모음 제목 앞부분 — 노션에서 이 글자로 시작하는 제목을 찾아 새로 고침 */
 export const TOPPER_LIST_TITLE = "토퍼 문구";
 
+/** 입금 전 표시 — 결제 방법 칸 앞 (2026-12-02 사용자 요청으로 🔴를 붙이고 줄 전체를 빨간 바탕으로, server/notion tableRow) */
+export const UNPAID_MARK = "🔴[입금 전] ";
+const PAYMENT_COLUMN = NOTION_TABLE_HEADERS.indexOf("결제 방법");
+
+/** 입금 전 줄인가 (예전 표시 "[입금 전]"도) */
+export function isUnpaidRow(cells: readonly string[]) {
+  const payment = (cells[PAYMENT_COLUMN] ?? "").trim();
+  return payment.startsWith(UNPAID_MARK.trim()) || payment.startsWith("[입금 전]");
+}
+
+/** 입금 전 주문 모음 제목 앞부분 — 표 바로 아래 맨 위 */
+export const UNPAID_LIST_TITLE = "🔴 입금 전 주문";
+
+/**
+ * 노션 표 줄(머리글 제외) → 입금 전 주문 모음 (2026-12-02 사용자 요청 — 입금 확인 안 된 주문을 잘 보이게).
+ * 예약 1건당 한 줄 "접수번호 · 예약자 연락처 · 상품 · 금액", 상품 여러 개인 예약은 한 줄로 묶음
+ */
+export function buildUnpaidList(tableRows: string[][]) {
+  const byReceipt = new Map<string, string[][]>();
+  for (const cells of tableRows.filter(isUnpaidRow)) {
+    const receipt = (cells[NOTION_RECEIPT_COLUMN] ?? "").trim();
+    byReceipt.set(receipt, [...(byReceipt.get(receipt) ?? []), cells]);
+  }
+  const lines = [...byReceipt.entries()].map(([receipt, rows]) => {
+    const first = rows[0];
+    const kinds = rows.map((cells) => (cells[KIND_COLUMN] ?? "").trim()).join(", ");
+    const price = /총 ([\d,]+원)/.exec(first[PRICE_COLUMN] ?? "")?.[1] ?? (first[PRICE_COLUMN] ?? "").trim();
+    return `${receipt} · ${(first[ORDERER_NAME_COLUMN] ?? "").trim()} ${(first[ORDERER_PHONE_COLUMN] ?? "").trim()} · ${kinds} · ${price}`;
+  });
+  return {
+    title: `${UNPAID_LIST_TITLE} (${lines.length}건)${lines.length ? " — 입금 확인되면 관리자에서 상태를 바꿔 주세요" : ""}`,
+    // 노션 글 한 덩어리 2000자 제한 — 20건씩 나눔
+    lines: Array.from({ length: Math.ceil(lines.length / 20) }, (_, index) => lines.slice(index * 20, index * 20 + 20).join("\n")),
+  };
+}
+
 /**
  * 종류별 토퍼 문구 모음 (2026-12-02 사용자 요청 — 꽃바구니 토퍼·꽃다발 토퍼를 따로). 합친 "토퍼 문구" 모음은 지우고 이 둘로 씀.
  * 제목이 TOPPER_LIST_TITLE로 시작하지 않아야 예전 합친 모음을 지울 때 같이 안 지워짐
@@ -315,7 +351,7 @@ export function buildNotionRows({ id, status, adminMemo, request }: StoredReserv
   const receipt = formatReceiptNumber(id);
   const canceled = status === "canceled" ? CANCELED_MARK : "";
   // 입금 여부 — 표 칸 수를 바꾸면 이미 만든 날짜 표에 못 올리므로 결제 방법 칸 앞에 붙임 (취소는 예약종류에 [취소])
-  const paidMark = status === "received" ? "[입금 전] " : status === "canceled" ? "" : "[입금 확인] ";
+  const paidMark = status === "received" ? UNPAID_MARK : status === "canceled" ? "" : "[입금 확인] ";
 
   // 함께 담은 옵션(초콜릿·인형·쇼핑백)은 따로 줄을 만들지 않고 첫 줄 색감 칸에 함께 (2026-11-27 사용자 요청) — 옵션 금액은 안 적고 총액만
   const addOns = (request.chocolates ?? [])

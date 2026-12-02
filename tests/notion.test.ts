@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, makeCheckKey, NOTION_TABLE_HEADERS, reorderTableRows, sortNotionRows } from "@/lib/notionReservation";
+import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, buildUnpaidList, isUnpaidRow, makeCheckKey, NOTION_TABLE_HEADERS, reorderTableRows, sortNotionRows } from "@/lib/notionReservation";
 import type { StoredReservation } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -71,7 +71,7 @@ describe("노션 표 줄 (lib/notionReservation)", () => {
     buildNotionRows({ ...reservation, status })[0][NOTION_TABLE_HEADERS.indexOf(header)];
 
   it("입금 여부를 결제 방법 칸 앞에 표시 — 접수면 [입금 전], 입금·결제 확인 이후는 [입금 확인]", () => {
-    assert.equal(cell("received", "결제 방법").startsWith("[입금 전] "), true);
+    assert.equal(cell("received", "결제 방법").startsWith("🔴[입금 전] "), true);
     for (const status of ["confirmed", "made", "delivered"] as const) {
       assert.equal(cell(status, "결제 방법").startsWith("[입금 확인] "), true);
     }
@@ -226,5 +226,33 @@ describe("노션 표 정렬 — 꽃바구니 → 꽃다발 → 그 밖 (2026-12-
     const rows = [row("꽃다발", "1"), row("호접난", "2"), row("꽃바구니", "3"), row("치이카와 꽃다발", "4"), row("[취소] 꽃바구니", "5"), row("꽃다발", "6")];
     const order = sortNotionRows(rows).map((cells) => cells[NOTION_TABLE_HEADERS.indexOf("접수번호")]);
     assert.deepEqual(order, ["3", "5", "1", "4", "6", "2"]);
+  });
+});
+
+describe("입금 전 주문 모음 (2026-12-02)", () => {
+  const row = (receipt: string, payment: string, kind = "꽃바구니", price = "100,000원") => {
+    const cells: string[] = NOTION_TABLE_HEADERS.map(() => "");
+    cells[NOTION_TABLE_HEADERS.indexOf("접수번호")] = receipt;
+    cells[NOTION_TABLE_HEADERS.indexOf("결제 방법")] = payment;
+    cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] = kind;
+    cells[NOTION_TABLE_HEADERS.indexOf("금액")] = price;
+    cells[NOTION_TABLE_HEADERS.indexOf("보내는분 성함")] = "홍길동";
+    cells[NOTION_TABLE_HEADERS.indexOf("보내는분 연락처")] = "010-1111-2222";
+    return cells;
+  };
+  it("입금 전 예약만 1건 1줄(상품 여러 개는 묶고 총액), 예전 [입금 전] 표시도 셈", () => {
+    const rows = [
+      row("AAAA1111", "🔴[입금 전] 계좌이체", "꽃바구니", "100,000원 (총 160,000원)"),
+      row("AAAA1111", "🔴[입금 전] 계좌이체", "꽃다발", "60,000원"),
+      row("BBBB2222", "[입금 확인] 계좌이체"),
+      row("CCCC3333", "[입금 전] 카드 결제", "꽃다발", "80,000원"),
+    ];
+    assert.equal(isUnpaidRow(rows[2]), false);
+    const list = buildUnpaidList(rows);
+    assert.equal(list.title.startsWith("🔴 입금 전 주문 (2건)"), true);
+    assert.deepEqual(list.lines, [
+      "AAAA1111 · 홍길동 010-1111-2222 · 꽃바구니, 꽃다발 · 160,000원\nCCCC3333 · 홍길동 010-1111-2222 · 꽃다발 · 80,000원",
+    ]);
+    assert.deepEqual(buildUnpaidList([rows[2]]), { title: "🔴 입금 전 주문 (0건)", lines: [] });
   });
 });
