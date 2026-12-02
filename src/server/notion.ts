@@ -27,7 +27,7 @@ import {
 import { formatReceiptNumber } from "@/lib/format";
 import type { StoredReservation } from "@/types/reservation";
 import { getNotionEnv } from "./env";
-import { getReservation } from "./reservations";
+import { getReservation, listReservationsOnDate } from "./reservations";
 
 /**
  * 노션 날짜별 예약 표 올리기.
@@ -298,10 +298,10 @@ async function refreshMakeChecklist(token: string, pageId: string) {
 }
 
 /**
- * 예약 한 건을 노션 표에 맞춤 — 여러 번 불러도 줄이 겹치지 않음 (접수번호 칸으로 찾음).
- * - 접수 이후 상태: 받는 날짜 페이지(없으면 만듦)의 표에 줄 추가, 이미 있으면 내용 갱신
- * - 취소: 이미 올라간 줄을 표에서 지움 (2026-12-02, 예전엔 [취소] 표시)
- * - 인재개발원 날짜 페이지는 표가 바뀔 때마다 표 아래 연락처 모음도 새로 씀
+ * 예약 한 건이 바뀌었을 때 노션을 맞춤 — 그 예약의 받는 날짜 표 전체를 DB 기준으로 다시 맞춤 (2026-12-02부터).
+ * - 표 = 그날 취소 아닌 예약의 상품 줄 전부, 꽃바구니 → 꽃다발 → 그 밖 순 (lib의 sortNotionRows)
+ * - 취소된 예약은 표에 없음, 표가 꼬였거나 줄이 겹쳐도 다음에 맞출 때 바로잡힘 (여러 번 불러도 같은 결과)
+ * - 표 아래 이름표·제작 체크·토퍼·연락처 모음도 새로 씀
  * 실패해도 예외를 던지지 않음 — 노션 문제로 관리자 상태 저장이 막히면 안 되므로
  */
 export async function syncReservationToNotion(reservation: StoredReservation): Promise<NotionSyncResult> {
@@ -310,13 +310,13 @@ export async function syncReservationToNotion(reservation: StoredReservation): P
 
   const { token } = env;
   try {
-    const result = await syncRows(env, reservation);
+    const dateKey = reservation.request.date;
+    const result = await syncDateTable(env, dateKey, formatReceiptNumber(reservation.id));
     if (result.kind === "failed") return result;
     const { kind, pageId } = result;
-    const title = notionPageTitle(reservation.request.date);
-    if (kind === "skipped" || !pageId) return { kind: "skipped" };
-    await refreshPageLists(token, pageId, reservation.request.date);
-    return { kind, title };
+    if (!pageId) return { kind: "skipped" };
+    await refreshPageLists(token, pageId, dateKey);
+    return kind === "skipped" ? { kind } : { kind, title: notionPageTitle(dateKey) };
   } catch (error) {
     // 고객 정보는 남기지 않고 오류 종류만
     const reason = error instanceof NotionError ? `${error.status} ${error.code}` : error instanceof Error ? error.name : "unknown";
@@ -325,25 +325,8 @@ export async function syncReservationToNotion(reservation: StoredReservation): P
   }
 }
 
-/**
- * 표 줄을 꽃바구니 → 꽃다발 → 그 밖 순으로 (2026-12-02 사용자 요청, 규칙은 lib의 sortNotionRows).
- * 노션은 줄을 옮길 수 없어서 자리가 바뀐 줄의 내용만 다시 씀. 표 아래 이름표·제작 체크도 이 순서를 따름
- */
-async function sortTable(token: string, pageId: string) {
-  const table = (await listChildren(token, pageId)).find((block) => block.type === "table");
-  if (!table) return;
-  const rows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row").slice(1);
-  const current = rows.map(cellTexts);
-  const sorted = sortNotionRows(current);
-  for (const [index, block] of rows.entries()) {
-    if (JSON.stringify(current[index]) === JSON.stringify(sorted[index])) continue;
-    await notionFetch(token, `/blocks/${block.id}`, "PATCH", { table_row: tableRow(sorted[index]).table_row });
-  }
-}
-
 /** 표 아래 목록들을 표 내용에 맞게 새로 씀 */
 async function refreshPageLists(token: string, pageId: string, dateKey: string) {
-  await sortTable(token, pageId);
   if (hasContactLists(dateKey)) await refreshContactLists(token, pageId);
   // 표 바로 아래 순서: (토퍼 문구) → 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
   await refreshMakeChecklist(token, pageId);
@@ -362,23 +345,11 @@ async function refreshPageLists(token: string, pageId: string, dateKey: string) 
 export async function removeReservationFromNotionDate(reservationId: string, oldDateKey: string): Promise<boolean> {
   const env = getNotionEnv();
   if (!env) return true;
-  const { token, parentPageId } = env;
   try {
-    const title = notionPageTitle(oldDateKey);
-    const dayPage = (await listChildren(token, parentPageId)).find(
-      (block) => block.type === "child_page" && block.child_page?.title === title,
-    );
-    if (!dayPage) return true;
-    const table = (await listChildren(token, dayPage.id)).find((block) => block.type === "table");
-    if (!table) return true;
-    const receipt = formatReceiptNumber(reservationId);
-    const rows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row");
-    const header = rows[0] ? cellTexts(rows[0]) : [];
-    const column = header.indexOf(NOTION_TABLE_HEADERS[NOTION_RECEIPT_COLUMN]);
-    const mine = rows.slice(1).filter((block) => cellTexts(block)[column] === receipt);
-    if (column < 0 || mine.length === 0) return true;
-    for (const block of mine) await notionFetch(token, `/blocks/${block.id}`, "DELETE");
-    await refreshPageLists(token, dayPage.id, oldDateKey);
+    // 예전 날짜 표를 DB 기준으로 다시 맞추면 옮긴 예약 줄은 빠짐
+    const result = await syncDateTable(env, oldDateKey, formatReceiptNumber(reservationId));
+    if (result.kind === "failed") return false;
+    if (result.pageId) await refreshPageLists(env.token, result.pageId, oldDateKey);
     return true;
   } catch (error) {
     const reason = error instanceof NotionError ? `${error.status} ${error.code}` : error instanceof Error ? error.name : "unknown";
@@ -415,33 +386,50 @@ async function reorderOldTable(token: string, tableRows: NotionBlock[]) {
   return true;
 }
 
-/** 표 줄 추가·갱신 — 바뀐 날짜 페이지 id를 돌려줌 */
-async function syncRows(
+/** 노션은 한 번에 블록 100개까지 — 표 줄을 나눠서 뒤에 붙임 */
+async function appendTableRows(token: string, tableId: string, rows: string[][]) {
+  for (let index = 0; index < rows.length; index += 90) {
+    await notionFetch(token, `/blocks/${tableId}/children`, "PATCH", { children: rows.slice(index, index + 90).map(tableRow) });
+  }
+}
+
+/**
+ * 받는 날짜 하나의 표를 DB 기준으로 맞춤 (2026-12-02 — 예전엔 예약 한 건 줄만 고치고 표 줄을 자리 바꿔 정렬했는데,
+ * 중간에 실패하거나 동시에 돌면 줄이 겹치거나 사라져서 바꿈). 내용이 다른 줄만 다시 쓰고, 모자라면 붙이고, 남으면 지움.
+ * receipt: 이 예약이 새로 올라갔는지(added)·계속 있는지(updated)·없는지(skipped) 알려주려고 받음
+ */
+async function syncDateTable(
   { token, parentPageId }: { token: string; parentPageId: string },
-  reservation: StoredReservation,
+  dateKey: string,
+  receipt: string,
 ): Promise<{ kind: "added" | "updated" | "skipped"; pageId?: string } | { kind: "failed"; reason: string }> {
-  const shouldList = NOTION_SYNC_STATUSES.includes(reservation.status);
-  const title = notionPageTitle(reservation.request.date);
-  const rows = buildNotionRows(reservation);
+  const title = notionPageTitle(dateKey);
+  const reservations = (await listReservationsOnDate(dateKey)).filter((item) => NOTION_SYNC_STATUSES.includes(item.status));
+  const rows = sortNotionRows(reservations.flatMap(buildNotionRows));
+  const listed = rows.some((cells) => cells[NOTION_RECEIPT_COLUMN] === receipt);
 
   const dayPage = (await listChildren(token, parentPageId)).find(
     (block) => block.type === "child_page" && block.child_page?.title === title,
   );
   if (!dayPage) {
-    if (!shouldList) return { kind: "skipped" };
+    if (rows.length === 0) return { kind: "skipped" };
     const page: { id: string } = await notionFetch(token, "/pages", "POST", {
       parent: { page_id: parentPageId },
       properties: { title: { title: [{ type: "text", text: { content: title } }] } },
-      children: [tableBlock(rows)],
+      children: [tableBlock(rows.slice(0, 90))],
     });
-    return { kind: "added", pageId: page.id };
+    const table = (await listChildren(token, page.id)).find((block) => block.type === "table");
+    if (table && rows.length > 90) await appendTableRows(token, table.id, rows.slice(90));
+    return { kind: listed ? "added" : "skipped", pageId: page.id };
   }
 
   const table = (await listChildren(token, dayPage.id)).find((block) => block.type === "table");
   if (!table) {
-    if (!shouldList) return { kind: "skipped" };
-    await notionFetch(token, `/blocks/${dayPage.id}/children`, "PATCH", { children: [tableBlock(rows)] });
-    return { kind: "added", pageId: dayPage.id };
+    if (rows.length === 0) return { kind: "skipped", pageId: dayPage.id };
+    await notionFetch(token, `/blocks/${dayPage.id}/children`, "PATCH", { children: [tableBlock(rows.slice(0, 90))] });
+    const created = (await listChildren(token, dayPage.id)).find((block) => block.type === "table");
+    if (created && rows.length > 90) await appendTableRows(token, created.id, rows.slice(90));
+    return { kind: listed ? "added" : "skipped", pageId: dayPage.id };
   }
 
   // 예전에 만들어진 표는 칸 수가 다를 수 있음 — 그대로 넣으면 칸이 밀리므로 올리지 않고 알려준다
@@ -452,40 +440,19 @@ async function syncRows(
       reason: `노션 "${title}" 페이지의 표 칸이 ${width}개라서 올릴 수 없어요 (지금은 ${NOTION_TABLE_HEADERS.length}개). 그 표를 지우면 새 표로 다시 만들어요.`,
     };
   }
-
-  const tableRows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row");
-  // 칸 순서를 바꾼 뒤(예약종류 맨 앞 — 2026-12-02) 예전 순서 표면 모든 줄을 머리글 이름대로 옮겨 다시 씀 (한 번만)
-  if (!(await reorderOldTable(token, tableRows))) {
+  // 칸 순서를 바꾼 뒤(예약종류 맨 앞 — 2026-12-02) 예전 순서 표면 머리글을 지금 순서로 (아래에서 줄 내용은 어차피 다시 씀)
+  if (!(await reorderOldTable(token, (await listChildren(token, table.id)).filter((block) => block.type === "table_row")))) {
     return { kind: "failed", reason: `노션 "${title}" 페이지 표의 칸 이름이 달라서 올릴 수 없어요. 그 표를 지우면 새 표로 다시 만들어요.` };
   }
 
-  const receipt = formatReceiptNumber(reservation.id);
-  const existing = (await listChildren(token, table.id)).filter(
-    (block) => block.type === "table_row" && cellTexts(block)[NOTION_RECEIPT_COLUMN] === receipt,
-  );
-  if (existing.length === 0) {
-    if (!shouldList) return { kind: "skipped" };
-    await notionFetch(token, `/blocks/${table.id}/children`, "PATCH", { children: rows.map(tableRow) });
-    return { kind: "added", pageId: dayPage.id };
-  }
-
-  // 취소된 예약은 표에서 줄을 지움 (2026-12-02 사용자 요청 — 예전엔 [취소] 표시로 남겼음). 표 아래 목록은 부르는 쪽이 다시 씀
-  if (!shouldList) {
-    for (const block of existing) await notionFetch(token, `/blocks/${block.id}`, "DELETE");
-    return { kind: "updated", pageId: dayPage.id };
-  }
-
-  // 이미 올라간 줄은 순서대로 내용 갱신, 모자라면 뒤에 추가
+  const existing = (await listChildren(token, table.id)).filter((block) => block.type === "table_row").slice(1);
+  const wasListed = existing.some((block) => cellTexts(block)[NOTION_RECEIPT_COLUMN] === receipt);
   for (const [index, block] of existing.entries()) {
     if (!rows[index]) break;
+    if (JSON.stringify(cellTexts(block)) === JSON.stringify(rows[index])) continue;
     await notionFetch(token, `/blocks/${block.id}`, "PATCH", { table_row: tableRow(rows[index]).table_row });
   }
-  if (rows.length > existing.length) {
-    await notionFetch(token, `/blocks/${table.id}/children`, "PATCH", {
-      children: rows.slice(existing.length).map(tableRow),
-    });
-  }
-  // 줄이 줄었으면 남는 줄은 지움 (예: 예전엔 초콜릿·쇼핑백이 따로 한 줄이었음)
+  if (rows.length > existing.length) await appendTableRows(token, table.id, rows.slice(existing.length));
   for (const block of existing.slice(rows.length)) await notionFetch(token, `/blocks/${block.id}`, "DELETE");
-  return { kind: "updated", pageId: dayPage.id };
+  return { kind: listed ? (wasListed ? "updated" : "added") : wasListed ? "updated" : "skipped", pageId: dayPage.id };
 }
