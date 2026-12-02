@@ -283,18 +283,55 @@ export async function syncReservationToNotion(reservation: StoredReservation): P
     const { kind, pageId } = result;
     const title = notionPageTitle(reservation.request.date);
     if (kind === "skipped" || !pageId) return { kind: "skipped" };
-    if (hasContactLists(reservation.request.date)) await refreshContactLists(token, pageId);
-    // 표 바로 아래 순서: (토퍼 문구) → 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
-    await refreshMakeChecklist(token, pageId);
-    await refreshNameTags(token, pageId);
-    // 토퍼 문구 모음은 맨 마지막에 넣어 표 바로 아래에 옴
-    if (hasContactLists(reservation.request.date)) await refreshTopperList(token, pageId);
+    await refreshPageLists(token, pageId, reservation.request.date);
     return { kind, title };
   } catch (error) {
     // 고객 정보는 남기지 않고 오류 종류만
     const reason = error instanceof NotionError ? `${error.status} ${error.code}` : error instanceof Error ? error.name : "unknown";
     console.error("[notion] 올리기 실패", reason);
     return { kind: "failed", reason };
+  }
+}
+
+/** 표 아래 목록들을 표 내용에 맞게 새로 씀 */
+async function refreshPageLists(token: string, pageId: string, dateKey: string) {
+  if (hasContactLists(dateKey)) await refreshContactLists(token, pageId);
+  // 표 바로 아래 순서: (토퍼 문구) → 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
+  await refreshMakeChecklist(token, pageId);
+  await refreshNameTags(token, pageId);
+  // 토퍼 문구 모음은 맨 마지막에 넣어 표 바로 아래에 옴
+  if (hasContactLists(dateKey)) await refreshTopperList(token, pageId);
+}
+
+/**
+ * 관리자가 받는 날짜를 바꿨을 때 — 예전 날짜 페이지 표에서 이 예약 줄을 지우고 표 아래 목록을 다시 씀 (2026-12-02).
+ * 새 날짜 표에 올리는 건 syncReservationToNotion. 예외를 던지지 않음 (실패하면 false)
+ */
+export async function removeReservationFromNotionDate(reservationId: string, oldDateKey: string): Promise<boolean> {
+  const env = getNotionEnv();
+  if (!env) return true;
+  const { token, parentPageId } = env;
+  try {
+    const title = notionPageTitle(oldDateKey);
+    const dayPage = (await listChildren(token, parentPageId)).find(
+      (block) => block.type === "child_page" && block.child_page?.title === title,
+    );
+    if (!dayPage) return true;
+    const table = (await listChildren(token, dayPage.id)).find((block) => block.type === "table");
+    if (!table) return true;
+    const receipt = formatReceiptNumber(reservationId);
+    const rows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row");
+    const header = rows[0] ? cellTexts(rows[0]) : [];
+    const column = header.indexOf(NOTION_TABLE_HEADERS[NOTION_RECEIPT_COLUMN]);
+    const mine = rows.slice(1).filter((block) => cellTexts(block)[column] === receipt);
+    if (column < 0 || mine.length === 0) return true;
+    for (const block of mine) await notionFetch(token, `/blocks/${block.id}`, "DELETE");
+    await refreshPageLists(token, dayPage.id, oldDateKey);
+    return true;
+  } catch (error) {
+    const reason = error instanceof NotionError ? `${error.status} ${error.code}` : error instanceof Error ? error.name : "unknown";
+    console.error("[notion] 예전 날짜 줄 지우기 실패", reason);
+    return false;
   }
 }
 

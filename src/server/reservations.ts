@@ -362,7 +362,13 @@ export async function updateReservation(
       ...(patch.reminderSentAt !== undefined ? { reminder_sent_at: patch.reminderSentAt } : {}),
       ...(patch.cashReceiptIssuedAt !== undefined ? { cash_receipt_issued_at: patch.cashReceiptIssuedAt } : {}),
       ...(patch.request
-        ? { request: patch.request, orderer_name: patch.request.ordererName, orderer_phone: patch.request.ordererPhone }
+        ? {
+            request: patch.request,
+            orderer_name: patch.request.ordererName,
+            orderer_phone: patch.request.ordererPhone,
+            reservation_date: patch.request.date,
+            reservation_time: patch.request.time,
+          }
         : {}),
       updated_at: new Date().toISOString(),
     })

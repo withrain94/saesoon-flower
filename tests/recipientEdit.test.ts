@@ -166,3 +166,16 @@ describe("관리자 고치기 — 메시지 (2026-12-02)", () => {
     assert.equal(none.ok && none.request.deliveries[0].memo, "");
   });
 });
+
+describe("관리자 고치기 — 받는 날짜·시간 (2026-12-02)", () => {
+  it("날짜·시간을 바꾸고 알림에 전→후, 없는 날짜·이상한 시간은 거절", () => {
+    const before = request();
+    const same = { recipientName: before.deliveries[0].recipientName, recipientPhone: before.deliveries[0].recipientPhone, recipientAddress: before.deliveries[0].recipientAddress };
+    const ok = applyRecipientEdit(before, { schedule: { date: "2026-12-10", time: "14:00" }, deliveries: [same], orchid: null });
+    assert.equal(ok.ok && `${ok.request.date} ${ok.request.time}`, "2026-12-10 14:00");
+    if (ok.ok) assert.match(buildRecipientEditNotice("5d7bbc7e-1111", before, ok.request, "confirmed", null), /받는 날짜·시간: .* → 12월 10일\(목\) 오후 2:00/);
+    for (const schedule of [{ date: "2026-02-30", time: "10:00" }, { date: "2026-12-10", time: "14:30" }, { date: "", time: "10:00" }]) {
+      assert.deepEqual(applyRecipientEdit(before, { schedule, deliveries: [same], orchid: null }), { ok: false, code: "schedule" });
+    }
+  });
+});

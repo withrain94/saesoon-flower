@@ -5,11 +5,14 @@ import ErrorText from "@/components/ui/ErrorText";
 import { getEventOn } from "@/data/events";
 import { BLACKBOARD_CUSTOM, blackboardPresetsByCategory, messageOptionsByCategory } from "@/data/reservationOptions";
 import { ko } from "@/i18n/ko";
-import { describeDeliveryName } from "@/lib/adminFormat";
+import { describeDeliveryName, formatAdminTime } from "@/lib/adminFormat";
 import { hasTopper, type MessageEdit } from "@/lib/recipientEdit";
 import { needsDeliveryAddress } from "@/lib/units";
 import { editReservationInfo } from "@/server/actions/admin";
 import type { MessageType, ReservationDelivery, ReservationRequest } from "@/types/reservation";
+
+/** 관리자가 고를 수 있는 받는 시간 — 오전 6시~오후 10시 (손님 예약 시간대보다 넓게, 예약 마감 규칙은 안 봄) */
+const ADMIN_TIME_SLOTS = Array.from({ length: 17 }, (_, index) => `${String(index + 6).padStart(2, "0")}:00`);
 
 /** 저장된 메시지 → 고치기 칸 처음 값 (블랙보드 선택지가 없거나 모르는 id면 직접 입력) */
 function initialMessage(delivery: ReservationDelivery): MessageEdit {
@@ -61,6 +64,8 @@ function Input({
  */
 export default function ReservationInfoEditor({ id, request }: { id: string; request: ReservationRequest }) {
   const [open, setOpen] = useState(false);
+  const [schedule, setSchedule] = useState({ date: request.date, time: request.time });
+  const timeSlots = ADMIN_TIME_SLOTS.includes(request.time) ? ADMIN_TIME_SLOTS : [...ADMIN_TIME_SLOTS, request.time].sort();
   const [orderer, setOrderer] = useState({ name: request.ordererName, phone: request.ordererPhone });
   const [deliveries, setDeliveries] = useState(() =>
     request.deliveries.map((delivery) => ({
@@ -97,7 +102,7 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
           }}
           className="rounded-lg border border-field bg-white px-3 py-2 text-[13px] font-semibold text-brand-dark transition hover:border-brand"
         >
-          ✏️ 예약자·받는 분·토퍼 고치기
+          ✏️ 날짜·예약자·받는 분·메시지 고치기
         </button>
         {result && !result.error && (
           <span aria-live="polite" className="text-[12px] text-sub">
@@ -115,6 +120,7 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
     startTransition(async () => {
       try {
         const saved = await editReservationInfo(id, {
+          schedule,
           orderer,
           deliveries: deliveries.map((item, index) => ({
             recipientName: item.recipientName,
@@ -141,7 +147,37 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
 
   return (
     <form onSubmit={submit} className="space-y-3 rounded-xl border border-brand/40 bg-white p-3">
-      <p className="text-[14px] font-bold text-ink">✏️ 예약자·받는 분·토퍼 고치기</p>
+      <p className="text-[14px] font-bold text-ink">✏️ 날짜·예약자·받는 분·메시지 고치기</p>
+      <div className="space-y-2 rounded-lg bg-soft p-2.5">
+        <p className="text-[13px] font-bold text-ink">받는 날짜·시간</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-[12px] font-semibold text-sub">날짜</span>
+            <input
+              type="date"
+              value={schedule.date}
+              onChange={(event) => setSchedule({ ...schedule, date: event.target.value })}
+              required
+              className={`${inputClass} mt-0.5`}
+            />
+          </label>
+          <label className="block">
+            <span className="text-[12px] font-semibold text-sub">시간</span>
+            <select
+              value={schedule.time}
+              onChange={(event) => setSchedule({ ...schedule, time: event.target.value })}
+              className={`${inputClass} mt-0.5`}
+            >
+              {timeSlots.map((slot) => (
+                <option key={slot} value={slot}>
+                  {formatAdminTime(slot)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p className="text-[12px] text-sub">예약 마감·시간대 규칙은 보지 않아요. 날짜를 바꾸면 노션에서도 새 날짜 표로 옮겨요.</p>
+      </div>
       <div className="space-y-2 rounded-lg bg-soft p-2.5">
         <p className="text-[13px] font-bold text-ink">예약자 (보내는 분)</p>
         <div className="grid gap-2 sm:grid-cols-2">

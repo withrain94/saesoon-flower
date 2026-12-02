@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isReservationStatus } from "@/data/reservationStatus";
 import { ko } from "@/i18n/ko";
-import { NOTION_SYNC_STATUSES } from "@/lib/notionReservation";
+import { getEventOn } from "@/data/events";
+import { NOTION_SYNC_STATUSES, notionPageTitle } from "@/lib/notionReservation";
+import type { ReservationRequest } from "@/types/reservation";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
 import { sendDueAutoSms } from "../autoSms";
 import { getAdminEmails, getSupabaseEnv } from "../env";
-import { syncReservationToNotion, type NotionSyncResult } from "../notion";
+import { removeReservationFromNotionDate, syncReservationToNotion, type NotionSyncResult } from "../notion";
 import { getReservation, updateReservation } from "../reservations";
 import { createAuthClient } from "../supabase";
 
@@ -94,8 +96,21 @@ export async function saveAdminMemo(
   return { error: null, savedAt: Date.now(), notice };
 }
 
+/** 행사 날(승진식 등)로 옮기거나 행사 날에서 빼면 토퍼·"행사 꽃" 답이 날짜와 안 맞을 수 있어 알려줌 */
+function describeEventMove(before: ReservationRequest, after: ReservationRequest) {
+  const oldEvent = getEventOn(before.date);
+  const newEvent = getEventOn(after.date);
+  if (newEvent?.topperCategories.length && !after.forEvent) {
+    return "⚠️ 행사 날로 옮겼지만 이 예약은 '행사 꽃 아니요'라 토퍼 칸이 없어요 — 토퍼가 필요하면 매장 메모에 적어 주세요.";
+  }
+  if (oldEvent?.topperCategories.length && before.forEvent && !newEvent?.topperCategories.length) {
+    return "⚠️ 행사 날이 아닌 날로 옮겼어요 — 토퍼 문구는 그대로 남아 있으니 필요 없으면 지워 주세요.";
+  }
+  return undefined;
+}
+
 /**
- * 예약자(보내는 분)·받는 분·토퍼 정보 고치기 (상세 화면, 2026-12-02 사용자 요청).
+ * 예약자(보내는 분)·받는 분·토퍼·메시지·받는 날짜·시간 고치기 (상세 화면, 2026-12-02 사용자 요청).
  * 손님 고치기와 같은 검사(lib/recipientEdit)지만 기한·상태 제한 없음, 텔레그램 알림 없음. 저장 뒤 노션 표 맞춤
  */
 export async function editReservationInfo(id: string, edit: RecipientEditInput): Promise<AdminFormState> {
@@ -108,6 +123,7 @@ export async function editReservationInfo(id: string, edit: RecipientEditInput):
   if (!applied.ok) {
     if (applied.code === "unchanged") return { error: "바뀐 내용이 없어요." };
     if (applied.code === "invalid") return { error: "잘못된 요청이에요. 새로고침 후 다시 해 주세요." };
+    if (applied.code === "schedule") return { error: "날짜·시간을 다시 확인해 주세요." };
     return { error: ko.validation[applied.code] };
   }
   try {
@@ -115,9 +131,19 @@ export async function editReservationInfo(id: string, edit: RecipientEditInput):
   } catch {
     return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
-  const notice = await syncNotion(id, "status");
+  // 날짜를 옮겼으면 예전 날짜 노션 표의 줄을 먼저 지움 (새 날짜 표에는 아래 syncNotion이 올림)
+  const oldDate = reservation.request.date;
+  const moved = oldDate !== applied.request.date;
+  const removed = moved ? await removeReservationFromNotionDate(id, oldDate) : true;
+  const notice = [
+    await syncNotion(id, "status"),
+    removed ? undefined : `노션 ‘${notionPageTitle(oldDate)}’ 표의 예전 줄은 지우지 못했어요. 노션에서 직접 지워 주세요.`,
+    moved ? describeEventMove(reservation.request, applied.request) : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
   refresh();
-  return { error: null, savedAt: Date.now(), notice };
+  return { error: null, savedAt: Date.now(), notice: notice || undefined };
 }
 
 /** 예약 전 안내 문자 보냄 표시 켜기·끄기 (상세 화면 버튼) */

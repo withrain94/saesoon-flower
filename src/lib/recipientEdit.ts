@@ -51,6 +51,8 @@ export function canEditRecipients(
 }
 
 export type RecipientEditInput = {
+  /** 받는 날짜·시간 — 관리자 화면에서만 보냄 (없으면 그대로, 2026-12-02 사용자 요청). 예약 마감 규칙은 보지 않음 */
+  schedule?: { date: string; time: string };
   /** 예약자(보내는 분) — 없으면 그대로 */
   orderer?: { name: string; phone: string };
   /** request.deliveries와 같은 순서·개수. topperSender는 토퍼를 넣는 상품만 (없으면 그대로) */
@@ -119,6 +121,7 @@ export type RecipientEditError =
   | "orchidRestaurant"
   | "orchidReservationName"
   | "topperCourse"
+  | "schedule"
   | "unchanged"
   | "invalid";
 
@@ -139,6 +142,15 @@ export function applyRecipientEdit(
   const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const rawDeliveries = Array.isArray(raw.deliveries) ? raw.deliveries : [];
   if (rawDeliveries.length !== request.deliveries.length) return { ok: false, code: "invalid" };
+
+  let { date, time } = request;
+  if (raw.schedule !== undefined) {
+    const schedule = (typeof raw.schedule === "object" && raw.schedule !== null ? raw.schedule : {}) as Record<string, unknown>;
+    date = str(schedule.date, 10);
+    time = str(schedule.time, 5);
+    const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && addDaysToKey(date, 0) === date && /^([01]\d|2[0-3]):00$/.test(time);
+    if (!valid) return { ok: false, code: "schedule" };
+  }
 
   let { ordererName, ordererPhone } = request;
   if (raw.orderer !== undefined) {
@@ -182,7 +194,7 @@ export function applyRecipientEdit(
     orchidDelivery = { ...orchidDelivery, restaurant, reservationName };
   }
 
-  const next = { ...request, ordererName, ordererPhone, deliveries, orchidDelivery };
+  const next = { ...request, date, time, ordererName, ordererPhone, deliveries, orchidDelivery };
   if (describeRecipientChanges(request, next).length === 0) return { ok: false, code: "unchanged" };
   return { ok: true, request: next };
 }
@@ -192,6 +204,9 @@ const show = (value: string) => value || "(비움)";
 /** 바뀐 칸 목록 (텔레그램 알림용, 한국어) */
 export function describeRecipientChanges(before: ReservationRequest, after: ReservationRequest) {
   const lines: string[] = [];
+  if (before.date !== after.date || before.time !== after.time) {
+    lines.push(`• 받는 날짜·시간: ${formatAdminDate(before.date)} ${formatAdminTime(before.time)} → ${formatAdminDate(after.date)} ${formatAdminTime(after.time)}`);
+  }
   if (before.ordererName !== after.ordererName) lines.push(`• 예약자(보내는 분) 성함: ${show(before.ordererName)} → ${show(after.ordererName)}`);
   if (before.ordererPhone !== after.ordererPhone) lines.push(`• 예약자(보내는 분) 연락처: ${show(before.ordererPhone)} → ${show(after.ordererPhone)}`);
   before.deliveries.forEach((old, index) => {
