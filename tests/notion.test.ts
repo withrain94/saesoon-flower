@@ -147,7 +147,7 @@ describe("토퍼 문구 모음", () => {
       row("감사과", "박세리", "DDDD4444", "[취소] 꽃바구니"),
     ]);
     assert.equal(list.title, "토퍼 문구 (2개 · 비어 있음 1개)");
-    assert.deepEqual(list.lines, ["총무과 일동  ← 받는분 김하나 · AAAA1111\n(비어 있음)  ← 받는분 (성함 미입력) · BBBB2222"]);
+    assert.deepEqual(list.lines, ["총무과 일동  · AAAA1111\n(비어 있음)  · BBBB2222"]);
   });
   it("꽃바구니·꽃다발 토퍼를 따로 (치이카와 꽃다발은 꽃다발 쪽)", () => {
     const rows = [
@@ -157,7 +157,7 @@ describe("토퍼 문구 모음", () => {
     ];
     const basket = buildTopperList(rows, "basket");
     assert.equal(basket.title, "꽃바구니 토퍼 문구 (1개)");
-    assert.deepEqual(basket.lines, ["총무과 일동  ← 받는분 김하나 · AAAA1111"]);
+    assert.deepEqual(basket.lines, ["총무과 일동  · AAAA1111"]);
     const bouquet = buildTopperList(rows, "bouquet");
     assert.equal(bouquet.title, "꽃다발 토퍼 문구 (2개)");
   });
