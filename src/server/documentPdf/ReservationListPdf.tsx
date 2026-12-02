@@ -1,38 +1,70 @@
 import "server-only";
 
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
-import { PRINT_COLUMNS, type PrintList } from "@/lib/reservationPrint";
+import { DELIVERY_COLUMNS, PICKUP_COLUMNS, type PrintList, type PrintRow } from "@/lib/reservationPrint";
 import { PDF_FONT_FAMILY } from "./BusinessDocumentPdf";
 
-/** 관리자 "예약 목록 인쇄" PDF — 가로 A4 표, 줄마다 맨 앞 체크 칸. 내용은 lib/reservationPrint */
+/**
+ * 관리자 "픽업 목록 인쇄" PDF — 가로 A4. 위: 픽업 예약 큰 글씨 표(맨 앞 체크 칸), 아래: 배송 예약 작은 참고 표.
+ * 내용은 lib/reservationPrint
+ */
 
-const COLOR = { ink: "#111111", sub: "#666666", line: "#9a9a9a", head: "#eeeeee", strong: "#333333" };
+const COLOR = { ink: "#111111", sub: "#666666", line: "#9a9a9a", head: "#eeeeee", warn: "#c00000", warnBg: "#fde8e8" };
 
-/** 체크 칸 + PRINT_COLUMNS 너비 (합 100%) */
-const WIDTHS = ["3.5%", "5.5%", "7%", "6%", "6.5%", "8.5%", "8.5%", "12%", "15%", "10.5%", "8%", "9%"];
+/** 체크 칸 + PICKUP_COLUMNS 너비 (합 100%) */
+const PICKUP_WIDTHS = ["6%", "8%", "13%", "15%", "14%", "20%", "9%", "15%"];
+/** DELIVERY_COLUMNS 너비 */
+const DELIVERY_WIDTHS = ["8%", "15%", "11%", "16%", "36%", "14%"];
 
 const styles = StyleSheet.create({
-  page: { fontFamily: PDF_FONT_FAMILY, fontSize: 7.5, color: COLOR.ink, paddingTop: 28, paddingBottom: 30, paddingHorizontal: 22, lineHeight: 1.35 },
+  page: { fontFamily: PDF_FONT_FAMILY, fontSize: 10, color: COLOR.ink, paddingTop: 26, paddingBottom: 30, paddingHorizontal: 22, lineHeight: 1.35 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 6 },
-  title: { fontSize: 14, fontWeight: 700 },
-  summary: { fontSize: 9, color: COLOR.sub },
+  title: { fontSize: 15, fontWeight: 700 },
+  summary: { fontSize: 10, color: COLOR.sub },
   table: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: COLOR.line },
-  row: { flexDirection: "row", borderBottomWidth: 0.5, borderColor: COLOR.line },
-  newReservation: { borderTopWidth: 1.2, borderTopColor: COLOR.strong },
+  row: { flexDirection: "row", borderBottomWidth: 0.8, borderColor: COLOR.line },
   head: { backgroundColor: COLOR.head, fontWeight: 700 },
-  cell: { paddingVertical: 4, paddingHorizontal: 3, borderRightWidth: 0.5, borderColor: COLOR.line },
-  checkCell: { alignItems: "center", justifyContent: "flex-start", paddingTop: 5 },
-  checkBox: { width: 10, height: 10, borderWidth: 1, borderColor: COLOR.ink },
-  empty: { marginTop: 30, textAlign: "center", fontSize: 12, color: COLOR.sub },
+  cell: { paddingVertical: 5, paddingHorizontal: 4, borderRightWidth: 0.5, borderColor: COLOR.line },
+  checkCell: { alignItems: "center", justifyContent: "flex-start", paddingTop: 6 },
+  checkBox: { width: 16, height: 16, borderWidth: 1.2, borderColor: COLOR.ink },
+  big: { fontSize: 12, fontWeight: 700 },
+  unpaid: { color: COLOR.warn, fontWeight: 700, backgroundColor: COLOR.warnBg },
+  sectionTitle: { marginTop: 14, marginBottom: 4, fontSize: 10, fontWeight: 700, color: COLOR.sub },
+  small: { fontSize: 7.5 },
+  empty: { marginTop: 16, marginBottom: 8, textAlign: "center", fontSize: 12, color: COLOR.sub },
   footer: { position: "absolute", bottom: 14, left: 22, right: 22, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: COLOR.sub },
 });
 
-function HeadRow() {
+function HeadRow({ labels, widths, small }: { labels: readonly string[]; widths: string[]; small?: boolean }) {
   return (
-    <View style={[styles.row, styles.head]} fixed>
-      {["✓", ...PRINT_COLUMNS].map((label, index) => (
-        <Text key={label} style={[styles.cell, { width: WIDTHS[index], textAlign: "center" }]}>
-          {index === 0 ? "체크" : label}
+    <View style={[styles.row, styles.head, small ? styles.small : {}]} fixed>
+      {labels.map((label, index) => (
+        <Text key={label} style={[styles.cell, { width: widths[index], textAlign: "center" }]}>
+          {label}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function PickupRow({ row }: { row: PrintRow }) {
+  const paymentIndex = PICKUP_COLUMNS.indexOf("결제");
+  return (
+    <View style={styles.row} wrap={false}>
+      <View style={[styles.cell, styles.checkCell, { width: PICKUP_WIDTHS[0] }]}>
+        <View style={styles.checkBox} />
+      </View>
+      {row.cells.map((text, index) => (
+        <Text
+          key={index}
+          style={[
+            styles.cell,
+            { width: PICKUP_WIDTHS[index + 1] },
+            index <= 1 ? styles.big : {},
+            index === paymentIndex && row.unpaid ? styles.unpaid : {},
+          ]}
+        >
+          {text}
         </Text>
       ))}
     </View>
@@ -48,34 +80,47 @@ export function buildReservationListPdf(list: PrintList, printedAt: string) {
           <Text style={styles.title}>{list.title}</Text>
           <Text style={styles.summary}>{list.summary}</Text>
         </View>
-        {list.rows.length === 0 ? (
-          <Text style={styles.empty}>이 날 예약이 없어요.</Text>
+
+        {list.pickups.length === 0 ? (
+          <Text style={styles.empty}>이 날 픽업 예약이 없어요.</Text>
         ) : (
           <View style={styles.table}>
-            <HeadRow />
-            {list.rows.map((row, rowIndex) => (
-              <View
-                key={rowIndex}
-                style={[styles.row, row.firstOfReservation && rowIndex > 0 ? styles.newReservation : {}]}
-                wrap={false}
-              >
-                <View style={[styles.cell, styles.checkCell, { width: WIDTHS[0] }]}>
-                  <View style={styles.checkBox} />
-                </View>
-                {row.cells.map((text, index) => (
-                  <Text
-                    key={index}
-                    style={[styles.cell, { width: WIDTHS[index + 1] }, index <= 1 ? { fontWeight: 700 } : {}]}
-                  >
-                    {text}
-                  </Text>
-                ))}
-              </View>
+            <HeadRow labels={["찾아감", ...PICKUP_COLUMNS]} widths={PICKUP_WIDTHS} />
+            {list.pickups.map((row, rowIndex) => (
+              <PickupRow key={rowIndex} row={row} />
             ))}
           </View>
         )}
+
+        {list.deliveries.length > 0 && (
+          <View>
+            <Text style={styles.sectionTitle} minPresenceAhead={40}>
+              배송 {list.deliveries.length}개 (참고 — 매장 픽업 아님)
+            </Text>
+            <View style={[styles.table, styles.small]}>
+              <HeadRow labels={DELIVERY_COLUMNS} widths={DELIVERY_WIDTHS} small />
+              {list.deliveries.map((row, rowIndex) => (
+                <View key={rowIndex} style={styles.row} wrap={false}>
+                  {row.cells.map((text, index) => (
+                    <Text
+                      key={index}
+                      style={[
+                        styles.cell,
+                        { width: DELIVERY_WIDTHS[index], paddingVertical: 3 },
+                        index === DELIVERY_COLUMNS.indexOf("결제") && row.unpaid && text ? styles.unpaid : {},
+                      ]}
+                    >
+                      {text}
+                    </Text>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
         <View style={styles.footer} fixed>
-          <Text>출력 {printedAt} · 굵은 선 = 다른 예약</Text>
+          <Text>출력 {printedAt} · 찾아가시면 체크 · 연락처는 끝 4자리만 (전체 번호는 관리자 화면)</Text>
           <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
         </View>
       </Page>

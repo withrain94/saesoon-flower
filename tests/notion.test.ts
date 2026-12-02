@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, makeCheckKey, NOTION_TABLE_HEADERS } from "@/lib/notionReservation";
+import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, makeCheckKey, NOTION_TABLE_HEADERS, reorderTableRows } from "@/lib/notionReservation";
 import type { StoredReservation } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -168,5 +168,17 @@ describe("제작 체크 목록", () => {
     assert.deepEqual(list.items.map((item) => item.key), ["A1B2C3D4-1", "A1B2C3D4-2"]);
     assert.equal(list.items[1].text, "오전 8시 꽃바구니 100,000원 · 받는분 이두리 · 보내는분 홍길동 (A1B2C3D4-2)");
     assert.equal(makeCheckKey(list.items[1].text), "A1B2C3D4-2");
+  });
+});
+
+describe("노션 표 칸 순서 (예약종류 맨 앞 — 2026-12-02)", () => {
+  it("예전 순서 표의 줄을 머리글 이름대로 옮기고, 칸 이름이 다르면 null", () => {
+    assert.equal(NOTION_TABLE_HEADERS[0], "예약종류");
+    const oldHeader = [...NOTION_TABLE_HEADERS.slice(1, 9), "예약종류", ...NOTION_TABLE_HEADERS.slice(9)];
+    const oldRow = oldHeader.map((name) => `값-${name}`);
+    const [header, row] = reorderTableRows(oldHeader, [oldHeader, oldRow])!;
+    assert.deepEqual(header, [...NOTION_TABLE_HEADERS]);
+    assert.deepEqual(row, NOTION_TABLE_HEADERS.map((name) => `값-${name}`));
+    assert.equal(reorderTableRows(["다른 칸", ...oldHeader.slice(1)], [oldRow]), null);
   });
 });

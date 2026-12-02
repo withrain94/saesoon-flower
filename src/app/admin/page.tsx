@@ -73,14 +73,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             ⬇ 예약 전체 내려받기
           </a>
         </div>
-        {/* 예약 목록 인쇄 (2026-11-26 사용자 요청 — 노션 캡처 대신) — 날짜를 고르면 새 창에 PDF */}
+        {/* 픽업 목록 인쇄 (2026-11-26 사용자 요청, 12-02 픽업 확인용으로) — 날짜를 고르면 새 창에 PDF */}
         <form
           action="/admin/print"
           method="get"
           target="_blank"
           className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5"
         >
-          <p className="text-[13.5px] font-semibold text-ink">🖨 예약 목록 인쇄 (PDF · 체크 칸)</p>
+          <p className="text-[13.5px] font-semibold text-ink">🖨 픽업 목록 인쇄 (PDF · 찾아감 체크)</p>
           <div className="flex items-center gap-2">
             <input
               type="date"

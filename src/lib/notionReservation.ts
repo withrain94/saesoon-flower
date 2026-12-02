@@ -20,8 +20,12 @@ import type { ReservationDelivery, ReservationRequest, ReservationStatus, Stored
  * 노션으로 보내는 일은 server/notion.ts, 여기서는 페이지 이름과 칸 글자만 만든다.
  */
 
-/** 표 머리글 (순서 = 칸 순서). 앞 9칸은 매장이 쓰던 노션 표와 같음 */
+/**
+ * 표 머리글 (순서 = 칸 순서). 예약종류가 맨 앞(2026-12-02 사용자 요청), 그 뒤는 매장이 쓰던 노션 표 순서.
+ * 순서를 바꾸면 이미 만든 날짜 표는 다음에 올릴 때 server/notion.ts가 머리글 이름을 보고 칸을 옮겨 맞춤
+ */
 export const NOTION_TABLE_HEADERS = [
+  "예약종류",
   "원하시는 색감",
   "금액",
   "날짜/시간대",
@@ -30,7 +34,6 @@ export const NOTION_TABLE_HEADERS = [
   "받는분 성함",
   "받는분 연락처",
   "메시지",
-  "예약종류",
   "받는 방법",
   "배송지",
   "토퍼",
@@ -38,6 +41,16 @@ export const NOTION_TABLE_HEADERS = [
   "접수번호",
   "매장 메모",
 ] as const;
+
+/**
+ * 예전 순서로 만든 표의 줄(머리글 포함)을 지금 칸 순서로 옮김 — 머리글 이름이 같은 칸끼리.
+ * 칸 이름이 하나라도 다르면(칸이 바뀐 표) null
+ */
+export function reorderTableRows(header: string[], rows: string[][]): string[][] | null {
+  const from = NOTION_TABLE_HEADERS.map((name) => header.indexOf(name));
+  if (header.length !== NOTION_TABLE_HEADERS.length || from.some((index) => index < 0)) return null;
+  return rows.map((cells) => from.map((index) => cells[index] ?? ""));
+}
 
 /** 이미 올린 줄을 찾을 때 보는 칸 */
 export const NOTION_RECEIPT_COLUMN = NOTION_TABLE_HEADERS.indexOf("접수번호");

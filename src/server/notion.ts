@@ -15,6 +15,7 @@ import {
   NOTION_SYNC_STATUSES,
   NOTION_TABLE_HEADERS,
   notionPageTitle,
+  reorderTableRows,
   TOPPER_LIST_TITLE,
 } from "@/lib/notionReservation";
 import { formatReceiptNumber } from "@/lib/format";
@@ -310,6 +311,21 @@ export async function syncReservationToNotionById(id: string): Promise<void> {
   }
 }
 
+/**
+ * 예전 칸 순서로 만든 표면 모든 줄(머리글 포함)을 지금 순서로 다시 씀. 이미 지금 순서면 아무것도 안 함.
+ * 칸 이름이 달라 옮길 수 없으면 false
+ */
+async function reorderOldTable(token: string, tableRows: NotionBlock[]) {
+  const header = tableRows[0] ? cellTexts(tableRows[0]) : [];
+  if (header.every((name, index) => name === NOTION_TABLE_HEADERS[index])) return true;
+  const reordered = reorderTableRows(header, tableRows.map(cellTexts));
+  if (!reordered) return false;
+  for (const [index, block] of tableRows.entries()) {
+    await notionFetch(token, `/blocks/${block.id}`, "PATCH", { table_row: tableRow(reordered[index]).table_row });
+  }
+  return true;
+}
+
 /** 표 줄 추가·갱신 — 바뀐 날짜 페이지 id를 돌려줌 */
 async function syncRows(
   { token, parentPageId }: { token: string; parentPageId: string },
@@ -346,6 +362,12 @@ async function syncRows(
       kind: "failed",
       reason: `노션 "${title}" 페이지의 표 칸이 ${width}개라서 올릴 수 없어요 (지금은 ${NOTION_TABLE_HEADERS.length}개). 그 표를 지우면 새 표로 다시 만들어요.`,
     };
+  }
+
+  const tableRows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row");
+  // 칸 순서를 바꾼 뒤(예약종류 맨 앞 — 2026-12-02) 예전 순서 표면 모든 줄을 머리글 이름대로 옮겨 다시 씀 (한 번만)
+  if (!(await reorderOldTable(token, tableRows))) {
+    return { kind: "failed", reason: `노션 "${title}" 페이지 표의 칸 이름이 달라서 올릴 수 없어요. 그 표를 지우면 새 표로 다시 만들어요.` };
   }
 
   const receipt = formatReceiptNumber(reservation.id);

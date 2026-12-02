@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { buildPrintList, PRINT_COLUMNS } from "@/lib/reservationPrint";
+import { buildPrintList, DELIVERY_COLUMNS, PICKUP_COLUMNS } from "@/lib/reservationPrint";
 import type { StoredReservation } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -66,23 +66,40 @@ const reservation: StoredReservation = {
   },
 };
 
-describe("예약 목록 인쇄 (lib/reservationPrint)", () => {
-  it("상품 1개당 한 줄(쇼핑백은 색감 칸에), 예약 첫 줄 표시, 그림글자 빼기, 제목·건수", () => {
-    const withBag: StoredReservation = {
+describe("픽업 목록 인쇄 (lib/reservationPrint)", () => {
+  it("픽업은 예약 1건당 한 줄(상품 여러 줄·총액·끝 4자리·입금 전 표시), 배송은 아래 참고 표, 그림글자 빼기", () => {
+    const pickup: StoredReservation = {
       ...reservation,
+      status: "received",
       adminMemo: "📞 매장 예약",
-      request: { ...reservation.request, chocolates: [{ chocolateId: "shoppingbag", price: 2000, quantity: 1 }] },
+      request: {
+        ...reservation.request,
+        receiveMethod: "pickup",
+        chocolates: [{ chocolateId: "shoppingbag", price: 2000, quantity: 1 }],
+        deliveries: [
+          { ...reservation.request.deliveries[0], recipientName: "", recipientPhone: "", messageType: "memo", memo: "생일 축하해" },
+          { ...reservation.request.deliveries[0], unitNo: 2, recipientName: "", recipientPhone: "" },
+        ],
+        totalPrice: bouquet.price * 2 + 2000,
+      },
     };
-    const list = buildPrintList("2026-11-12", [withBag, { ...reservation, id: "aaaaaaaa-0000" }]);
-    assert.equal(list.rows.length, 2);
-    assert.deepEqual(list.rows.map((row) => row.firstOfReservation), [true, true]);
-    const at = (header: (typeof PRINT_COLUMNS)[number], row = 0) => list.rows[row].cells[PRINT_COLUMNS.indexOf(header)];
+    const list = buildPrintList("2026-11-12", [pickup, { ...reservation, id: "aaaaaaaa-0000" }]);
+    assert.equal(list.pickups.length, 1);
+    assert.equal(list.deliveries.length, 1);
+    const at = (header: (typeof PICKUP_COLUMNS)[number]) => list.pickups[0].cells[PICKUP_COLUMNS.indexOf(header)];
     assert.equal(at("시간"), "오후 3:00");
-    assert.equal(at("받는분"), "김영희\n010-3333-4444");
+    assert.equal(at("예약자"), "홍길동\n****2222");
+    assert.equal(at("상품").split("\n").length, 3);
+    assert.match(at("상품"), /^총 /m);
+    assert.equal(at("메시지"), "1) 생일 축하해");
+    assert.match(at("색감·추가"), /추가: 꽃다발 쇼핑백 ×1$/);
+    assert.ok(at("결제").startsWith("입금 전!"));
+    assert.equal(list.pickups[0].unpaid, true);
     assert.equal(at("접수번호·메모"), "5D7BBC7E\n매장 예약");
-    assert.match(at("색감"), /추가: 꽃다발 쇼핑백 ×1$/);
-    assert.ok(!/[\u{10000}-\u{10FFFF}]/u.test(at("색감")));
-    assert.ok(list.title.includes("11월 12일"));
-    assert.equal(list.summary, "예약 2건 · 꽃 2개 (취소 제외)");
+    const delivery = list.deliveries[0].cells;
+    assert.equal(delivery[DELIVERY_COLUMNS.indexOf("받는분")], "김영희\n010-3333-4444");
+    assert.equal(delivery[DELIVERY_COLUMNS.indexOf("배송지")], "전주시 덕진구 1");
+    assert.ok(list.title.includes("픽업 목록") && list.title.includes("11월 12일"));
+    assert.equal(list.summary, "픽업 1건 · 꽃 2개 / 배송 1건 (취소 제외)");
   });
 });
