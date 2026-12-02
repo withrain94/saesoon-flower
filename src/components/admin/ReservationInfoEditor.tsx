@@ -3,21 +3,34 @@
 import { useState, useTransition } from "react";
 import ErrorText from "@/components/ui/ErrorText";
 import { getEventOn } from "@/data/events";
-import { BLACKBOARD_CUSTOM, blackboardPresetsByCategory, messageOptionsByCategory } from "@/data/reservationOptions";
+import {
+  BLACKBOARD_CUSTOM,
+  blackboardPresetsByCategory,
+  messageOptionsByCategory,
+} from "@/data/reservationOptions";
 import { ko } from "@/i18n/ko";
 import { describeDeliveryName, formatAdminTime } from "@/lib/adminFormat";
 import { hasTopper, type MessageEdit } from "@/lib/recipientEdit";
 import { needsDeliveryAddress } from "@/lib/units";
 import { editReservationInfo } from "@/server/actions/admin";
-import type { MessageType, ReservationDelivery, ReservationRequest } from "@/types/reservation";
+import type {
+  MessageType,
+  ReservationDelivery,
+  ReservationRequest,
+} from "@/types/reservation";
 
 /** 관리자가 고를 수 있는 받는 시간 — 오전 6시~오후 10시 (손님 예약 시간대보다 넓게, 예약 마감 규칙은 안 봄) */
-const ADMIN_TIME_SLOTS = Array.from({ length: 17 }, (_, index) => `${String(index + 6).padStart(2, "0")}:00`);
+const ADMIN_TIME_SLOTS = Array.from(
+  { length: 17 },
+  (_, index) => `${String(index + 6).padStart(2, "0")}:00`,
+);
 
 /** 저장된 메시지 → 고치기 칸 처음 값 (블랙보드 선택지가 없거나 모르는 id면 직접 입력) */
 function initialMessage(delivery: ReservationDelivery): MessageEdit {
   const presets = blackboardPresetsByCategory[delivery.category];
-  const known = presets?.some((preset) => preset.id === delivery.blackboardPreset);
+  const known = presets?.some(
+    (preset) => preset.id === delivery.blackboardPreset,
+  );
   return {
     messageType: delivery.messageType,
     memo: delivery.memo,
@@ -62,11 +75,25 @@ function Input({
  * 관리자 예약 상세 "✏️ 예약자·받는 분 고치기" (2026-12-02 사용자 요청) — 예약자 성함·연락처, 상품마다 받는 분 성함·연락처·배송지,
  * 토퍼 보내는 분(수료식이면 수료 과정), 메시지(메모지·리본·블랙보드, 같은 날 추가), 호접난 식당. 검사는 손님 고치기와 같은 lib/recipientEdit, 기한 제한 없음
  */
-export default function ReservationInfoEditor({ id, request }: { id: string; request: ReservationRequest }) {
+export default function ReservationInfoEditor({
+  id,
+  request,
+}: {
+  id: string;
+  request: ReservationRequest;
+}) {
   const [open, setOpen] = useState(false);
-  const [schedule, setSchedule] = useState({ date: request.date, time: request.time });
-  const timeSlots = ADMIN_TIME_SLOTS.includes(request.time) ? ADMIN_TIME_SLOTS : [...ADMIN_TIME_SLOTS, request.time].sort();
-  const [orderer, setOrderer] = useState({ name: request.ordererName, phone: request.ordererPhone });
+  const [schedule, setSchedule] = useState({
+    date: request.date,
+    time: request.time,
+  });
+  const timeSlots = ADMIN_TIME_SLOTS.includes(request.time)
+    ? ADMIN_TIME_SLOTS
+    : [...ADMIN_TIME_SLOTS, request.time].sort();
+  const [orderer, setOrderer] = useState({
+    name: request.ordererName,
+    phone: request.ordererPhone,
+  });
   const [deliveries, setDeliveries] = useState(() =>
     request.deliveries.map((delivery) => ({
       recipientName: delivery.recipientName,
@@ -77,19 +104,46 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
       message: initialMessage(delivery),
     })),
   );
-  const orchidRestaurant = request.orchidDelivery?.method === "restaurant" ? request.orchidDelivery : null;
+  const orchidRestaurant =
+    request.orchidDelivery?.method === "restaurant"
+      ? request.orchidDelivery
+      : null;
   const [orchid, setOrchid] = useState(() =>
-    orchidRestaurant ? { restaurant: orchidRestaurant.restaurant, reservationName: orchidRestaurant.reservationName } : null,
+    orchidRestaurant
+      ? {
+          restaurant: orchidRestaurant.restaurant,
+          reservationName: orchidRestaurant.reservationName,
+        }
+      : null,
   );
-  const [result, setResult] = useState<{ error: boolean; text: string } | null>(null);
+  /** 저장하면서 주문자에게 "예약 내용이 변경되었습니다" 문자 (2026-12-02 사용자 요청, 기본 켜짐) */
+  const [notify, setNotify] = useState(true);
+  const [result, setResult] = useState<{ error: boolean; text: string } | null>(
+    null,
+  );
   const [isPending, startTransition] = useTransition();
   const asksCourse = Boolean(getEventOn(request.date)?.topperAsksCourse);
 
-  type TextKey = "recipientName" | "recipientPhone" | "recipientAddress" | "topperSender" | "topperCourse";
+  type TextKey =
+    | "recipientName"
+    | "recipientPhone"
+    | "recipientAddress"
+    | "topperSender"
+    | "topperCourse";
   const setDelivery = (index: number, key: TextKey, value: string) =>
-    setDeliveries((current) => current.map((item, i) => (i === index ? { ...item, [key]: value } : item)));
+    setDeliveries((current) =>
+      current.map((item, i) =>
+        i === index ? { ...item, [key]: value } : item,
+      ),
+    );
   const setMessage = (index: number, patch: Partial<MessageEdit>) =>
-    setDeliveries((current) => current.map((item, i) => (i === index ? { ...item, message: { ...item.message, ...patch } } : item)));
+    setDeliveries((current) =>
+      current.map((item, i) =>
+        i === index
+          ? { ...item, message: { ...item.message, ...patch } }
+          : item,
+      ),
+    );
 
   if (!open) {
     return (
@@ -119,35 +173,53 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
     setResult(null);
     startTransition(async () => {
       try {
-        const saved = await editReservationInfo(id, {
-          schedule,
-          orderer,
-          deliveries: deliveries.map((item, index) => ({
-            recipientName: item.recipientName,
-            recipientPhone: item.recipientPhone,
-            recipientAddress: item.recipientAddress,
-            message: item.message,
-            ...(hasTopper(request, request.deliveries[index])
-              ? { topperSender: item.topperSender, ...(asksCourse ? { topperCourse: item.topperCourse } : {}) }
-              : {}),
-          })),
-          orchid,
-        });
+        const saved = await editReservationInfo(
+          id,
+          {
+            schedule,
+            orderer,
+            deliveries: deliveries.map((item, index) => ({
+              recipientName: item.recipientName,
+              recipientPhone: item.recipientPhone,
+              recipientAddress: item.recipientAddress,
+              message: item.message,
+              ...(hasTopper(request, request.deliveries[index])
+                ? {
+                    topperSender: item.topperSender,
+                    ...(asksCourse ? { topperCourse: item.topperCourse } : {}),
+                  }
+                : {}),
+            })),
+            orchid,
+          },
+          notify,
+        );
         if (saved.error) {
           setResult({ error: true, text: saved.error });
           return;
         }
         setOpen(false);
-        setResult({ error: false, text: ["저장됐어요 ✓", saved.notice].filter(Boolean).join(" ") });
+        setResult({
+          error: false,
+          text: ["저장됐어요 ✓", saved.notice].filter(Boolean).join(" "),
+        });
       } catch {
-        setResult({ error: true, text: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." });
+        setResult({
+          error: true,
+          text: "저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+        });
       }
     });
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-xl border border-brand/40 bg-white p-3">
-      <p className="text-[14px] font-bold text-ink">✏️ 날짜·예약자·받는 분·메시지 고치기</p>
+    <form
+      onSubmit={submit}
+      className="space-y-3 rounded-xl border border-brand/40 bg-white p-3"
+    >
+      <p className="text-[14px] font-bold text-ink">
+        ✏️ 날짜·예약자·받는 분·메시지 고치기
+      </p>
       <div className="space-y-2 rounded-lg bg-soft p-2.5">
         <p className="text-[13px] font-bold text-ink">받는 날짜·시간</p>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -156,7 +228,9 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
             <input
               type="date"
               value={schedule.date}
-              onChange={(event) => setSchedule({ ...schedule, date: event.target.value })}
+              onChange={(event) =>
+                setSchedule({ ...schedule, date: event.target.value })
+              }
               required
               className={`${inputClass} mt-0.5`}
             />
@@ -165,7 +239,9 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
             <span className="text-[12px] font-semibold text-sub">시간</span>
             <select
               value={schedule.time}
-              onChange={(event) => setSchedule({ ...schedule, time: event.target.value })}
+              onChange={(event) =>
+                setSchedule({ ...schedule, time: event.target.value })
+              }
               className={`${inputClass} mt-0.5`}
             >
               {timeSlots.map((slot) => (
@@ -176,12 +252,20 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
             </select>
           </label>
         </div>
-        <p className="text-[12px] text-sub">예약 마감·시간대 규칙은 보지 않아요. 날짜를 바꾸면 노션에서도 새 날짜 표로 옮겨요.</p>
+        <p className="text-[12px] text-sub">
+          예약 마감·시간대 규칙은 보지 않아요. 날짜를 바꾸면 노션에서도 새 날짜
+          표로 옮겨요.
+        </p>
       </div>
       <div className="space-y-2 rounded-lg bg-soft p-2.5">
         <p className="text-[13px] font-bold text-ink">예약자 (보내는 분)</p>
         <div className="grid gap-2 sm:grid-cols-2">
-          <Input label="성함" value={orderer.name} onChange={(name) => setOrderer({ ...orderer, name })} maxLength={50} />
+          <Input
+            label="성함"
+            value={orderer.name}
+            onChange={(name) => setOrderer({ ...orderer, name })}
+            maxLength={50}
+          />
           <Input
             label="연락처"
             value={orderer.phone}
@@ -193,11 +277,19 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
       </div>
       {request.deliveries.map((delivery, index) => {
         const value = deliveries[index];
-        const needsAddress = needsDeliveryAddress(request.receiveMethod, delivery.category);
+        const needsAddress = needsDeliveryAddress(
+          request.receiveMethod,
+          delivery.category,
+        );
         const topper = hasTopper(request, delivery);
         return (
-          <div key={`${delivery.productId}-${delivery.unitNo}`} className="space-y-2 rounded-lg bg-soft p-2.5">
-            <p className="text-[13px] font-bold text-ink">{describeDeliveryName(request, delivery)}</p>
+          <div
+            key={`${delivery.productId}-${delivery.unitNo}`}
+            className="space-y-2 rounded-lg bg-soft p-2.5"
+          >
+            <p className="text-[13px] font-bold text-ink">
+              {describeDeliveryName(request, delivery)}
+            </p>
             <div className="grid gap-2 sm:grid-cols-2">
               <Input
                 label="받는 분 성함"
@@ -216,7 +308,9 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
               <Input
                 label="배송지"
                 value={value.recipientAddress}
-                onChange={(text) => setDelivery(index, "recipientAddress", text)}
+                onChange={(text) =>
+                  setDelivery(index, "recipientAddress", text)
+                }
                 maxLength={200}
               />
             )}
@@ -238,7 +332,9 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
                   <Input
                     label="토퍼 수료 과정"
                     value={value.topperCourse}
-                    onChange={(text) => setDelivery(index, "topperCourse", text)}
+                    onChange={(text) =>
+                      setDelivery(index, "topperCourse", text)
+                    }
                     maxLength={40}
                   />
                 )}
@@ -258,12 +354,23 @@ export default function ReservationInfoEditor({ id, request }: { id: string; req
           <Input
             label="식당 예약 이름"
             value={orchid.reservationName}
-            onChange={(reservationName) => setOrchid({ ...orchid, reservationName })}
+            onChange={(reservationName) =>
+              setOrchid({ ...orchid, reservationName })
+            }
             maxLength={50}
           />
         </div>
       )}
-      <p className="text-[12px] text-sub">저장하면 노션 표도 같이 고쳐져요. 손님에게 알림은 가지 않아요.</p>
+      <p className="text-[12px] text-sub">저장하면 노션 표도 같이 고쳐져요.</p>
+      <label className="flex items-center gap-2 text-[13px] font-semibold text-ink">
+        <input
+          type="checkbox"
+          checked={notify}
+          onChange={(event) => setNotify(event.target.checked)}
+          className="h-4 w-4 accent-brand"
+        />
+        주문자에게 변경 안내 문자 보내기 (매장 폰으로)
+      </label>
       {result?.error && <ErrorText>{result.text}</ErrorText>}
       <div className="flex justify-end gap-2">
         <button
@@ -306,7 +413,9 @@ function MessageFields({
         <span className="text-[12px] font-semibold text-sub">메시지</span>
         <select
           value={value.messageType}
-          onChange={(event) => onChange({ messageType: event.target.value as MessageType })}
+          onChange={(event) =>
+            onChange({ messageType: event.target.value as MessageType })
+          }
           disabled={types.length === 1}
           className={`${inputClass} mt-0.5`}
         >
@@ -319,7 +428,9 @@ function MessageFields({
       </label>
       {value.messageType === "memo" && (
         <label className="block">
-          <span className="text-[12px] font-semibold text-sub">메모지 문구</span>
+          <span className="text-[12px] font-semibold text-sub">
+            메모지 문구
+          </span>
           <textarea
             value={value.memo}
             onChange={(event) => onChange({ memo: event.target.value })}
@@ -331,18 +442,32 @@ function MessageFields({
       )}
       {value.messageType === "ribbon" && (
         <div className="grid gap-2 sm:grid-cols-2">
-          <Input label="리본 한쪽" value={value.ribbonLeft} onChange={(ribbonLeft) => onChange({ ribbonLeft })} maxLength={50} />
-          <Input label="리본 다른 쪽" value={value.ribbonRight} onChange={(ribbonRight) => onChange({ ribbonRight })} maxLength={50} />
+          <Input
+            label="리본 한쪽"
+            value={value.ribbonLeft}
+            onChange={(ribbonLeft) => onChange({ ribbonLeft })}
+            maxLength={50}
+          />
+          <Input
+            label="리본 다른 쪽"
+            value={value.ribbonRight}
+            onChange={(ribbonRight) => onChange({ ribbonRight })}
+            maxLength={50}
+          />
         </div>
       )}
       {value.messageType === "blackboard" && (
         <>
           {presets && (
             <label className="block">
-              <span className="text-[12px] font-semibold text-sub">블랙보드 문구 고르기</span>
+              <span className="text-[12px] font-semibold text-sub">
+                블랙보드 문구 고르기
+              </span>
               <select
                 value={value.blackboardPreset}
-                onChange={(event) => onChange({ blackboardPreset: event.target.value })}
+                onChange={(event) =>
+                  onChange({ blackboardPreset: event.target.value })
+                }
                 className={`${inputClass} mt-0.5`}
               >
                 {presets.map((preset) => (

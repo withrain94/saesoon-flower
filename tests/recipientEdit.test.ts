@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { allProducts } from "@/data/products";
+import { allProducts, storeOnlyProducts } from "@/data/products";
+import { buildEditedSmsText } from "@/lib/autoSms";
+import { applyProductEdit } from "@/lib/productEdit";
 import {
   applyRecipientEdit,
   buildRecipientEditNotice,
@@ -177,5 +179,55 @@ describe("관리자 고치기 — 받는 날짜·시간 (2026-12-02)", () => {
     for (const schedule of [{ date: "2026-02-30", time: "10:00" }, { date: "2026-12-10", time: "14:30" }, { date: "", time: "10:00" }]) {
       assert.deepEqual(applyRecipientEdit(before, { schedule, deliveries: [same], orchid: null }), { ok: false, code: "schedule" });
     }
+  });
+});
+
+describe("관리자 고치기 — 상품·금액 (lib/productEdit, 2026-12-02)", () => {
+  const basket = allProducts.find((product) => product.category === "basket")!;
+  it("상품 바꾸기·금액 고치기·더하기, 받는 분은 이어받고 메시지 방식이 없으면 기본값, 합계 다시 계산", () => {
+    const before = { ...request(), chocolates: [{ chocolateId: "shoppingbag", price: 2000, quantity: 1 }] };
+    before.totalPrice = before.deliveries[0].price + 2000;
+    const ok = applyProductEdit(before, {
+      units: [
+        { from: 0, productId: basket.id, price: 50000 },
+        { from: null, productId: storeOnlyProducts[0].id, price: storeOnlyProducts[0].price },
+      ],
+      addOns: { shoppingbag: 0, "ferrero-1": 2 },
+    });
+    assert.equal(ok.ok, true);
+    if (!ok.ok) return;
+    const [first, second] = ok.request.deliveries;
+    assert.equal(first.productId, basket.id);
+    assert.equal(first.recipientName, before.deliveries[0].recipientName);
+    assert.equal(first.messageType, "none");
+    assert.equal(second.recipientName, "");
+    assert.deepEqual(ok.request.chocolates, [{ chocolateId: "ferrero-1", price: 3000, quantity: 2 }]);
+    assert.equal(ok.request.totalPrice, 50000 + storeOnlyProducts[0].price + 6000);
+    assert.equal(ok.request.totalQuantity, 2);
+  });
+  it("같은 상품 다른 금액·상품 없음·없는 상품·바뀐 것 없음은 거절", () => {
+    const before = request();
+    const id = before.deliveries[0].productId;
+    const code = (input: unknown) => {
+      const result = applyProductEdit(before, input);
+      return result.ok ? "ok" : result.code;
+    };
+    assert.equal(code({ units: [{ from: 0, productId: id, price: 1000 }, { from: null, productId: id, price: 2000 }], addOns: {} }), "samePrice");
+    assert.equal(code({ units: [], addOns: {} }), "noUnits");
+    assert.equal(code({ units: [{ from: 0, productId: "없음", price: 1000 }], addOns: {} }), "unknownProduct");
+    assert.equal(code({ units: [{ from: 0, productId: id, price: before.deliveries[0].price }], addOns: {} }), "unchanged");
+  });
+});
+
+describe("관리자가 고친 뒤 주문자 안내 문자 (buildEditedSmsText, 2026-12-02)", () => {
+  it("바뀐 칸 이름 + 새 일시·금액, 바뀐 게 없으면 null", () => {
+    const before = request();
+    const after = { ...before, date: "2026-12-10", time: "14:00", totalPrice: 77000, deliveries: [{ ...before.deliveries[0], memo: "새 문구" }] };
+    const text = buildEditedSmsText(before, after, "5D7BBC7E")!;
+    assert.ok(text.includes("예약(접수번호 5D7BBC7E) 내용이 변경되었습니다"));
+    assert.match(text, /변경: 받는 날짜·시간, 메시지, 금액/);
+    assert.ok(text.includes("변경된 일시: 12/10 오후 2시"));
+    assert.match(text, /변경된 금액: 77,000원/);
+    assert.equal(buildEditedSmsText(before, before, "5D7BBC7E"), null);
   });
 });

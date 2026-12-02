@@ -32,6 +32,7 @@ import OrdererSmsSender from "./OrdererSmsSender";
 import CashReceiptIssuedCheckbox from "./CashReceiptIssuedCheckbox";
 import ReminderToggle from "./ReminderToggle";
 import ReservationInfoEditor from "./ReservationInfoEditor";
+import ReservationProductEditor from "./ReservationProductEditor";
 import StatusBadge from "./StatusBadge";
 import StatusChanger from "./StatusChanger";
 import TossPaymentPanel from "./TossPaymentPanel";
@@ -172,6 +173,10 @@ export default function ReservationDetail({
           {color && <Row label={ko.color.label}>{color}</Row>}
           {orchidDelivery && <Row label={ko.orchidDelivery.title}>{orchidDelivery}</Row>}
         </Rows>
+        {/* 상품·금액 고치기 (2026-12-02 사용자 요청) */}
+        <div className="mt-3 print:hidden">
+          <ReservationProductEditor id={id} request={request} />
+        </div>
       </Card>
 
       <Card title="받는 분·메시지">
@@ -194,7 +199,8 @@ export default function ReservationDetail({
         </ul>
         {/* 예약자·받는 분·토퍼 고치기 (2026-12-02 사용자 요청) */}
         <div className="mt-3 print:hidden">
-          <ReservationInfoEditor id={id} request={request} />
+          {/* 상품을 바꾸면 받는 분 카드 수·순서가 달라지므로 예약 내용이 바뀔 때마다 새로 그림 */}
+          <ReservationInfoEditor key={request.deliveries.map((delivery) => `${delivery.productId}-${delivery.unitNo}`).join(",")} id={id} request={request} />
         </div>
       </Card>
 

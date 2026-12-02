@@ -430,3 +430,49 @@ export const autoSmsKindLabel: Record<AutoSmsKind, string> = {
   paymentConfirmed: "입금·결제 확인 안내(예약자)",
   paymentReminder: "입금 기한 안내 — 아직 입금 확인 전(예약자)",
 };
+
+/**
+ * 관리자가 예약 내용을 고쳤을 때 예약자에게 보내는 안내 문자 (2026-12-02 사용자 요청).
+ * 바뀐 칸 이름만 적고(값은 예약 조회에서), 날짜·시간·금액이 바뀌었으면 새 값을 함께. 바뀐 게 없으면 null
+ */
+export function buildEditedSmsText(before: StoredReservation["request"], after: StoredReservation["request"], receipt: string) {
+  const labels: string[] = [];
+  const add = (changed: boolean, label: string) => {
+    if (changed && !labels.includes(label)) labels.push(label);
+  };
+  const dateChanged = before.date !== after.date || before.time !== after.time;
+  add(dateChanged, "받는 날짜·시간");
+  add(before.ordererName !== after.ordererName || before.ordererPhone !== after.ordererPhone, "예약자 정보");
+  const productKey = (request: StoredReservation["request"]) =>
+    JSON.stringify([request.items, request.chocolates ?? []]);
+  add(productKey(before) !== productKey(after), "상품");
+  after.deliveries.forEach((next, index) => {
+    const old = before.deliveries[index];
+    if (!old) return;
+    add(old.recipientName !== next.recipientName || old.recipientPhone !== next.recipientPhone, "받는 분 정보");
+    add(old.recipientAddress !== next.recipientAddress, "배송지");
+    add(
+      old.messageType !== next.messageType ||
+        old.memo !== next.memo ||
+        old.ribbonLeft !== next.ribbonLeft ||
+        old.ribbonRight !== next.ribbonRight ||
+        old.blackboard !== next.blackboard,
+      "메시지",
+    );
+    add(old.topperSender !== next.topperSender || old.topperCourse !== next.topperCourse, "토퍼 문구");
+  });
+  add(JSON.stringify(before.orchidDelivery) !== JSON.stringify(after.orchidDelivery), "호접난 식당");
+  const priceChanged = before.totalPrice !== after.totalPrice;
+  add(priceChanged, "금액");
+  if (labels.length === 0) return null;
+
+  const [, month, day] = after.date.split("-").map(Number);
+  return [
+    `안녕하세요 새순입니다. ${after.ordererName}님 예약(접수번호 ${receipt}) 내용이 변경되었습니다.`,
+    `변경: ${labels.join(", ")}`,
+    ...(dateChanged ? [`변경된 일시: ${month}/${day} ${hourLabel(after.time)}`] : []),
+    ...(priceChanged ? [`변경된 금액: ${ko.format.price(after.totalPrice)}`] : []),
+    `예약 조회: ${BOOKING_SITE_URL}/check`,
+    `문의: ${businessInfo.phone}`,
+  ].join("\n");
+}

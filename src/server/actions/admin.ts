@@ -7,11 +7,15 @@ import { isReservationStatus } from "@/data/reservationStatus";
 import { ko } from "@/i18n/ko";
 import { getEventOn } from "@/data/events";
 import { NOTION_SYNC_STATUSES, notionPageTitle } from "@/lib/notionReservation";
-import type { ReservationRequest } from "@/types/reservation";
+import type { ReservationRequest, StoredReservation } from "@/types/reservation";
+import { buildEditedSmsText, toKoreanMobile } from "@/lib/autoSms";
+import { formatReceiptNumber } from "@/lib/format";
+import { applyProductEdit, productEditErrorText, type ProductEditInput } from "@/lib/productEdit";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
 import { sendDueAutoSms } from "../autoSms";
 import { getAdminEmails, getSupabaseEnv } from "../env";
+import { sendSms } from "../sms";
 import { removeReservationFromNotionDate, syncReservationToNotion, type NotionSyncResult } from "../notion";
 import { getReservation, updateReservation } from "../reservations";
 import { createAuthClient } from "../supabase";
@@ -96,6 +100,69 @@ export async function saveAdminMemo(
   return { error: null, savedAt: Date.now(), notice };
 }
 
+/**
+ * 상품·금액 고치기 (상세 화면, 2026-12-02 사용자 요청) — 규칙은 lib/productEdit. 손님 알림 없음, 저장 뒤 노션 표 맞춤.
+ * 이미 결제된 금액과 달라지면 안내 문구로 알려줌 (차액 환불·추가 결제는 매장이 직접)
+ */
+export async function editReservationProducts(
+  id: string,
+  edit: ProductEditInput,
+  notifyOrderer = false,
+): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation) return { error: "예약을 불러오지 못했어요." };
+  const applied = applyProductEdit(reservation.request, edit);
+  if (!applied.ok) return { error: productEditErrorText[applied.code] };
+  try {
+    await updateReservation(id, { request: applied.request });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+
+  const total = applied.request.totalPrice;
+  const changed = total !== reservation.request.totalPrice;
+  const payment = reservation.payment;
+  const warnings = [
+    changed && reservation.request.naver ? "⚠️ 네이버에서 결제된 금액은 바뀌지 않아요 — 차액은 네이버·매장에서 직접 처리해 주세요." : "",
+    changed && payment?.status === "DONE" && payment.amount !== total
+      ? `⚠️ 토스로 이미 ${ko.format.price(payment.amount)} 결제됐어요 — 차액은 직접 처리해 주세요.`
+      : "",
+    changed && payment && payment.status !== "DONE" && !payment.canceledAt
+      ? "⚠️ 토스 결제창(입금 계좌)이 예전 금액으로 열려 있어요 — 손님이 예전 금액으로 결제하면 승인이 안 될 수 있어요."
+      : "",
+    changed && !reservation.request.naver && !payment && reservation.status !== "received" && reservation.status !== "canceled"
+      ? "⚠️ 이미 입금·결제 확인된 예약이에요 — 받은 금액과 차액을 확인해 주세요."
+      : "",
+  ];
+  const smsNotice = notifyOrderer ? await sendEditedSms(reservation, applied.request) : undefined;
+  const notice = [await syncNotion(id, "status"), smsNotice, ...warnings].filter(Boolean).join(" ");
+  refresh();
+  return { error: null, savedAt: Date.now(), notice: notice || undefined };
+}
+
+/**
+ * 관리자가 고친 뒤 예약자에게 "예약 내용이 변경되었습니다" 문자 (2026-12-02 사용자 요청) — 고친 뒤의 예약자 번호로, 한국 휴대폰만.
+ * 매장 폰(SMS Gate)에 접수만 확인하고 바로 돌아옴. 결과를 한 줄 안내로 돌려줌
+ */
+async function sendEditedSms(reservation: StoredReservation, after: ReservationRequest) {
+  if (reservation.status === "canceled") return "취소된 예약이라 주문자 문자는 보내지 않았어요.";
+  const text = buildEditedSmsText(reservation.request, after, formatReceiptNumber(reservation.id));
+  if (!text) return undefined;
+  const phoneNumber = toKoreanMobile(after.ordererPhone);
+  if (!phoneNumber) return "주문자 번호가 한국 휴대폰 번호가 아니라 문자는 보내지 않았어요.";
+  try {
+    const result = await sendSms({ phoneNumber, text, waitForResult: false });
+    if (result.state === "notConfigured") return "문자 설정(SMS Gate)이 없어 주문자 문자는 보내지 않았어요.";
+    if (result.state === "failed") return `주문자 문자를 보내지 못했어요 (${result.error}).`;
+    return "주문자에게 변경 안내 문자를 보냈어요 📱";
+  } catch {
+    return "주문자 문자를 보내지 못했어요. 매장 폰을 확인해 주세요.";
+  }
+}
+
 /** 행사 날(승진식 등)로 옮기거나 행사 날에서 빼면 토퍼·"행사 꽃" 답이 날짜와 안 맞을 수 있어 알려줌 */
 function describeEventMove(before: ReservationRequest, after: ReservationRequest) {
   const oldEvent = getEventOn(before.date);
@@ -113,7 +180,11 @@ function describeEventMove(before: ReservationRequest, after: ReservationRequest
  * 예약자(보내는 분)·받는 분·토퍼·메시지·받는 날짜·시간 고치기 (상세 화면, 2026-12-02 사용자 요청).
  * 손님 고치기와 같은 검사(lib/recipientEdit)지만 기한·상태 제한 없음, 텔레그램 알림 없음. 저장 뒤 노션 표 맞춤
  */
-export async function editReservationInfo(id: string, edit: RecipientEditInput): Promise<AdminFormState> {
+export async function editReservationInfo(
+  id: string,
+  edit: RecipientEditInput,
+  notifyOrderer = false,
+): Promise<AdminFormState> {
   await requireAdmin();
   if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
 
@@ -137,6 +208,7 @@ export async function editReservationInfo(id: string, edit: RecipientEditInput):
   const removed = moved ? await removeReservationFromNotionDate(id, oldDate) : true;
   const notice = [
     await syncNotion(id, "status"),
+    notifyOrderer ? await sendEditedSms(reservation, applied.request) : undefined,
     removed ? undefined : `노션 ‘${notionPageTitle(oldDate)}’ 표의 예전 줄은 지우지 못했어요. 노션에서 직접 지워 주세요.`,
     moved ? describeEventMove(reservation.request, applied.request) : undefined,
   ]
