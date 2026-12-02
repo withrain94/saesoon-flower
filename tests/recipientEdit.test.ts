@@ -139,3 +139,16 @@ describe("보내는 분(예약자)·토퍼 보내는 분 고치기 (2026-12-02)"
     if (ok.ok) assert.match(buildRecipientEditNotice("5d7bbc7e-1111", event, ok.request, "confirmed", null), /토퍼 보내는 분: .* → 총무과 일동/);
   });
 });
+
+describe("관리자 고치기 — 수료식 토퍼 수료 과정 (2026-12-02)", () => {
+  it("수료식 날 행사 꽃이면 수료 과정을 바꿀 수 있고 비우면 거절, 보내지 않으면 그대로", () => {
+    const base = request();
+    const event = { ...base, date: "2026-11-27", forEvent: true, deliveries: base.deliveries.map((d) => ({ ...d, topperCourse: "고위정책과정" })) };
+    const same = { recipientName: base.deliveries[0].recipientName, recipientPhone: base.deliveries[0].recipientPhone, recipientAddress: base.deliveries[0].recipientAddress };
+    const ok = applyRecipientEdit(event, { deliveries: [{ ...same, topperCourse: "중견리더과정" }], orchid: null });
+    assert.equal(ok.ok && ok.request.deliveries[0].topperCourse, "중견리더과정");
+    assert.deepEqual(applyRecipientEdit(event, { deliveries: [{ ...same, topperCourse: " " }], orchid: null }), { ok: false, code: "topperCourse" });
+    const keep = applyRecipientEdit(event, { orderer: { name: "새이름", phone: "010-1212-3434" }, deliveries: [same], orchid: null });
+    assert.equal(keep.ok && keep.request.deliveries[0].topperCourse, "고위정책과정");
+  });
+});

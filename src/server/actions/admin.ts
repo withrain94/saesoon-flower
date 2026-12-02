@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { isReservationStatus } from "@/data/reservationStatus";
+import { ko } from "@/i18n/ko";
 import { NOTION_SYNC_STATUSES } from "@/lib/notionReservation";
+import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
 import { sendDueAutoSms } from "../autoSms";
 import { getAdminEmails, getSupabaseEnv } from "../env";
@@ -88,6 +90,32 @@ export async function saveAdminMemo(
     return { error: "메모를 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
   const notice = await syncNotion(id, "memo");
+  refresh();
+  return { error: null, savedAt: Date.now(), notice };
+}
+
+/**
+ * 예약자(보내는 분)·받는 분·토퍼 정보 고치기 (상세 화면, 2026-12-02 사용자 요청).
+ * 손님 고치기와 같은 검사(lib/recipientEdit)지만 기한·상태 제한 없음, 텔레그램 알림 없음. 저장 뒤 노션 표 맞춤
+ */
+export async function editReservationInfo(id: string, edit: RecipientEditInput): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation) return { error: "예약을 불러오지 못했어요." };
+  const applied = applyRecipientEdit(reservation.request, edit);
+  if (!applied.ok) {
+    if (applied.code === "unchanged") return { error: "바뀐 내용이 없어요." };
+    if (applied.code === "invalid") return { error: "잘못된 요청이에요. 새로고침 후 다시 해 주세요." };
+    return { error: ko.validation[applied.code] };
+  }
+  try {
+    await updateReservation(id, { request: applied.request });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  const notice = await syncNotion(id, "status");
   refresh();
   return { error: null, savedAt: Date.now(), notice };
 }

@@ -31,6 +31,7 @@ import NotionSyncButton from "./NotionSyncButton";
 import OrdererSmsSender from "./OrdererSmsSender";
 import CashReceiptIssuedCheckbox from "./CashReceiptIssuedCheckbox";
 import ReminderToggle from "./ReminderToggle";
+import ReservationInfoEditor from "./ReservationInfoEditor";
 import StatusBadge from "./StatusBadge";
 import StatusChanger from "./StatusChanger";
 import TossPaymentPanel from "./TossPaymentPanel";
@@ -191,6 +192,10 @@ export default function ReservationDetail({
             );
           })}
         </ul>
+        {/* 예약자·받는 분·토퍼 고치기 (2026-12-02 사용자 요청) */}
+        <div className="mt-3 print:hidden">
+          <ReservationInfoEditor id={id} request={request} />
+        </div>
       </Card>
 
       <Card title="결제">

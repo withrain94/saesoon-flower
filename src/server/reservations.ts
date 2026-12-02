@@ -345,7 +345,14 @@ export async function findActiveReservationIdByOrdererPhone(dateKey: string, pho
 /** 관리자 상태·메모 수정. 호출 전에 requireAdmin() 필수 */
 export async function updateReservation(
   id: string,
-  patch: { status?: ReservationStatus; adminMemo?: string; reminderSentAt?: string | null; cashReceiptIssuedAt?: string | null },
+  patch: {
+    status?: ReservationStatus;
+    adminMemo?: string;
+    reminderSentAt?: string | null;
+    cashReceiptIssuedAt?: string | null;
+    /** 관리자가 예약자·받는 분 정보를 고친 예약 내용 (조회용 예약자 칸도 같이 맞춤) */
+    request?: ReservationRequest;
+  },
 ) {
   const { error } = await createDatabaseClient()
     .from(TABLE)
@@ -354,6 +361,9 @@ export async function updateReservation(
       ...(patch.adminMemo !== undefined ? { admin_memo: patch.adminMemo } : {}),
       ...(patch.reminderSentAt !== undefined ? { reminder_sent_at: patch.reminderSentAt } : {}),
       ...(patch.cashReceiptIssuedAt !== undefined ? { cash_receipt_issued_at: patch.cashReceiptIssuedAt } : {}),
+      ...(patch.request
+        ? { request: patch.request, orderer_name: patch.request.ordererName, orderer_phone: patch.request.ordererPhone }
+        : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);

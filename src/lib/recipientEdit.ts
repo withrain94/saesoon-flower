@@ -48,7 +48,14 @@ export type RecipientEditInput = {
   /** 예약자(보내는 분) — 없으면 그대로 */
   orderer?: { name: string; phone: string };
   /** request.deliveries와 같은 순서·개수. topperSender는 토퍼를 넣는 상품만 (없으면 그대로) */
-  deliveries: { recipientName: string; recipientPhone: string; recipientAddress: string; topperSender?: string }[];
+  deliveries: {
+    recipientName: string;
+    recipientPhone: string;
+    recipientAddress: string;
+    topperSender?: string;
+    /** 장기과정 수료식 토퍼의 수료 과정 — 관리자 화면에서만 보냄 (없으면 그대로) */
+    topperCourse?: string;
+  }[];
   /** 호접난 식당 배송일 때만 */
   orchid: { restaurant: string; reservationName: string } | null;
 };
@@ -61,6 +68,7 @@ export type RecipientEditError =
   | "recipientAddress"
   | "orchidRestaurant"
   | "orchidReservationName"
+  | "topperCourse"
   | "unchanged"
   | "invalid";
 
@@ -104,7 +112,10 @@ export function applyRecipientEdit(
     if (needsAddress && !recipientAddress) return { ok: false, code: "recipientAddress" };
     const topperSender =
       hasTopper(request, delivery) && d.topperSender !== undefined ? str(d.topperSender, 40) : delivery.topperSender;
-    deliveries.push({ ...delivery, recipientName, recipientPhone, recipientAddress, topperSender });
+    const asksCourse = hasTopper(request, delivery) && Boolean(getEventOn(request.date)?.topperAsksCourse);
+    const topperCourse = asksCourse && d.topperCourse !== undefined ? str(d.topperCourse, 40) : delivery.topperCourse;
+    if (asksCourse && d.topperCourse !== undefined && !topperCourse) return { ok: false, code: "topperCourse" };
+    deliveries.push({ ...delivery, recipientName, recipientPhone, recipientAddress, topperSender, topperCourse });
   }
 
   let orchidDelivery: OrchidDelivery | null = request.orchidDelivery;
@@ -139,6 +150,7 @@ export function describeRecipientChanges(before: ReservationRequest, after: Rese
       ["연락처", old.recipientPhone, next.recipientPhone],
       ["배송지", old.recipientAddress, next.recipientAddress],
       ["토퍼 보내는 분", old.topperSender, next.topperSender],
+      ["토퍼 수료 과정", old.topperCourse, next.topperCourse],
     ].filter(([, a, b]) => a !== b);
     if (fields.length === 0) return;
     lines.push(`• ${describeDeliveryName(before, old)}`);
