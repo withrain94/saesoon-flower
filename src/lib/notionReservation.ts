@@ -80,6 +80,7 @@ const KIND_COLUMN = NOTION_TABLE_HEADERS.indexOf("예약종류");
 const RECIPIENT_NAME_COLUMN = NOTION_TABLE_HEADERS.indexOf("받는분 성함");
 const RECEIVE_COLUMN = NOTION_TABLE_HEADERS.indexOf("받는 방법");
 const PRICE_COLUMN = NOTION_TABLE_HEADERS.indexOf("금액");
+const MADE_COLUMN = NOTION_TABLE_HEADERS.indexOf("제작");
 const SCHEDULE_COLUMN = NOTION_TABLE_HEADERS.indexOf("날짜/시간대");
 const ORDERER_NAME_COLUMN = NOTION_TABLE_HEADERS.indexOf("보내는분 성함");
 const TOPPER_COLUMN = NOTION_TABLE_HEADERS.indexOf("토퍼");
@@ -190,6 +191,18 @@ export function buildNameTags(tableRows: string[][], kind?: NameTagKind) {
   }
   const title = kind ? nameTagKinds[kind].title : NAME_TAG_TITLE;
   return { title: `${title} (${names.length}장 · 상품 1개당 1장)`, lines };
+}
+
+/** 제작 전 이름표 제목 앞부분 — 다른 이름표 제목과 겹치지 않는 글자로 시작 */
+export const NOT_MADE_NAME_TAG_TITLE = "제작 전 이름표";
+
+/**
+ * 아직 제작 완료가 안 된 꽃(표 맨 앞 "제작" 칸이 ⬜)의 받는분 이름만 (2026-12-03 사용자 요청 — 이름만).
+ * 나머지 규칙(취소·매장 픽업 빼기, 상품 1개당 1줄)은 전체 이름표와 같음
+ */
+export function buildNotMadeNameTags(tableRows: string[][]) {
+  const { lines, title } = buildNameTags(tableRows.filter((cells) => cells[MADE_COLUMN] === NOT_MADE_MARK));
+  return { title: title.replace(NAME_TAG_TITLE, NOT_MADE_NAME_TAG_TITLE), lines };
 }
 
 /**

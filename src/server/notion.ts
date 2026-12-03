@@ -4,6 +4,8 @@ import {
   buildContactLists,
   buildMakeChecklist,
   buildNameTags,
+  buildNotMadeNameTags,
+  NOT_MADE_NAME_TAG_TITLE,
   buildTopperList,
   buildNotionRows,
   CONTACT_LIST_TITLES,
@@ -339,6 +341,8 @@ async function refreshPageLists(token: string, pageId: string, dateKey: string) 
   await refreshMakeChecklist(token, pageId, dateKey);
   await refreshNameTags(token, pageId);
   await refreshKindNameTags(token, pageId);
+  // 제작 전 이름표 — 종류별 이름표 위 (2026-12-03 사용자 요청)
+  await refreshQuoteList(token, pageId, NOT_MADE_NAME_TAG_TITLE, buildNotMadeNameTags);
   // 토퍼 문구 모음은 맨 마지막에 넣어 표 바로 아래에 옴
   if (hasContactLists(dateKey)) await refreshTopperList(token, pageId);
   // 입금 전 주문 모음은 가장 마지막 = 표 바로 아래 맨 위 (2026-12-02 사용자 요청)

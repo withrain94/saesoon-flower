@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { buildMakeChecklist, buildNameTags, buildTopperList, buildNotionRows, buildUnpaidList, isUnpaidRow, makeCheckKey, NOTION_TABLE_HEADERS, reorderTableRows, sortNotionRows } from "@/lib/notionReservation";
+import { buildMakeChecklist, buildNotMadeNameTags, buildNameTags, buildTopperList, buildNotionRows, buildUnpaidList, isUnpaidRow, makeCheckKey, NOTION_TABLE_HEADERS, reorderTableRows, sortNotionRows } from "@/lib/notionReservation";
 import type { StoredReservation } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -260,5 +260,23 @@ describe("입금 전 주문 모음 (2026-12-02)", () => {
       "AAAA1111 · 홍길동 010-1111-2222 · 꽃바구니, 꽃다발 · 160,000원\nCCCC3333 · 홍길동 010-1111-2222 · 꽃다발 · 80,000원",
     ]);
     assert.deepEqual(buildUnpaidList([rows[2]]), { title: "🔴 입금 전 주문 (0건)", lines: [] });
+  });
+});
+
+describe("제작 전 이름표 (2026-12-03)", () => {
+  it("제작 칸이 ⬜인 줄의 받는분 이름만, 취소·픽업은 빼고 제목은 다른 이름표와 겹치지 않음", () => {
+    const row = (made: string, name: string, receive = "배송", kind = "꽃다발") => {
+      const cells: string[] = NOTION_TABLE_HEADERS.map(() => "");
+      cells[NOTION_TABLE_HEADERS.indexOf("제작")] = made;
+      cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] = kind;
+      cells[NOTION_TABLE_HEADERS.indexOf("받는분 성함")] = name;
+      cells[NOTION_TABLE_HEADERS.indexOf("받는 방법")] = receive;
+      return cells;
+    };
+    const rows = [row("✅", "가"), row("⬜", "나"), row("⬜", "다", "배송", "꽃바구니"), row("⬜", "라", "매장에서 픽업"), row("", "마", "배송", "[취소] 꽃다발")];
+    const list = buildNotMadeNameTags(rows);
+    assert.deepEqual(list.lines, ["나\n다"]);
+    assert.match(list.title, /^제작 전 이름표 \(2장/);
+    assert.equal(buildNotMadeNameTags([row("✅", "가")]).lines.length, 0);
   });
 });
