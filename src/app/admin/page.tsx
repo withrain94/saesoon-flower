@@ -3,15 +3,17 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import ReservationListItem from "@/components/admin/ReservationListItem";
 import StatusFilterTabs from "@/components/admin/StatusFilterTabs";
 import ItemFilterTabs from "@/components/admin/ItemFilterTabs";
+import AdminSearchForm from "@/components/admin/AdminSearchForm";
 import { adminStatusFilters, getStatusFilter } from "@/data/reservationStatus";
 import { ko } from "@/i18n/ko";
 import { countItems, isMadeOrDone, itemFilterTabs, parseItemFilter, sortMadeLast } from "@/lib/adminItemFilter";
 import { formatAdminDate } from "@/lib/adminFormat";
+import { parseSearchQuery, searchReservations } from "@/lib/adminSearch";
 import { AUTO_DELIVERED_AFTER_DAYS, autoDeliveredCutoffKey } from "@/lib/autoStatus";
 import { addDaysToKey } from "@/lib/date";
 import { toNowInTimeZone } from "@/lib/time";
 import { requireAdmin } from "@/server/auth";
-import { countReservationsByStatus, listReservations } from "@/server/reservations";
+import { countReservationsByStatus, listAllReservations, listReservations } from "@/server/reservations";
 import type { StoredReservation } from "@/types/reservation";
 
 /** 받는 날짜별로 묶기 (목록 순서 유지) */
@@ -40,12 +42,19 @@ function HiddenNotice({ count }: { count: number }) {
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const email = await requireAdmin();
-  const { status, item } = await searchParams;
+  const { status, item, q } = await searchParams;
+  const query = parseSearchQuery(q);
   const filter = getStatusFilter(typeof status === "string" ? status : undefined);
   const itemFilter = parseItemFilter(item);
 
   const result = await Promise.all([
-    listReservations({ statuses: filter.statuses, newestFirst: filter.newestFirst }),
+    // 검색하면 상태·숨김과 상관없이 예약 전체에서 찾음 (2026-12-04 사용자 요청)
+    query
+      ? listAllReservations()
+      : listReservations({
+          statuses: filter.statuses,
+          newestFirst: filter.newestFirst,
+        }),
     countReservationsByStatus(),
   ]).catch(() => null);
 
@@ -57,23 +66,42 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   // 상태는 그대로라 "접수"·"전체" 탭에서는 보임
   const cutoff = autoDeliveredCutoffKey(today);
   const allListed = result?.[0] ?? [];
-  const statusListed = filter.id === "active" ? allListed.filter((r) => r.request.date > cutoff) : allListed;
-  const hiddenCount = allListed.length - statusListed.length;
-  // 품목 고르기 (2026-12-02 사용자 요청) — 그 종류 상품이 든 예약만
-  const listed = itemFilter ? statusListed.filter((r) => countItems(r, itemFilter) > 0) : statusListed;
+  const statusListed = query
+    ? searchReservations(allListed, query)
+    : filter.id === "active"
+      ? allListed.filter((r) => r.request.date > cutoff)
+      : allListed;
+  const hiddenCount = query ? 0 : allListed.length - statusListed.length;
+  // 품목 고르기 (2026-12-02 사용자 요청) — 그 종류 상품이 든 예약만 (검색 중엔 안 씀)
+  const listed = itemFilter && !query ? statusListed.filter((r) => countItems(r, itemFilter) > 0) : statusListed;
   const itemLabel = itemFilter ? ko.categories[itemFilter].name : null;
 
   return (
     <>
       <AdminHeader email={email} />
       <main className="mx-auto max-w-3xl px-4 py-4">
-        <StatusFilterTabs activeId={filter.id} counts={result?.[1] ?? null} hiddenActiveCount={hiddenCount} item={itemFilter} />
-        <ItemFilterTabs
-          statusId={filter.id}
-          defaultStatusId={adminStatusFilters[0].id}
-          activeItem={itemFilter}
-          tabs={itemFilterTabs(statusListed)}
-        />
+        <AdminSearchForm query={query} />
+        {query ? (
+          <p className="px-1 text-[14px] font-bold text-ink">
+            “{query}” 검색 결과 {listed.length}건
+            <span className="ml-1 text-[12.5px] font-semibold text-sub">(취소·지난 예약 포함 전체에서)</span>
+          </p>
+        ) : (
+          <>
+            <StatusFilterTabs
+              activeId={filter.id}
+              counts={result?.[1] ?? null}
+              hiddenActiveCount={hiddenCount}
+              item={itemFilter}
+            />
+            <ItemFilterTabs
+              statusId={filter.id}
+              defaultStatusId={adminStatusFilters[0].id}
+              activeItem={itemFilter}
+              tabs={itemFilterTabs(statusListed)}
+            />
+          </>
+        )}
 
         {/* 백업 — 가끔 눌러서 예약 전체를 PC에 저장해 두면 DB에 문제가 생겨도 내용이 남음 */}
         <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5">
@@ -162,8 +190,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <>
             <HiddenNotice count={hiddenCount} />
             <p className="mt-10 text-center text-[14px] text-sub">
-              {filter.label}
-              {itemLabel ? ` · ${itemLabel}` : ""} 예약이 없어요.
+              {query ? (
+                `“${query}”(으)로 찾은 예약이 없어요.`
+              ) : (
+                <>
+                  {filter.label}
+                  {itemLabel ? ` · ${itemLabel}` : ""} 예약이 없어요.
+                </>
+              )}
             </p>
           </>
         ) : (
@@ -180,7 +214,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   {dateKey === tomorrow && <span className="text-brand-dark">내일</span>}
                   {formatAdminDate(dateKey)}
                   <span className="text-[12px] font-semibold text-sub">{reservations.length}건</span>
-                  {itemFilter && (
+                  {itemFilter && !query && (
                     <span className="text-[13px] font-bold text-brand-dark">
                       {itemLabel} {reservations.reduce((sum, r) => sum + countItems(r, itemFilter), 0)}개
                     </span>
