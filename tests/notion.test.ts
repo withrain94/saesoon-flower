@@ -279,4 +279,23 @@ describe("제작 전 이름표 (2026-12-03)", () => {
     assert.match(list.title, /^제작 전 이름표 \(2장/);
     assert.equal(buildNotMadeNameTags([row("✅", "가")]).lines.length, 0);
   });
+  it("제작 완료(✅)된 꽃은 이름표·토퍼 문구에서 빠짐", () => {
+    const row = (made: string, name: string, topper: string, kind = "꽃바구니") => {
+      const cells: string[] = NOTION_TABLE_HEADERS.map(() => "");
+      cells[NOTION_TABLE_HEADERS.indexOf("제작")] = made;
+      cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] = kind;
+      cells[NOTION_TABLE_HEADERS.indexOf("받는분 성함")] = name;
+      cells[NOTION_TABLE_HEADERS.indexOf("받는 방법")] = "배송";
+      cells[NOTION_TABLE_HEADERS.indexOf("토퍼")] = topper;
+      return cells;
+    };
+    const rows = [row("✅", "가", "총무과"), row("⬜", "나", "감사과"), row("✅", "다", "인사과", "꽃다발")];
+    const tags = buildNameTags(rows);
+    assert.deepEqual(tags.lines, ["나"]);
+    assert.match(tags.title, /(1장 · 상품 1개당 1장 · 제작 완료 2개는 뺌)/);
+    assert.deepEqual(buildNameTags(rows, "bouquet").lines, []);
+    const toppers = buildTopperList(rows, "basket");
+    assert.deepEqual(toppers.lines, ["감사과"]);
+    assert.equal(toppers.title, "꽃바구니 토퍼 문구 (1개 · 제작 완료 1개는 뺌)");
+  });
 });

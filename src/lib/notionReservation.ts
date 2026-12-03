@@ -177,10 +177,14 @@ export const NAME_TAG_CHUNK = 60;
  * 상품 1개당 이름 1줄(같은 분이 여러 개면 그만큼), 표 순서 그대로. 취소·매장 픽업은 뺌, 이름이 없으면 "(성함 미입력)"
  */
 export function buildNameTags(tableRows: string[][], kind?: NameTagKind) {
-  const names = tableRows
+  const targets = tableRows
     .filter((cells) => !cells[KIND_COLUMN]?.startsWith(CANCELED_MARK.trim()))
     .filter((cells) => !kind || nameTagKinds[kind].match((cells[KIND_COLUMN] ?? "").trim()))
-    .filter((cells) => cells[RECEIVE_COLUMN] !== ko.receive.methods.pickup.label)
+    .filter((cells) => cells[RECEIVE_COLUMN] !== ko.receive.methods.pickup.label);
+  // 제작 완료(제작 칸 ✅)된 꽃은 이름표가 필요 없어 뺌 (2026-12-03 사용자 요청)
+  const madeCount = targets.filter(isMadeRow).length;
+  const names = targets
+    .filter((cells) => !isMadeRow(cells))
     .map((cells) => {
       const name = (cells[RECIPIENT_NAME_COLUMN] ?? "").trim();
       return !name || name.startsWith("(") ? "(성함 미입력)" : name;
@@ -190,7 +194,7 @@ export function buildNameTags(tableRows: string[][], kind?: NameTagKind) {
     lines.push(names.slice(index, index + NAME_TAG_CHUNK).join("\n"));
   }
   const title = kind ? nameTagKinds[kind].title : NAME_TAG_TITLE;
-  return { title: `${title} (${names.length}장 · 상품 1개당 1장)`, lines };
+  return { title: `${title} (${names.length}장 · 상품 1개당 1장${madeDoneText(madeCount)})`, lines };
 }
 
 /** 제작 전 이름표 제목 앞부분 — 다른 이름표 제목과 겹치지 않는 글자로 시작 */
@@ -200,6 +204,15 @@ export const NOT_MADE_NAME_TAG_TITLE = "제작 전 이름표";
  * 아직 제작 완료가 안 된 꽃(표 맨 앞 "제작" 칸이 ⬜)의 받는분 이름만 (2026-12-03 사용자 요청 — 이름만).
  * 나머지 규칙(취소·매장 픽업 빼기, 상품 1개당 1줄)은 전체 이름표와 같음
  */
+/** 제작 칸이 ✅인 줄 (제작 완료·전달 완료) */
+function isMadeRow(cells: string[]) {
+  return (cells[MADE_COLUMN] ?? "").trim() === MADE_MARK;
+}
+
+function madeDoneText(count: number) {
+  return count ? ` · 제작 완료 ${count}개는 뺌` : "";
+}
+
 export function buildNotMadeNameTags(tableRows: string[][]) {
   const { lines, title } = buildNameTags(tableRows.filter((cells) => cells[MADE_COLUMN] === NOT_MADE_MARK));
   return { title: title.replace(NAME_TAG_TITLE, NOT_MADE_NAME_TAG_TITLE), lines };
@@ -270,10 +283,13 @@ export const topperListTitles: Record<NameTagKind, string> = {
  * 보내는 분을 안 적었으면 "(비어 있음)"
  */
 export function buildTopperList(tableRows: string[][], kind?: NameTagKind) {
-  const rows = tableRows
+  let rows = tableRows
     .filter((cells) => !cells[KIND_COLUMN]?.startsWith(CANCELED_MARK.trim()))
     .filter((cells) => !kind || nameTagKinds[kind].match((cells[KIND_COLUMN] ?? "").trim()))
     .filter((cells) => (cells[TOPPER_COLUMN] ?? "").trim() !== "");
+  // 제작 완료된 꽃의 토퍼는 이미 붙였으니 뺌 (2026-12-03 사용자 요청)
+  const madeCount = rows.filter(isMadeRow).length;
+  rows = rows.filter((cells) => !isMadeRow(cells));
   const emptyCount = rows.filter((cells) => cells[TOPPER_COLUMN].trim() === TOPPER_EMPTY).length;
   // 받는 분 이름·접수번호는 안 적음 (2026-12-02 사용자 요청) — 토퍼에 들어갈 문구만
   const texts = rows.map((cells) => cells[TOPPER_COLUMN].trim());
@@ -281,7 +297,7 @@ export function buildTopperList(tableRows: string[][], kind?: NameTagKind) {
   for (let index = 0; index < texts.length; index += NAME_TAG_CHUNK) {
     lines.push(texts.slice(index, index + NAME_TAG_CHUNK).join("\n"));
   }
-  const empty = emptyCount ? ` · 비어 있음 ${emptyCount}개` : "";
+  const empty = (emptyCount ? ` · 비어 있음 ${emptyCount}개` : "") + madeDoneText(madeCount);
   const title = kind ? topperListTitles[kind] : TOPPER_LIST_TITLE;
   return { title: `${title} (${texts.length}개${empty})`, lines };
 }
