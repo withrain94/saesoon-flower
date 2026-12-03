@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition, type ChangeEvent } from "react";
 import ErrorText from "@/components/ui/ErrorText";
+import { formatReceiptNumber } from "@/lib/format";
 import { makeCompletionPhotoFiles } from "@/lib/resizeImage";
 import { addCompletionPhoto, removeCompletionPhoto, type CompletionPhotoResult } from "@/server/actions/completion";
 import type { CompletionPhoto } from "@/server/completionPhotos";
@@ -64,6 +65,33 @@ export default function CompletionPhotoList({
     });
   }
 
+  /**
+   * [사진 찍기]로 찍은 사진은 휴대폰 사진첩에 남지 않아서(웹 카메라) 원본을 내려받기로 저장 (2026-12-03 사용자 요청)
+   * — 안드로이드(갤럭시)는 "다운로드" 폴더에 저장되어 갤러리 앱에서 보임. 아이폰은 "파일" 앱에 저장됨.
+   */
+  function saveToDevice(file: File) {
+    try {
+      const stamp = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Seoul" }).replace(/[-: ]/g, "").slice(0, 14);
+      const extension = file.type === "image/png" ? "png" : file.type === "image/heic" ? "heic" : "jpg";
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `새순-완성사진-${formatReceiptNumber(id)}-${stamp}.${extension}`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      // 저장이 안 돼도 올리기는 계속
+    }
+  }
+
+  function takePhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) saveToDevice(file);
+    upload(event);
+  }
+
   function remove(name: string) {
     if (!window.confirm("이 완성 사진을 지울까요?")) return;
     setError(null);
@@ -88,12 +116,13 @@ export default function CompletionPhotoList({
         <button type="button" disabled={isPending || full} onClick={() => galleryInput.current?.click()} className={buttonClassName}>
           🖼 사진첩에서 고르기
         </button>
-        <input ref={cameraInput} type="file" accept="image/*" capture="environment" onChange={upload} className="hidden" />
+        <input ref={cameraInput} type="file" accept="image/*" capture="environment" onChange={takePhoto} className="hidden" />
         <input ref={galleryInput} type="file" accept="image/*" multiple onChange={upload} className="hidden" />
       </div>
       <p className="mt-1.5 text-[12px] text-sub">
         {progress ?? `${photos.length}장 / 최대 ${max}장 · 손님은 문자 속 링크로만 볼 수 있어요`}
       </p>
+      <p className="mt-0.5 text-[12px] text-sub">📥 [사진 찍기]로 찍은 사진은 휴대폰에도 저장돼요 (갤러리 → 다운로드 앨범)</p>
       {error && <ErrorText>{error}</ErrorText>}
 
       {photos.length > 0 && (
