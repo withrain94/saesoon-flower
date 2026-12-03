@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { countItems, itemFilterTabs, parseItemFilter } from "@/lib/adminItemFilter";
+import { countItems, itemFilterTabs, parseItemFilter, sortMadeLast } from "@/lib/adminItemFilter";
 import type { StoredReservation } from "@/types/reservation";
 
 const reservation = (items: [StoredReservation["request"]["items"][number]["category"], number][]) =>
@@ -20,5 +20,10 @@ describe("관리자 품목 고르기 (lib/adminItemFilter)", () => {
       itemFilterTabs(list).map((tab) => [tab.id, tab.count]),
       [["basket", 1], ["bouquet", 2]],
     );
+  });
+  it("품목 고르면 제작 전이 위, 제작 완료·전달 완료·취소는 아래 (순서는 유지)", () => {
+    const r = (id: string, status: string) => ({ id, status }) as unknown as StoredReservation;
+    const list = [r("a", "made"), r("b", "confirmed"), r("c", "delivered"), r("d", "received"), r("e", "canceled")];
+    assert.deepEqual(sortMadeLast(list).map((x) => x.id), ["b", "d", "a", "c", "e"]);
   });
 });

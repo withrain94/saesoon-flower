@@ -5,7 +5,7 @@ import StatusFilterTabs from "@/components/admin/StatusFilterTabs";
 import ItemFilterTabs from "@/components/admin/ItemFilterTabs";
 import { adminStatusFilters, getStatusFilter } from "@/data/reservationStatus";
 import { ko } from "@/i18n/ko";
-import { countItems, itemFilterTabs, parseItemFilter } from "@/lib/adminItemFilter";
+import { countItems, isMadeOrDone, itemFilterTabs, parseItemFilter, sortMadeLast } from "@/lib/adminItemFilter";
 import { formatAdminDate } from "@/lib/adminFormat";
 import { AUTO_DELIVERED_AFTER_DAYS, autoDeliveredCutoffKey } from "@/lib/autoStatus";
 import { addDaysToKey } from "@/lib/date";
@@ -187,8 +187,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   )}
                 </h2>
                 <ul className="space-y-2">
-                  {reservations.map((reservation) => (
+                  {/* 품목을 고르면 제작 전 예약이 위, 제작 완료·전달 완료는 아래 (2026-12-03 사용자 요청) */}
+                  {(itemFilter ? sortMadeLast(reservations) : reservations).map((reservation, index, sorted) => (
                     <li key={reservation.id}>
+                      {itemFilter && isMadeOrDone(reservation) && (index === 0 || !isMadeOrDone(sorted[index - 1])) && (
+                        <p className="mb-2 mt-3 px-1 text-[12.5px] font-bold text-sub">
+                          ✅ 제작 완료 {sorted.filter(isMadeOrDone).length}건
+                        </p>
+                      )}
                       <ReservationListItem reservation={reservation} />
                     </li>
                   ))}

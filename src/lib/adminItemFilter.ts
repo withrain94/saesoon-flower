@@ -28,3 +28,16 @@ export function itemFilterTabs(reservations: StoredReservation[]) {
     count: reservations.filter((reservation) => countItems(reservation, id) > 0).length,
   })).filter((tab) => tab.id === "basket" || tab.id === "bouquet" || tab.count > 0);
 }
+
+/** 제작이 끝난 예약인지 — 제작 완료·전달 완료 (취소도 아래로) */
+export function isMadeOrDone(reservation: StoredReservation) {
+  return reservation.status === "made" || reservation.status === "delivered" || reservation.status === "canceled";
+}
+
+/**
+ * 품목을 골랐을 때 (2026-12-03 사용자 요청) — 날짜 안에서 제작 전 예약을 위로, 제작 완료·전달 완료(·취소)는 아래로.
+ * 같은 묶음 안은 원래 목록 순서(시간 순) 그대로
+ */
+export function sortMadeLast(reservations: StoredReservation[]) {
+  return [...reservations.filter((r) => !isMadeOrDone(r)), ...reservations.filter(isMadeOrDone)];
+}
