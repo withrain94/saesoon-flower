@@ -124,7 +124,7 @@ describe("자동 문자 (lib/autoSms)", () => {
     assert.deepEqual(done.map((sms) => sms.kind), ["instituteOrdererDone"]);
     assert.match(done[0].text, /즐거운 주말/);
     const eve = dueOf(r, at("2026-12-03T19:00+09:00"))[0].text;
-    assert.match(eve, /승진을 축하드립니다\. 내일 아침 8시 인재개발원 수료식장 앞으로/);
+    assert.match(eve, /승진을 축하드립니다\. 홍길동님이 보내신 꽃이 내일 아침 8시 인재개발원 수료식장 앞으로/);
   });
 
   it("인재개발원 당일 받는 분 안내는 예약 시간이 7시·9시여도 아침 8시에", () => {
@@ -136,6 +136,7 @@ describe("자동 문자 (lib/autoSms)", () => {
       // 문자 속 시각도 아침 8시
       const eve = dueOf(r, at("2026-12-03T19:00+09:00")).find((sms) => sms.kind === "instituteRecipientEve")!;
       assert.match(eve.text, /내일 아침 8시 인재개발원/);
+      assert.match(eve.text, new RegExp(`${r.request.ordererName}님이 보내신 꽃이 내일`));
       const day = dueOf(r, at("2026-12-04T08:00+09:00")).find((sms) => sms.kind === "instituteRecipientDay")!;
       assert.match(day.text, /오늘 아침 8시 인재개발원/);
     }

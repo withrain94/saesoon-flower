@@ -152,8 +152,9 @@ export const autoSmsText = {
   deliveryPhoto: (reservationId: string) =>
     `안녕하세요 새순입니다. 사진 보내드립니다. 잘 배송하겠습니다.
 사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
-  instituteRecipient: (congrats: string, day: "내일" | "오늘", time: string) =>
-    `안녕하세요. 새순 꽃집입니다. ${congrats} 축하드립니다. ${day} ${hourLabel(time)} 인재개발원 수료식장 앞으로 꽃배달 예정입니다. 오전 9시까지 수령해가시면 감사하겠습니다.`,
+  // 보낸 분(예약자) 이름을 넣음 — 받는 분들이 누가 보냈는지 궁금해해서 (2026-12-03 사용자 요청), 이름이 비면 예전 문구
+  instituteRecipient: (congrats: string, day: "내일" | "오늘", time: string, senderName = "") =>
+    `안녕하세요. 새순 꽃집입니다. ${congrats} 축하드립니다. ${senderName.trim() ? `${senderName.trim()}님이 보내신 꽃이 ` : ""}${day} ${hourLabel(time)} 인재개발원 수료식장 앞으로 꽃배달 예정입니다. 오전 9시까지 수령해가시면 감사하겠습니다.`,
   instituteOrdererDone: (dateKey: string) =>
     `안녕하세요. 새순입니다. 배송완료되었습니다. 즐거운 ${restWord(dateKey)} 보내세요^^`,
   // 받는 분 이름으로 "○○님 앞으로" (2026-12-03 사용자 요청 — 그전엔 예약자 이름이 들어가 있었음), 이름이 비면 "고객님"
@@ -331,14 +332,14 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
           kind: "instituteRecipientEve",
           phoneNumber: recipient.phone,
           // 문자 속 시각도 예약 시간(네이버 7·9시 등)과 상관없이 아침 8시 (2026-11-27 사용자 요청)
-          text: autoSmsText.instituteRecipient(congrats, "내일", INSTITUTE_DELIVERY_TIME),
+          text: autoSmsText.instituteRecipient(congrats, "내일", INSTITUTE_DELIVERY_TIME, request.ordererName),
           withPhoto: false,
           window: { from: kst(prevDay, 19), until: kst(prevDay, RECIPIENT_EVE_UNTIL_HOUR) },
         },
         {
           kind: "instituteRecipientDay",
           phoneNumber: recipient.phone,
-          text: autoSmsText.instituteRecipient(congrats, "오늘", INSTITUTE_DELIVERY_TIME),
+          text: autoSmsText.instituteRecipient(congrats, "오늘", INSTITUTE_DELIVERY_TIME, request.ordererName),
           withPhoto: false,
           // 예약 시간(네이버 7·9시 등)과 상관없이 당일 아침 8시에 한꺼번에 (2026-11-27 사용자 요청)
           window: { from: kst(request.date, 8), until: kst(request.date, 9) },
