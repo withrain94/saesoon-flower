@@ -264,12 +264,18 @@ async function appendAfter(token: string, pageId: string, afterId: string, child
 
 /**
  * 표 아래 제작 체크 목록(누르면 체크되는 줄, 상품 1개당 한 줄)을 표 내용에 맞게 새로 씀 — 모든 날짜 페이지.
- * 이전 목록(제목이 MAKE_CHECK_TITLE로 시작하는 소제목 + 바로 뒤 체크 줄들)을 지우기 전에 체크한 줄을 기억해 두고 이어감
+ * 이전 목록(제목이 MAKE_CHECK_TITLE로 시작하는 소제목 + 바로 뒤 체크 줄들)을 지우기 전에 체크한 줄을 기억해 두고 이어감.
+ * 제작 완료·전달 완료 예약의 상품은 자동으로 체크 (2026-12-03 사용자 요청)
  */
-async function refreshMakeChecklist(token: string, pageId: string) {
+async function refreshMakeChecklist(token: string, pageId: string, dateKey: string) {
   const blocks = await listChildren(token, pageId);
   const table = blocks.find((block) => block.type === "table");
   if (!table) return;
+  const madeReceipts = new Set(
+    (await listReservationsOnDate(dateKey))
+      .filter((item) => item.status === "made" || item.status === "delivered")
+      .map((item) => formatReceiptNumber(item.id)),
+  );
 
   const oldBlocks: NotionBlock[] = [];
   const checked = new Set<string>();
@@ -286,6 +292,7 @@ async function refreshMakeChecklist(token: string, pageId: string) {
 
   const rows = (await listChildren(token, table.id)).filter((block) => block.type === "table_row").slice(1).map(cellTexts);
   const { title, items } = buildMakeChecklist(rows);
+  for (const item of items) if (madeReceipts.has(item.key.replace(/-\d+$/, ""))) checked.add(item.key);
   const doneCount = items.filter((item) => checked.has(item.key)).length;
   await appendAfter(token, pageId, table.id, [
     { object: "block", type: "heading_3", heading_3: { rich_text: textContent(`${title.replace(/\)$/, "")} · 완료 ${doneCount})`) } },
@@ -329,7 +336,7 @@ export async function syncReservationToNotion(reservation: StoredReservation): P
 async function refreshPageLists(token: string, pageId: string, dateKey: string) {
   if (hasContactLists(dateKey)) await refreshContactLists(token, pageId);
   // 표 바로 아래 순서: (토퍼 문구) → 이름표 → 제작 체크 → 연락처 모음 (나중에 넣은 것이 표 바로 아래에 옴)
-  await refreshMakeChecklist(token, pageId);
+  await refreshMakeChecklist(token, pageId, dateKey);
   await refreshNameTags(token, pageId);
   await refreshKindNameTags(token, pageId);
   // 토퍼 문구 모음은 맨 마지막에 넣어 표 바로 아래에 옴
