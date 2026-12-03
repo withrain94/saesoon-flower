@@ -104,8 +104,13 @@ describe("노션 표 줄 (lib/notionReservation)", () => {
     assert.equal(cell("confirmed", "금액"), price(bouquet.price));
   });
 
-  it("표 칸 수는 그대로 (이미 만든 날짜 표에 올릴 수 있게)", () => {
-    assert.equal(buildNotionRows(reservation)[0].length, 15);
+  it("표 칸 수 = 머리글 수, 맨 앞 제작 칸은 제작 완료·전달 완료면 ✅ (2026-12-03)", () => {
+    assert.equal(buildNotionRows(reservation)[0].length, NOTION_TABLE_HEADERS.length);
+    assert.equal(NOTION_TABLE_HEADERS[0], "제작");
+    assert.equal(cell("confirmed", "제작"), "⬜");
+    assert.equal(cell("received", "제작"), "⬜");
+    assert.equal(cell("made", "제작"), "✅");
+    assert.equal(cell("delivered", "제작"), "✅");
   });
 });
 
@@ -185,8 +190,9 @@ describe("제작 체크 목록", () => {
 
 describe("노션 표 칸 순서 (예약종류 맨 앞 — 2026-12-02)", () => {
   it("예전 순서 표의 줄을 머리글 이름대로 옮기고, 칸 이름이 다르면 null", () => {
-    assert.equal(NOTION_TABLE_HEADERS[0], "예약종류");
-    const oldHeader = [...NOTION_TABLE_HEADERS.slice(1, 9), "예약종류", ...NOTION_TABLE_HEADERS.slice(9)];
+    assert.equal(NOTION_TABLE_HEADERS[1], "예약종류");
+    const rest = NOTION_TABLE_HEADERS.filter((name) => name !== "예약종류");
+    const oldHeader = [...rest.slice(0, 8), "예약종류", ...rest.slice(8)];
     const oldRow = oldHeader.map((name) => `값-${name}`);
     const [header, row] = reorderTableRows(oldHeader, [oldHeader, oldRow])!;
     assert.deepEqual(header, [...NOTION_TABLE_HEADERS]);

@@ -430,7 +430,20 @@ async function syncDateTable(
     return { kind: listed ? "added" : "skipped", pageId: page.id };
   }
 
-  const table = (await listChildren(token, dayPage.id)).find((block) => block.type === "table");
+  let table = (await listChildren(token, dayPage.id)).find((block) => block.type === "table");
+  // 칸 수가 다른 예전 표(2026-12-03 "제작" 칸 추가 전 15칸 등) — 노션은 표 칸 수를 못 바꾸므로 같은 자리에 새 표를 만들고 예전 표를 지움.
+  // 표 내용은 어차피 DB 기준으로 다시 쓰므로 잃는 것 없음 (표 아래 목록은 refreshPageLists가 다시 씀)
+  if (table && typeof table.table?.table_width === "number" && table.table.table_width !== NOTION_TABLE_HEADERS.length) {
+    const oldId = table.id;
+    if (rows.length > 0) {
+      await appendAfter(token, dayPage.id, oldId, [tableBlock(rows.slice(0, 90))]);
+    }
+    await notionFetch(token, `/blocks/${oldId}`, "DELETE");
+    table = (await listChildren(token, dayPage.id)).find((block) => block.type === "table");
+    if (table && rows.length > 90) await appendTableRows(token, table.id, rows.slice(90));
+    if (!table) return { kind: "skipped", pageId: dayPage.id };
+    return { kind: listed ? "added" : "skipped", pageId: dayPage.id };
+  }
   if (!table) {
     if (rows.length === 0) return { kind: "skipped", pageId: dayPage.id };
     await notionFetch(token, `/blocks/${dayPage.id}/children`, "PATCH", { children: [tableBlock(rows.slice(0, 90))] });
@@ -439,14 +452,6 @@ async function syncDateTable(
     return { kind: listed ? "added" : "skipped", pageId: dayPage.id };
   }
 
-  // 예전에 만들어진 표는 칸 수가 다를 수 있음 — 그대로 넣으면 칸이 밀리므로 올리지 않고 알려준다
-  const width = table.table?.table_width;
-  if (typeof width === "number" && width !== NOTION_TABLE_HEADERS.length) {
-    return {
-      kind: "failed",
-      reason: `노션 "${title}" 페이지의 표 칸이 ${width}개라서 올릴 수 없어요 (지금은 ${NOTION_TABLE_HEADERS.length}개). 그 표를 지우면 새 표로 다시 만들어요.`,
-    };
-  }
   // 칸 순서를 바꾼 뒤(예약종류 맨 앞 — 2026-12-02) 예전 순서 표면 머리글을 지금 순서로 (아래에서 줄 내용은 어차피 다시 씀)
   if (!(await reorderOldTable(token, (await listChildren(token, table.id)).filter((block) => block.type === "table_row")))) {
     return { kind: "failed", reason: `노션 "${title}" 페이지 표의 칸 이름이 달라서 올릴 수 없어요. 그 표를 지우면 새 표로 다시 만들어요.` };

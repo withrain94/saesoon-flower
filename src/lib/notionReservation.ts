@@ -21,10 +21,13 @@ import type { ReservationDelivery, ReservationRequest, ReservationStatus, Stored
  */
 
 /**
- * 표 머리글 (순서 = 칸 순서). 예약종류가 맨 앞(2026-12-02 사용자 요청), 그 뒤는 매장이 쓰던 노션 표 순서.
+ * 표 머리글 (순서 = 칸 순서). 맨 앞 "제작" = 제작 완료·전달 완료면 ✅, 아니면 ⬜ (2026-12-03 사용자 요청 — 노션 표 칸에는 진짜 체크박스를 넣을 수 없어 표시로),
+ * 그 뒤 예약종류(2026-12-02 사용자 요청), 그 뒤는 매장이 쓰던 노션 표 순서.
+ * 칸 수가 다른 예전 표는 server/notion.ts가 같은 자리에 새 표로 바꿔 만듦.
  * 순서를 바꾸면 이미 만든 날짜 표는 다음에 올릴 때 server/notion.ts가 머리글 이름을 보고 칸을 옮겨 맞춤
  */
 export const NOTION_TABLE_HEADERS = [
+  "제작",
   "예약종류",
   "원하시는 색감",
   "금액",
@@ -340,6 +343,10 @@ function formatMessage(delivery: ReservationDelivery) {
   }
 }
 
+/** 표 맨 앞 "제작" 칸 표시 */
+export const MADE_MARK = "✅";
+export const NOT_MADE_MARK = "⬜";
+
 /** 예약 한 건 → 표 줄들 (상품 1개당 한 줄, 칸 순서는 NOTION_TABLE_HEADERS) */
 export function buildNotionRows({ id, status, adminMemo, request }: StoredReservation): string[][] {
   const color = describeColor(request) ?? "";
@@ -364,6 +371,7 @@ export function buildNotionRows({ id, status, adminMemo, request }: StoredReserv
   const rows = request.deliveries.map((delivery, index) => {
     const ownColor = delivery.category === "orchid" ? "" : color;
     const row: Record<(typeof NOTION_TABLE_HEADERS)[number], string> = {
+      제작: status === "canceled" ? "" : status === "made" || status === "delivered" ? MADE_MARK : NOT_MADE_MARK,
       "원하시는 색감": index === 0 && addOns ? [ownColor, `추가: ${addOns}`].filter(Boolean).join(" · ") : ownColor,
       금액:
         index === 0 && showTotal
