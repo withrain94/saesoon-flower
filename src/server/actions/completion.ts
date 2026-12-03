@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { after } from "next/server";
-import { statusAfterCompletionPhoto } from "@/lib/autoStatus";
+import { flowerCount, statusAfterCompletionPhoto } from "@/lib/autoStatus";
 import { MAX_SMS_TEXT, toSmsPhoneNumber } from "@/lib/ordererSms";
 import { isReservationId, requireAdmin } from "../auth";
 import {
@@ -39,7 +39,7 @@ async function readJpeg(formData: FormData, key: string, maxBytes: number) {
 
 /**
  * 완성 사진 한 장 올리기 (화면용 "full" + 문자용 "mms" 두 크기).
- * "입금·결제 확인" 예약이면 진행 상태를 "제작 완료"로 자동으로 바꿈 (lib/autoStatus, 2026-11-24 사용자 요청)
+ * "입금·결제 확인" 예약이면 진행 상태를 "제작 완료"로 자동으로 바꿈 (lib/autoStatus, 2026-11-24 사용자 요청) — 꽃 개수만큼 사진이 모였을 때만
  */
 export async function addCompletionPhoto(id: string, formData: FormData): Promise<CompletionPhotoResult> {
   await requireAdmin();
@@ -58,7 +58,7 @@ export async function addCompletionPhoto(id: string, formData: FormData): Promis
     }
     await uploadCompletionPhoto(id, full, mms);
     photos = await listCompletionPhotos(id);
-    nextStatus = statusAfterCompletionPhoto(reservation.status);
+    nextStatus = statusAfterCompletionPhoto(reservation.status, photos.length, flowerCount(reservation.request));
   } catch {
     return { error: "사진을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }

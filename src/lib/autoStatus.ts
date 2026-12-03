@@ -1,17 +1,25 @@
 import { addDaysToKey } from "@/lib/date";
-import type { ReservationStatus, StoredReservation } from "@/types/reservation";
+import type { ReservationRequest, ReservationStatus, StoredReservation } from "@/types/reservation";
 
 /**
  * 진행 상태 자동으로 바꾸기 (2026-11-24 사용자 요청)
  * ① 완성 사진을 올리면 "입금·결제 확인" → "제작 완료" (접수·입금 전이면 그대로 — 입금 확인을 놓치지 않게, 사용자 선택)
+ *    꽃이 여러 개인 예약은 사진이 꽃 개수만큼 모였을 때만 (2026-12-04 사용자 요청 — 4개 예약에 사진 2장을 먼저 올렸더니
+ *    전부 제작 완료가 되어 노션 이름표·토퍼 목록에서 빠져 2개가 누락됨)
  * ② 받는 날로부터 2일이 지나면(2026-11-28 사용자 요청, 그전엔 7일) "입금·결제 확인"·"제작 완료" → "전달 완료" (접수·입금 전, 취소 요청 중인 예약은 그대로)
  */
 
 /** 받는 날에서 며칠 지나면 전달 완료로 바꾸나 */
 export const AUTO_DELIVERED_AFTER_DAYS = 2;
 
-/** 완성 사진을 올렸을 때 바꿀 상태 — 바꾸지 않으면 null */
-export function statusAfterCompletionPhoto(status: ReservationStatus): ReservationStatus | null {
+/** 예약에 든 꽃 상품 개수 (초콜릿·인형·쇼핑백 빼고) */
+export function flowerCount(request: Pick<ReservationRequest, "items">) {
+  return request.items.reduce((sum, item) => sum + item.quantity, 0);
+}
+
+/** 완성 사진을 올렸을 때 바꿀 상태 — 바꾸지 않으면 null. 사진 수가 꽃 개수보다 적으면 그대로 */
+export function statusAfterCompletionPhoto(status: ReservationStatus, photoCount: number, flowers: number): ReservationStatus | null {
+  if (photoCount < flowers) return null;
   return status === "confirmed" ? "made" : null;
 }
 

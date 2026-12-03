@@ -13,11 +13,14 @@ export default function CompletionPhotoList({
   photos,
   onChange,
   max,
+  flowers,
 }: {
   id: string;
   photos: CompletionPhoto[];
   onChange: (photos: CompletionPhoto[]) => void;
   max: number;
+  /** 꽃 상품 개수 — 사진이 이만큼 모여야 "제작 완료"로 자동 변경 */
+  flowers: number;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -122,6 +125,11 @@ export default function CompletionPhotoList({
       <p className="mt-1.5 text-[12px] text-sub">
         {progress ?? `${photos.length}장 / 최대 ${max}장 · 손님은 문자 속 링크로만 볼 수 있어요`}
       </p>
+      {flowers > 1 && (
+        <p className={`mt-0.5 text-[12px] font-semibold ${photos.length < flowers ? "text-brand-dark" : "text-sub"}`}>
+          🌷 꽃 {flowers}개 예약 — 사진 {flowers}장을 다 올려야 "제작 완료"로 바뀌어요 (지금 {photos.length}장)
+        </p>
+      )}
       <p className="mt-0.5 text-[12px] text-sub">📥 [사진 찍기]로 찍은 사진은 휴대폰에도 저장돼요 (갤러리 → 다운로드 앨범)</p>
       {error && <ErrorText>{error}</ErrorText>}
 
