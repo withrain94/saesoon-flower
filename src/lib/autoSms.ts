@@ -156,8 +156,9 @@ export const autoSmsText = {
     `안녕하세요. 새순 꽃집입니다. ${congrats} 축하드립니다. ${day} ${hourLabel(time)} 인재개발원 수료식장 앞으로 꽃배달 예정입니다. 오전 9시까지 수령해가시면 감사하겠습니다.`,
   instituteOrdererDone: (dateKey: string) =>
     `안녕하세요. 새순입니다. 배송완료되었습니다. 즐거운 ${restWord(dateKey)} 보내세요^^`,
-  deliveryRecipient: (ordererName: string) =>
-    `안녕하세요. 새순꽃집 꽃배달입니다. ${ordererName}님 앞으로 꽃배달이 예정되어있습니다. 감사합니다.`,
+  // 받는 분 이름으로 "○○님 앞으로" (2026-12-03 사용자 요청 — 그전엔 예약자 이름이 들어가 있었음), 이름이 비면 "고객님"
+  deliveryRecipient: (recipientName: string) =>
+    `안녕하세요. 새순꽃집 꽃배달입니다. ${recipientName.trim() || "고객"}님 앞으로 꽃배달이 예정되어있습니다. 감사합니다.`,
   recipientPhoneMissing: (recipientName: string) =>
     `안녕하세요 새순입니다. 받는 분${recipientName ? `(${recipientName}님)` : ""} 연락처가 입력되지 않았어요. 배송 안내를 위해 ${businessInfo.phone}으로 받는 분 연락처를 문자로 남겨 주세요.`,
   /** 계좌이체 = "입금 확인", 카드·PayPal = "결제 확인" (토스 가상계좌 입금·카드 결제도 같은 문자) */
@@ -369,7 +370,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
       plans.push({
         kind: "deliveryRecipient",
         phoneNumber: recipient.phone,
-        text: autoSmsText.deliveryRecipient(request.ordererName),
+        text: autoSmsText.deliveryRecipient(recipient.name),
         withPhoto: false,
         window: { from: new Date(at.getTime() - HOUR), until: at },
       });
