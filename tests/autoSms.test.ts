@@ -115,15 +115,15 @@ describe("자동 문자 (lib/autoSms)", () => {
     assert.deepEqual(kinds(reservation({ ordererPhone: "+1 555-123-4567" }), "2026-11-20T13:00+09:00"), []);
   });
 
-  it("인재개발원 승진식(12/4 금) — 전날 19시 받는 분, 20시 예약자 사진, 당일 8시 받는 분, 10시 배송 완료", () => {
+  it("인재개발원 승진식(12/4 금) — 전날 20시 받는 분·예약자 사진, 당일 8시 받는 분, 10시 배송 완료", () => {
     const r = reservation({ date: "2026-12-04", time: "08:00", forEvent: true });
-    assert.deepEqual(kinds(r, "2026-12-03T19:00+09:00"), [`instituteRecipientEve:${RECIPIENT}`]);
+    assert.deepEqual(kinds(r, "2026-12-03T19:50+09:00"), []);
     assert.deepEqual(kinds(r, "2026-12-03T20:00+09:00"), [`instituteOrdererPhoto:${ORDERER}`, `instituteRecipientEve:${RECIPIENT}`]);
     assert.deepEqual(kinds(r, "2026-12-04T08:00+09:00"), [`instituteRecipientDay:${RECIPIENT}`]);
     const done = dueOf(r, at("2026-12-04T10:00+09:00"));
     assert.deepEqual(done.map((sms) => sms.kind), ["instituteOrdererDone"]);
     assert.match(done[0].text, /즐거운 주말/);
-    const eve = dueOf(r, at("2026-12-03T19:00+09:00"))[0].text;
+    const eve = dueOf(r, at("2026-12-03T20:00+09:00")).find((sms) => sms.kind === "instituteRecipientEve")!.text;
     assert.match(eve, /승진을 축하드립니다\. 홍길동님이 보내신 꽃이 12\/4 아침 8시 인재개발원 수료식장 앞으로/);
     // 사진 문자도 "내일" 대신 날짜 (밤에 밀려 아침에 나가도 맞게)
     assert.match(dueOf(r, at("2026-12-04T00:30+09:00")).find((sms) => sms.kind === "instituteOrdererPhoto")!.text, /사진 보내드립니다\. 12\/4 잘 배송하겠습니다\./);
@@ -136,7 +136,7 @@ describe("자동 문자 (lib/autoSms)", () => {
       assert.deepEqual(kinds(r, "2026-12-04T08:00+09:00").filter((k) => k.startsWith("instituteRecipientDay")), [`instituteRecipientDay:${RECIPIENT}`]);
       assert.deepEqual(kinds(r, "2026-12-04T09:00+09:00").filter((k) => k.startsWith("instituteRecipientDay")), []);
       // 문자 속 시각도 아침 8시
-      const eve = dueOf(r, at("2026-12-03T19:00+09:00")).find((sms) => sms.kind === "instituteRecipientEve")!;
+      const eve = dueOf(r, at("2026-12-03T20:00+09:00")).find((sms) => sms.kind === "instituteRecipientEve")!;
       assert.match(eve.text, /12\/4 아침 8시 인재개발원/);
       assert.match(eve.text, new RegExp(`${r.request.ordererName}님이 보내신 꽃이 12/4`));
       const day = dueOf(r, at("2026-12-04T08:00+09:00")).find((sms) => sms.kind === "instituteRecipientDay")!;
@@ -146,7 +146,7 @@ describe("자동 문자 (lib/autoSms)", () => {
 
   it("장기과정 수료식은 '수료를 축하드립니다', 행사 꽃 아니면 일반 픽업 규칙", () => {
     const r = reservation({ date: "2026-11-27", time: "08:00", forEvent: true });
-    assert.match(dueOf(r, at("2026-11-26T19:00+09:00"))[0].text, /수료를 축하드립니다/);
+    assert.match(dueOf(r, at("2026-11-26T20:00+09:00")).find((sms) => sms.kind === "instituteRecipientEve")!.text, /수료를 축하드립니다/);
     const normal = reservation({ date: "2026-11-27", time: "08:00", forEvent: false });
     assert.deepEqual(kinds(normal, "2026-11-26T19:00+09:00"), [`pickupPhoto:${ORDERER}`]);
   });
@@ -221,8 +221,8 @@ describe("자동 문자 (lib/autoSms)", () => {
   it("네이버 예약도 똑같이 자동 문자 (2026-11-26 사용자 요청)", () => {
     const base = reservation({ date: "2026-12-04", time: "08:00", receiveMethod: "delivery", forEvent: true });
     const naver = { ...base, request: { ...base.request, naver: { bookingNumber: "1234567890", paidAmount: 80000, paymentLabel: "네이버페이", requestNote: "" } } } as AutoSmsReservation;
-    assert.deepEqual(kinds(naver, "2026-12-03T19:00+09:00"), kinds(base, "2026-12-03T19:00+09:00"));
-    assert.ok(kinds(naver, "2026-12-03T19:00+09:00").length > 0);
+    assert.deepEqual(kinds(naver, "2026-12-03T20:00+09:00"), kinds(base, "2026-12-03T20:00+09:00"));
+    assert.ok(kinds(naver, "2026-12-03T20:00+09:00").length > 0);
   });
 
   it("사진 문자에 선명한 사진 보기 링크 (2026-11-26 사용자 요청)", () => {

@@ -21,7 +21,7 @@ export type AutoSmsKind =
   | "deliveryPhoto"
   /** 2-1. 인재개발원 — 전날 오후 8시, 완성 사진과 함께 예약자에게 */
   | "instituteOrdererPhoto"
-  /** 2-2. 인재개발원 — 전날 오후 7시, 받는 분에게 */
+  /** 2-2. 인재개발원 — 전날 오후 8시, 받는 분에게 (2026-12-04 사용자 요청으로 7시 → 8시) */
   | "instituteRecipientEve"
   /** 2-3. 인재개발원 — 당일 오전 8시, 받는 분에게 한 번 더 */
   | "instituteRecipientDay"
@@ -334,7 +334,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
           // 문자 속 시각도 예약 시간(네이버 7·9시 등)과 상관없이 아침 8시 (2026-11-27 사용자 요청)
           text: autoSmsText.instituteRecipient(congrats, request.date, INSTITUTE_DELIVERY_TIME, request.ordererName),
           withPhoto: false,
-          window: { from: kst(prevDay, 19), until: kst(prevDay, RECIPIENT_EVE_UNTIL_HOUR) },
+          window: { from: kst(prevDay, 20), until: kst(prevDay, RECIPIENT_EVE_UNTIL_HOUR) },
         },
         {
           kind: "instituteRecipientDay",
