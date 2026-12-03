@@ -50,11 +50,10 @@ export type AutoSms = {
 /** 입금·결제가 확인된 예약만 미리 안내 문자를 보냄 */
 const PAID_STATUSES: ReservationStatus[] = ["confirmed", "made", "delivered"];
 
-/** 밤에는 자동 문자를 보내지 않음 (한국 시각 0시 ~ 7시 — 2026-11-26 사용자 요청으로 21시에서 0시로 늦춤, 저녁에 사진을 늦게 올려도 보내지게) */
-export const QUIET_START_HOUR = 24;
+/** 밤 시간 제한 없음 — 보낼 때가 되면 밤에도 보냄 (2026-12-04 사용자 요청으로 0시~7시 막음을 없앰) */
+
 /** 인재개발원 받는 분 전날 안내는 예전처럼 21시까지만 (예약자가 아닌 분께 늦은 밤 문자를 보내지 않게) */
 const RECIPIENT_EVE_UNTIL_HOUR = 21;
-export const QUIET_END_HOUR = 7;
 
 /** 이 시각 전에 접수된 예약은 취소 문자를 보내지 않음 (기능이 생기기 전 예약) */
 export const AUTO_SMS_START = "2026-11-18T00:00:00+09:00";
@@ -66,7 +65,7 @@ export const AUTO_SMS_START = "2026-11-18T00:00:00+09:00";
 export const PAYMENT_SMS_START = "2026-11-26T14:00:00+09:00";
 export const PAYMENT_NOTICE_HOURS = 24;
 
-/** 취소 문자는 취소된 지 이 시간 안에만 (밤이면 아침에 보냄) */
+/** 취소 문자는 취소된 지 이 시간 안에만 */
 export const CANCEL_NOTICE_HOURS = 24;
 
 /** 인재개발원 꽃 배달 시각 — 받는 분 안내 문자에 적힘 (예약 시간이 7·9시여도) */
@@ -91,11 +90,6 @@ function kst(dateKey: string, hour: number, minute = 0) {
 }
 
 const HOUR = 60 * 60 * 1000;
-
-export function isQuietHour(now: Date) {
-  const hour = Math.floor(toNowInTimeZone(now).minutes / 60);
-  return hour >= QUIET_START_HOUR || hour < QUIET_END_HOUR;
-}
 
 /** 한국 휴대폰 번호만 (+8210…) — 해외 번호는 국제 문자 요금이 들어 자동으로 안 보냄 */
 export function toKoreanMobile(phone: string) {
@@ -143,18 +137,24 @@ function recipientsOf(reservation: AutoSmsReservation): Recipient[] {
 /** 픽업 예약 문자에 붙이는 매장 주소·지도 (2026-11-26 사용자 요청) */
 const pickupPlace = `픽업 장소: ${businessInfo.address}\n(롯데프레시 옆, 상가주차장 입구쪽, 호반6차 정문앞)\n지도: ${storeContact.naverMapUrl}`;
 
+/** "2026-12-04" → "12/4" — 문자에 "내일·오늘" 대신 정확한 날짜 (2026-12-04 사용자 요청: 밤에 밀린 문자가 아침에 나가 날짜가 틀려 항의 전화) */
+function monthDay(dateKey: string) {
+  const [, month, day] = dateKey.split("-").map(Number);
+  return `${month}/${day}`;
+}
+
 export const autoSmsText = {
   // 통신사가 문자 속 사진을 줄이므로 선명한 사진 보기 링크를 같이 (2026-11-26 사용자 요청)
-  pickupPhoto: (reservationId: string) =>
-    `안녕하세요 새순입니다. 사진 보내드립니다. 무인픽업 장소에서 시간 구애없이 편하게 찾아가세요.\n${pickupPlace}\n사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
-  instituteOrdererPhoto: (reservationId: string) =>
-    `안녕하세요 새순입니다. 사진 보내드립니다. 내일 잘 배송하겠습니다.\n사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
-  deliveryPhoto: (reservationId: string) =>
-    `안녕하세요 새순입니다. 사진 보내드립니다. 잘 배송하겠습니다.
+  pickupPhoto: (reservationId: string, dateKey: string) =>
+    `안녕하세요 새순입니다. 사진 보내드립니다. ${monthDay(dateKey)} 무인픽업 장소에서 시간 구애없이 편하게 찾아가세요.\n${pickupPlace}\n사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
+  instituteOrdererPhoto: (reservationId: string, dateKey: string) =>
+    `안녕하세요 새순입니다. 사진 보내드립니다. ${monthDay(dateKey)} 잘 배송하겠습니다.\n사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
+  deliveryPhoto: (reservationId: string, dateKey: string) =>
+    `안녕하세요 새순입니다. 사진 보내드립니다. ${monthDay(dateKey)} 잘 배송하겠습니다.
 사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
   // 보낸 분(예약자) 이름을 넣음 — 받는 분들이 누가 보냈는지 궁금해해서 (2026-12-03 사용자 요청), 이름이 비면 예전 문구
-  instituteRecipient: (congrats: string, day: "내일" | "오늘", time: string, senderName = "") =>
-    `안녕하세요. 새순 꽃집입니다. ${congrats} 축하드립니다. ${senderName.trim() ? `${senderName.trim()}님이 보내신 꽃이 ` : ""}${day} ${hourLabel(time)} 인재개발원 수료식장 앞으로 꽃배달 예정입니다. 오전 9시까지 수령해가시면 감사하겠습니다.`,
+  instituteRecipient: (congrats: string, dateKey: string, time: string, senderName = "") =>
+    `안녕하세요. 새순 꽃집입니다. ${congrats} 축하드립니다. ${senderName.trim() ? `${senderName.trim()}님이 보내신 꽃이 ` : ""}${monthDay(dateKey)} ${hourLabel(time)} 인재개발원 수료식장 앞으로 꽃배달 예정입니다. 오전 9시까지 수령해가시면 감사하겠습니다.`,
   instituteOrdererDone: (dateKey: string) =>
     `안녕하세요. 새순입니다. 배송완료되었습니다. 즐거운 ${restWord(dateKey)} 보내세요^^`,
   // 받는 분 이름으로 "○○님 앞으로" (2026-12-03 사용자 요청 — 그전엔 예약자 이름이 들어가 있었음), 이름이 비면 "고객님"
@@ -320,7 +320,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
       plans.push({
         kind: "instituteOrdererPhoto",
         phoneNumber: orderer,
-        text: autoSmsText.instituteOrdererPhoto(reservation.id),
+        text: autoSmsText.instituteOrdererPhoto(reservation.id, request.date),
         withPhoto: true,
         window: { from: kst(prevDay, 20), until: at },
       });
@@ -332,14 +332,14 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
           kind: "instituteRecipientEve",
           phoneNumber: recipient.phone,
           // 문자 속 시각도 예약 시간(네이버 7·9시 등)과 상관없이 아침 8시 (2026-11-27 사용자 요청)
-          text: autoSmsText.instituteRecipient(congrats, "내일", INSTITUTE_DELIVERY_TIME, request.ordererName),
+          text: autoSmsText.instituteRecipient(congrats, request.date, INSTITUTE_DELIVERY_TIME, request.ordererName),
           withPhoto: false,
           window: { from: kst(prevDay, 19), until: kst(prevDay, RECIPIENT_EVE_UNTIL_HOUR) },
         },
         {
           kind: "instituteRecipientDay",
           phoneNumber: recipient.phone,
-          text: autoSmsText.instituteRecipient(congrats, "오늘", INSTITUTE_DELIVERY_TIME, request.ordererName),
+          text: autoSmsText.instituteRecipient(congrats, request.date, INSTITUTE_DELIVERY_TIME, request.ordererName),
           withPhoto: false,
           // 예약 시간(네이버 7·9시 등)과 상관없이 당일 아침 8시에 한꺼번에 (2026-11-27 사용자 요청)
           window: { from: kst(request.date, 8), until: kst(request.date, 9) },
@@ -361,7 +361,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
       plans.push({
         kind: "deliveryPhoto",
         phoneNumber: orderer,
-        text: autoSmsText.deliveryPhoto(reservation.id),
+        text: autoSmsText.deliveryPhoto(reservation.id, request.date),
         withPhoto: true,
         window: { from: photoFrom, until: at },
       });
@@ -380,7 +380,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
     plans.push({
       kind: "pickupPhoto",
       phoneNumber: orderer,
-      text: autoSmsText.pickupPhoto(reservation.id),
+      text: autoSmsText.pickupPhoto(reservation.id, request.date),
       withPhoto: true,
       window: { from: photoFrom, until: at },
     });
@@ -404,9 +404,8 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
   return plans;
 }
 
-/** 지금(밤이 아니고, 보낼 때가 된) 보낼 자동 문자 */
+/** 지금 보낼 때가 된 자동 문자 */
 export function getDueAutoSms(reservation: AutoSmsReservation, now: Date): AutoSms[] {
-  if (isQuietHour(now)) return [];
   return planAutoSms(reservation)
     .filter((plan) => inWindow(now, plan.window))
     .map((plan): AutoSms => ({ kind: plan.kind, phoneNumber: plan.phoneNumber, text: plan.text, withPhoto: plan.withPhoto }));
