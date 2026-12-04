@@ -164,10 +164,14 @@ export const autoSmsText = {
     `안녕하세요 새순입니다. 받는 분${recipientName ? `(${recipientName}님)` : ""} 연락처가 입력되지 않았어요. 배송 안내를 위해 ${businessInfo.phone}으로 받는 분 연락처를 문자로 남겨 주세요.`,
   /** 계좌이체 = "입금 확인", 카드·PayPal = "결제 확인" (토스 가상계좌 입금·카드 결제도 같은 문자) */
   /** 네이버 예약은 네이버에서 결제가 끝났으니 "예약 완료" (2026-11-27 사용자 요청) */
-  paymentConfirmed: (ordererName: string, dateKey: string, time: string, receipt: string, bank: boolean, pickup: boolean, naver = false) => {
+  /** 인재개발원 행사 꽃이면 앞으로 나갈 문자·전달 방법 안내를 붙임 (2026-12-04 사용자 요청) */
+  paymentConfirmed: (ordererName: string, dateKey: string, time: string, receipt: string, bank: boolean, pickup: boolean, naver = false, institute = false) => {
     const [, month, day] = dateKey.split("-").map(Number);
     const done = naver ? "완료되었습니다" : `${bank ? "입금" : "결제"} 확인되었습니다`;
-    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약 ${done}. (접수번호 ${receipt})${pickup ? `\n${pickupPlace}` : ""}
+    const guide = institute
+      ? "\n[인재개발원 꽃 안내]\n- 행사 전날 밤 완성 사진을 보내드립니다.\n- 행사 당일 오전 10시 배송 완료 문자를 보내드립니다.\n- 받는 분께는 행사 전날과 당일 아침 두 번 배송 예정 문자를 보내드리고, 새순에서 직접 전달해 드립니다."
+      : "";
+    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약 ${done}. (접수번호 ${receipt})${pickup && !institute ? `\n${pickupPlace}` : ""}${guide}
 예약 조회: ${BOOKING_SITE_URL}/check
 감사합니다.`;
   },
@@ -301,6 +305,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
         request.paymentMethod === "bank",
         request.receiveMethod === "pickup",
         Boolean(request.naver),
+        Boolean(getInstituteEvent(request)),
       ),
       withPhoto: false,
       window: { from: created > start ? created : start, until: at },

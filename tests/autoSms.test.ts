@@ -212,6 +212,11 @@ describe("자동 문자 (lib/autoSms)", () => {
     const delivery = reservation({ date: "2026-12-04", time: "08:00", receiveMethod: "delivery", createdAt: "2026-11-26T15:00+09:00" });
     const deliveryText = getDueAutoSms(delivery, at("2026-11-26T15:10+09:00")).find((sms) => sms.kind === "paymentConfirmed")!.text;
     assert.doesNotMatch(deliveryText, /픽업 장소/);
+    assert.doesNotMatch(deliveryText, /인재개발원 꽃 안내/);
+    // 인재개발원 행사 꽃이면 앞으로 나갈 문자·직접 전달 안내 (2026-12-04 사용자 요청)
+    const institute = reservation({ date: "2026-12-04", time: "08:00", receiveMethod: "delivery", forEvent: true, createdAt: "2026-11-26T15:00+09:00" });
+    const instituteText = getDueAutoSms(institute, at("2026-11-26T15:10+09:00")).find((sms) => sms.kind === "paymentConfirmed")!.text;
+    assert.match(instituteText, /\[인재개발원 꽃 안내\]\n- 행사 전날 밤 완성 사진.+\n- 행사 당일 오전 10시 배송 완료.+\n- 받는 분께는 행사 전날과 당일 아침.+새순에서 직접 전달/);
     assert.match(dueOf(reservation(), at("2026-11-20T13:00+09:00"))[0].text, /무인픽업 장소.+\n픽업 장소: .+D108~109호/);
     assert.deepEqual(kinds(reservation({ date: "2026-12-04", status: "received", createdAt: "2026-11-26T15:00+09:00" }), "2026-11-26T15:10+09:00"), []);
     assert.deepEqual(kinds(r, "2026-11-26T22:00+09:00"), []);

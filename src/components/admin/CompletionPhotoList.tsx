@@ -127,7 +127,7 @@ export default function CompletionPhotoList({
       </p>
       {flowers > 1 && (
         <p className={`mt-0.5 text-[12px] font-semibold ${photos.length < flowers ? "text-brand-dark" : "text-sub"}`}>
-          🌷 꽃 {flowers}개 예약 — 사진 {flowers}장을 다 올려야 "제작 완료"로 바뀌어요 (지금 {photos.length}장)
+          🌷 꽃 {flowers}개 예약 — 사진 {flowers}장을 다 올려야 “제작 완료”로 바뀌어요 (지금 {photos.length}장)
         </p>
       )}
       <p className="mt-0.5 text-[12px] text-sub">📥 [사진 찍기]로 찍은 사진은 휴대폰에도 저장돼요 (갤러리 → 다운로드 앨범)</p>
