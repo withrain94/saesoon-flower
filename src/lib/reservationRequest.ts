@@ -157,6 +157,9 @@ export function buildReservationRequest(
     paypalAmount: paymentMethod === "paypal" ? getPaypalAmount(totalPrice) : 0,
     cashReceiptType,
     cashReceiptNumber: cashReceiptType === "none" ? "" : text(data, "cashReceiptNumber"),
+    ...(cashReceiptType === "taxInvoice"
+      ? { taxInvoiceCompany: text(data, "taxInvoiceCompany"), taxInvoiceEmail: text(data, "taxInvoiceEmail") }
+      : {}),
     cardKind,
     // 온라인 결제 여부는 서버가 환경변수로 정함
     tossPayment: false,

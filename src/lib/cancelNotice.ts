@@ -25,7 +25,9 @@ export function buildCancelNotice(
   const payment = ko.payment.methods[request.paymentMethod].label;
   const cashReceipt =
     request.paymentMethod === "bank" && request.cashReceiptType !== "none"
-      ? `현금영수증 신청 있음(${ko.payment.cashReceiptOptions[request.cashReceiptType]}) — 발행했다면 취소 발행`
+      ? request.cashReceiptType === "taxInvoice"
+        ? "세금계산서 요청 있음 — 발행했다면 수정(취소) 발행"
+        : `현금영수증 신청 있음(${ko.payment.cashReceiptOptions[request.cashReceiptType]}) — 발행했다면 취소 발행`
       : null;
   const refundGuide =
     request.paymentMethod === "bank"

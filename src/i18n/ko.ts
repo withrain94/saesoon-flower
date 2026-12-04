@@ -765,13 +765,17 @@ export const ko = {
     cardPayerOptions: { same: "예약자와 동일합니다", other: "예약자와 다릅니다" },
     cardPayerAria: "카드 결제하실 분 성함·연락처",
     cardPayerPlaceholder: "결제하실 분 성함과 연락처 (예: 김결제 010-1234-5678)",
-    cashReceiptTitle: "현금영수증",
-    cashReceiptOptions: { none: "신청 안 함", income: "소득공제", expense: "지출증빙" },
+    cashReceiptTitle: "현금영수증·세금계산서",
+    cashReceiptOptions: { none: "신청 안 함", income: "소득공제", expense: "지출증빙", taxInvoice: "세금계산서" },
     cashReceiptInputs: {
       income: { placeholder: "휴대폰 번호 010-0000-0000", title: "휴대폰 번호를 확인해 주세요. (예: 010-1234-5678)" },
       expense: { placeholder: "사업자등록번호 000-00-00000", title: "사업자등록번호 10자리를 확인해 주세요. (예: 123-45-67890)" },
+      taxInvoice: { placeholder: "사업자등록번호 또는 고유번호 000-00-00000", title: "사업자등록번호(또는 고유번호) 10자리를 확인해 주세요. (예: 123-45-67890)" },
     },
     cashReceiptNumberAria: (label: string) => `${label} 번호`,
+    taxInvoiceCompanyPlaceholder: "상호(기관명)",
+    taxInvoiceEmailPlaceholder: "세금계산서 받을 이메일",
+    taxInvoiceNote: "입금이 확인되면 적어주신 이메일로 세금계산서를 보내드려요.",
     naverNote: "네이버페이 결제는 네이버 예약에서 따로 예약해 주세요.",
     naverLink: "네이버 예약 바로가기 ›",
     /** 해외 결제 안내 — 외국어 화면에서는 결제 방법 위에 크게 */
@@ -812,6 +816,10 @@ export const ko = {
     download: (title: string) => `⬇ ${title} PDF 다운로드`,
     downloading: "파일 만드는 중…",
     downloadNote: "누르면 PDF 파일이 바로 저장돼요. 휴대폰은 '다운로드' 폴더(아이폰은 파일 앱)에서 찾을 수 있어요. 이 화면을 닫기 전에 저장해 주세요.",
+    editNames: "✏️ 서류 상품명 고치기",
+    editNamesNote: "견적서·거래명세표에 적힐 상품명을 원하는 대로 바꿀 수 있어요. 비워 두면 원래 이름이 들어가요. 금액·수량은 바뀌지 않아요.",
+    editNamesClose: "고치기 닫기",
+    editNameAria: (original: string) => `${original} 대신 적을 상품명`,
     downloadFailed: `파일을 받지 못했어요. 다시 눌러보고, 카카오톡 등 앱 안에서 열었다면 Safari·Chrome에서 시도해 주세요. 계속 안 되면 매장(${businessInfo.phone})으로 연락해 주세요.`,
     tabsAria: "서류 종류",
     /** 외국어 화면에서만 — 서류는 한국어로 작성됨 */
@@ -826,6 +834,7 @@ export const ko = {
     reminder: "예약 시간이 되기 전에 예약자 연락처로 안내 문자를 보내드려요.",
     paymentMethod: (label: string) => `결제 방법 · ${label}`,
     cashReceipt: (label: string, number: string) => `현금영수증 · ${label} ${number}`,
+    taxInvoice: (company: string, number: string, email: string) => `세금계산서 · ${company} ${number} · ${email}`,
     cardPayer: (contact: string) => `결제하실 분 · ${contact}`,
     cardPayerSame: "예약자와 동일",
     paypal: (amount: string, email: string) => `PayPal 결제 금액 ${amount} · 결제 요청 받을 이메일 ${email}`,
@@ -869,11 +878,11 @@ export const ko = {
     items: [
       {
         title: "수집 항목",
-        body: "예약자 성함·연락처(필수), 받는 분 성함·연락처·배송지 주소, 메시지 문구, 승진·수료 토퍼에 넣을 보내는 분 이름 또는 팀 이름·수료 과정, 호접난 배송 식당·식당 예약 이름, 현금영수증 번호, 카드 결제하실 분 연락처, PayPal 결제 요청 이메일, 서류에 적을 상호·사업자등록번호, 입금 후 예약 취소 시 환불받을 은행명·계좌번호·예금주 (해당하는 경우)",
+        body: "예약자 성함·연락처(필수), 받는 분 성함·연락처·배송지 주소, 메시지 문구, 승진·수료 토퍼에 넣을 보내는 분 이름 또는 팀 이름·수료 과정, 호접난 배송 식당·식당 예약 이름, 현금영수증 번호, 세금계산서 사업자(고유)번호·상호·이메일, 카드 결제하실 분 연락처, PayPal 결제 요청 이메일, 서류에 적을 상호·사업자등록번호, 입금 후 예약 취소 시 환불받을 은행명·계좌번호·예금주 (해당하는 경우)",
       },
       {
         title: "이용 목적",
-        body: "예약 접수·확인 연락, 상품 제작 및 픽업·배송, 결제 확인, 현금영수증·견적서·거래명세표 발급, 예약 취소 시 환불",
+        body: "예약 접수·확인 연락, 상품 제작 및 픽업·배송, 결제 확인, 현금영수증·세금계산서·견적서·거래명세표 발급, 예약 취소 시 환불",
       },
       {
         title: "보유 기간",
@@ -936,6 +945,9 @@ export const ko = {
     orchidReservationName: "식당에 예약된 이름을 적어주세요.",
     cashReceiptPhone: "현금영수증 휴대폰 번호를 확인해 주세요.",
     cashReceiptBusiness: "현금영수증 사업자등록번호를 확인해 주세요.",
+    taxInvoiceBusiness: "세금계산서 사업자등록번호(또는 고유번호)를 확인해 주세요.",
+    taxInvoiceCompany: "세금계산서 상호(기관명)를 적어주세요.",
+    taxInvoiceEmail: "세금계산서 받을 이메일을 확인해 주세요.",
     cardPayer: "카드 결제하실 분 연락처를 적어주세요.",
     paypalEmail: "PayPal 결제 요청 받을 이메일을 확인해 주세요.",
     documentCompany: "서류에 적을 상호·기관명을 입력해 주세요.",

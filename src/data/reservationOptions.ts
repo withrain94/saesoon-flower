@@ -113,6 +113,8 @@ export const cashReceiptOptions: CashReceiptOption[] = [
   { value: "none" },
   { value: "income", input: { pattern: PHONE_PATTERN, inputMode: "tel" } },
   { value: "expense", input: { pattern: BUSINESS_NUMBER_PATTERN, inputMode: "numeric" } },
+  // 세금계산서 — 사업자등록번호 또는 고유번호(같은 10자리) + 상호 + 이메일 (2026-12-04 사용자 요청)
+  { value: "taxInvoice", input: { pattern: BUSINESS_NUMBER_PATTERN, inputMode: "numeric" } },
 ];
 
 /** 받는 방법 — 첫 번째가 기본값 */

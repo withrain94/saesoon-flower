@@ -3,7 +3,7 @@ import AdminHeader from "@/components/admin/AdminHeader";
 import CashReceiptIssuedCheckbox from "@/components/admin/CashReceiptIssuedCheckbox";
 import StatusBadge from "@/components/admin/StatusBadge";
 import { ko } from "@/i18n/ko";
-import { formatAdminDate, formatAdminDateTime, formatAdminTime } from "@/lib/adminFormat";
+import { describeTaxInvoice, formatAdminDate, formatAdminDateTime, formatAdminTime } from "@/lib/adminFormat";
 import {
   buildNtsCashReceiptRows,
   cashReceiptBasisLabels,
@@ -64,7 +64,7 @@ export default async function CashReceiptsPage({ searchParams }: PageProps<"/adm
       <AdminHeader email={email} />
       <main className="mx-auto max-w-3xl px-4 py-4">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-[18px] font-extrabold text-ink">🧾 현금영수증 신청 내역</h1>
+          <h1 className="text-[18px] font-extrabold text-ink">🧾 현금영수증·세금계산서 신청 내역</h1>
           <Link href="/admin" className="text-[13px] font-semibold text-brand-dark">
             ‹ 예약 목록
           </Link>
@@ -156,7 +156,9 @@ export default async function CashReceiptsPage({ searchParams }: PageProps<"/adm
                       <dd className="font-semibold text-ink">{ko.format.price(request.totalPrice)}</dd>
                       <dt className="text-sub">종류·번호</dt>
                       <dd className="text-body">
-                        {ko.payment.cashReceiptOptions[request.cashReceiptType]} · {request.cashReceiptNumber}
+                        {request.cashReceiptType === "taxInvoice"
+                          ? describeTaxInvoice(request)
+                          : `${ko.payment.cashReceiptOptions[request.cashReceiptType]} · ${request.cashReceiptNumber}`}
                       </dd>
                     </dl>
                     <div className="mt-2 border-t border-line pt-2">

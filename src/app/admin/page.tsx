@@ -143,7 +143,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           href="/admin/cash-receipts"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
-          🧾 현금영수증 신청 내역 (달별 · 발급 체크)
+          🧾 현금영수증·세금계산서 신청 내역 (달별 · 발급 체크)
           <span className="text-sub">›</span>
         </Link>
         <Link

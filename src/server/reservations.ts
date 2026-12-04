@@ -188,7 +188,7 @@ export async function listCashReceiptReservations(): Promise<StoredReservation[]
   const { data, error } = await createDatabaseClient()
     .from(TABLE)
     .select(COLUMNS)
-    .in("request->>cashReceiptType", ["income", "expense"])
+    .in("request->>cashReceiptType", ["income", "expense", "taxInvoice"])
     .order("created_at", { ascending: false })
     .limit(10000);
   if (error) throw error;

@@ -2,16 +2,21 @@
 
 import { useState } from "react";
 import DocumentDownloadButton from "@/components/ui/DocumentDownloadButton";
+import DocumentItemNamesEditor from "@/components/ui/DocumentItemNamesEditor";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { useT } from "@/hooks/useLocale";
-import { buildBusinessDocument, DOCUMENT_WIDTH } from "@/lib/documents";
+import { buildBusinessDocument, DOCUMENT_WIDTH, documentDefaultNames } from "@/lib/documents";
 import type { BusinessDocumentType, ReservationRequest } from "@/types/reservation";
 import BusinessDocumentView from "./BusinessDocumentView";
 
 /** 완료 화면 — 요청한 서류 PDF 다운로드 + 미리보기 */
 export default function DocumentsPanel({ id, reservation }: { id: string; reservation: ReservationRequest }) {
   const t = useT();
-  const docs = reservation.documents.map((type) => buildBusinessDocument(type, reservation));
+  // 서류 상품명 고치기 (2026-12-04 사용자 요청) — 미리보기에 바로 보이고, PDF를 받을 때 저장됨
+  const defaults = documentDefaultNames(reservation);
+  const [names, setNames] = useState<string[]>(() => defaults.map((_, i) => reservation.documentItemNames?.[i] ?? ""));
+  const edited = { ...reservation, documentItemNames: names };
+  const docs = reservation.documents.map((type) => buildBusinessDocument(type, edited));
   const [activeType, setActiveType] = useState<BusinessDocumentType>(reservation.documents[0]);
   // 화면 미리보기는 폭에 맞춰 축소 (인쇄는 globals.css에서 원래 크기)
   const [areaRef, areaWidth] = useElementWidth<HTMLDivElement>();
@@ -30,8 +35,20 @@ export default function DocumentsPanel({ id, reservation }: { id: string; reserv
             label={t.documents.download(t.documents.options[doc.type])}
             busyLabel={t.documents.downloading}
             failedText={t.documents.downloadFailed}
+            names={names}
           />
         ))}
+        <DocumentItemNamesEditor
+          defaults={defaults}
+          names={names}
+          onChange={setNames}
+          labels={{
+            open: t.documents.editNames,
+            note: t.documents.editNamesNote,
+            close: t.documents.editNamesClose,
+            aria: t.documents.editNameAria,
+          }}
+        />
       </div>
       <p className="mt-1.5 px-1 text-[12px] text-sub">
         {t.documents.downloadNote} {t.documents.koreanOnly}

@@ -212,6 +212,13 @@ export function validateReservationRequest(
     paymentMethod === "bank" && !tossPayment ? oneOf(raw.cashReceiptType, cashReceiptTypes, "none") : "none";
   const cashReceiptNumber = cashReceiptType === "none" ? "" : str(raw.cashReceiptNumber, 25);
   if (cashReceiptType === "income" && !PHONE.test(cashReceiptNumber)) return fail(validation.cashReceiptPhone);
+  const taxInvoiceCompany = cashReceiptType === "taxInvoice" ? str(raw.taxInvoiceCompany, 60) : "";
+  const taxInvoiceEmail = cashReceiptType === "taxInvoice" ? str(raw.taxInvoiceEmail, 100) : "";
+  if (cashReceiptType === "taxInvoice") {
+    if (!BUSINESS_NUMBER.test(cashReceiptNumber)) return fail(validation.taxInvoiceBusiness);
+    if (!taxInvoiceCompany) return fail(validation.taxInvoiceCompany);
+    if (!EMAIL.test(taxInvoiceEmail)) return fail(validation.taxInvoiceEmail);
+  }
   if (cashReceiptType === "expense" && !BUSINESS_NUMBER.test(cashReceiptNumber)) {
     return fail(validation.cashReceiptBusiness);
   }
@@ -254,6 +261,7 @@ export function validateReservationRequest(
       paypalAmount: paymentMethod === "paypal" ? getPaypalAmount(totalPrice) : 0,
       cashReceiptType,
       cashReceiptNumber,
+      ...(cashReceiptType === "taxInvoice" ? { taxInvoiceCompany, taxInvoiceEmail } : {}),
       cardKind,
       tossPayment,
       cardPayer,

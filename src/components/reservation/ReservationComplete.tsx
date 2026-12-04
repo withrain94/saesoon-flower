@@ -75,10 +75,12 @@ export default function ReservationComplete({
             <BankAccountCard deadline={submitted.paymentDeadline} />
             {reservation.cashReceiptType !== "none" && (
               <p className="px-1 text-[13px] text-body">
-                {t.complete.cashReceipt(
-                  t.payment.cashReceiptOptions[reservation.cashReceiptType],
-                  reservation.cashReceiptNumber,
-                )}
+                {reservation.cashReceiptType === "taxInvoice"
+                  ? t.complete.taxInvoice(reservation.taxInvoiceCompany ?? "", reservation.cashReceiptNumber, reservation.taxInvoiceEmail ?? "")
+                  : t.complete.cashReceipt(
+                      t.payment.cashReceiptOptions[reservation.cashReceiptType],
+                      reservation.cashReceiptNumber,
+                    )}
               </p>
             )}
           </>

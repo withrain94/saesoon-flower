@@ -28,7 +28,8 @@ export type OrchidDelivery = {
 };
 
 /** 현금영수증 — 계좌이체일 때만 */
-export type CashReceiptType = "none" | "income" | "expense";
+/** taxInvoice: 세금계산서 요청 (2026-12-04 사용자 요청 — 현금영수증과 함께 발급할 수 없어 같은 칸에서 고름) */
+export type CashReceiptType = "none" | "income" | "expense" | "taxInvoice";
 
 /**
  * 카드 종류 — online: 개인카드, 신청 직후 토스페이먼츠 결제창에서 바로 결제 /
@@ -170,8 +171,17 @@ export type ReservationRequest = {
   paypalAmount: number;
   /** 계좌이체가 아니면 "none" */
   cashReceiptType: CashReceiptType;
-  /** 소득공제: 휴대폰 번호 / 지출증빙: 사업자등록번호 */
+  /** 소득공제: 휴대폰 번호 / 지출증빙: 사업자등록번호 / 세금계산서: 사업자등록번호 또는 고유번호 */
   cashReceiptNumber: string;
+  /** 세금계산서 상호(기관명) — 세금계산서가 아니면 없음 */
+  taxInvoiceCompany?: string;
+  /** 세금계산서 받을 이메일 — 세금계산서가 아니면 없음 */
+  taxInvoiceEmail?: string;
+  /**
+   * 견적서·거래명세표에 적을 상품명 (손님·관리자가 고침, 2026-12-04 사용자 요청) — 서류 줄 순서(상품 → 초콜릿·옵션)대로,
+   * 빈 칸은 원래 이름. 없으면 전부 원래 이름
+   */
+  documentItemNames?: string[];
   /** 카드 결제일 때 개인카드(온라인)/법인카드(키인) — 카드가 아니면 "keyin" */
   cardKind: CardKind;
   /**
@@ -352,6 +362,8 @@ export type ReservationFormField =
   | "paypalEmail"
   | "cashReceiptType"
   | "cashReceiptNumber"
+  | "taxInvoiceCompany"
+  | "taxInvoiceEmail"
   | "cardKind"
   | "cardPayer"
   | "cardPayerContact"

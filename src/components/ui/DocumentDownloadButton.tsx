@@ -26,6 +26,7 @@ export default function DocumentDownloadButton({
   label,
   busyLabel,
   failedText,
+  names,
 }: {
   id: string;
   type: BusinessDocumentType;
@@ -33,6 +34,8 @@ export default function DocumentDownloadButton({
   label: string;
   busyLabel: string;
   failedText: string;
+  /** 서류에 적을 상품명 (고쳤을 때만, 빈 칸 = 원래 이름) — 서버가 저장하고 PDF에 씀 */
+  names?: string[];
 }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -45,6 +48,7 @@ export default function DocumentDownloadButton({
       body.set("id", id);
       body.set("type", type);
       body.set("phone", phone);
+      if (names) body.set("names", JSON.stringify(names));
       const response = await fetch(documentPdfPath, { method: "POST", body });
       if (!response.ok) throw new Error(String(response.status));
 

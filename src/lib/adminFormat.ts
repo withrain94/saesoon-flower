@@ -125,6 +125,11 @@ export function describeDeliveryRecipient(request: ReservationRequest, delivery:
 /**
  * 결제 방법 한 줄 — "계좌이체 · 현금영수증 소득공제 010-…" / "카드 결제 · 결제하실 분 …" / "PayPal 66,000원 · 이메일"
  */
+/** 세금계산서 요청 한 줄 — "세금계산서 요청 · 상호 · 사업자번호 · 이메일" (2026-12-04 사용자 요청) */
+export function describeTaxInvoice(request: Pick<ReservationRequest, "cashReceiptNumber" | "taxInvoiceCompany" | "taxInvoiceEmail">) {
+  return ["세금계산서 요청", request.taxInvoiceCompany, request.cashReceiptNumber, request.taxInvoiceEmail].filter(Boolean).join(" · ");
+}
+
 export function describePayment(request: ReservationRequest) {
   // 네이버 예약에서 옮겨 온 예약 — 결제는 네이버에서 끝남
   if (request.naver) {
@@ -152,6 +157,7 @@ export function describePayment(request: ReservationRequest) {
   switch (request.paymentMethod) {
     case "bank":
       if (request.tossPayment) return `${label} · 예약 전용 계좌(입금되면 자동 확인)`;
+      if (request.cashReceiptType === "taxInvoice") return `${label} · ${describeTaxInvoice(request)}`;
       return request.cashReceiptType === "none"
         ? label
         : `${label} · 현금영수증 ${payment.cashReceiptOptions[request.cashReceiptType]} ${request.cashReceiptNumber}`;

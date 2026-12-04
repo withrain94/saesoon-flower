@@ -161,7 +161,9 @@ export default function LookupReservationDetails({
         )}
         {request.paymentMethod === "bank" && request.cashReceiptType !== "none" && (
           <p className="mt-1 text-[13px] text-body">
-            {t.complete.cashReceipt(t.payment.cashReceiptOptions[request.cashReceiptType], request.cashReceiptNumber)}
+            {request.cashReceiptType === "taxInvoice"
+              ? t.complete.taxInvoice(request.taxInvoiceCompany ?? "", request.cashReceiptNumber, request.taxInvoiceEmail ?? "")
+              : t.complete.cashReceipt(t.payment.cashReceiptOptions[request.cashReceiptType], request.cashReceiptNumber)}
           </p>
         )}
         {request.paymentMethod === "card" && !request.tossPayment && (

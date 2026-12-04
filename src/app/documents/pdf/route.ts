@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   const field = (name: string) => String(form?.get(name) ?? "").trim();
 
-  const result = await getDocumentPdf(field("id"), field("type"), field("phone"));
+  const result = await getDocumentPdf(field("id"), field("type"), field("phone"), field("names"));
   if (!result.ok) return new Response(null, { status: result.status });
 
   return new Response(new Uint8Array(result.pdf), {

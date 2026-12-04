@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
+import { buildBusinessDocument, cleanDocumentItemNames, documentDefaultNames } from "@/lib/documents";
 import { validateReservationRequest } from "@/lib/reservationValidation";
 import { toNowInTimeZone } from "@/lib/time";
 import type { ReservationRequest } from "@/types/reservation";
@@ -177,5 +178,36 @@ describe("서버에서 다시 검사 (lib/reservationValidation)", () => {
     const result = check(request({ paymentMethod: "paypal", paypalEmail: "guest@example.com" }));
     assert.equal(result.ok, true);
     if (result.ok) assert.ok(result.request.paypalAmount > result.request.totalPrice);
+  });
+
+  it("세금계산서 요청 — 사업자(고유)번호·상호·이메일 모두 필요, 계좌이체만 (2026-12-04)", () => {
+    const tax = { cashReceiptType: "taxInvoice" as const, cashReceiptNumber: "403-82-13414", taxInvoiceCompany: "새순상사", taxInvoiceEmail: "a@b.co.kr" };
+    const ok = check(request(tax));
+    assert.equal(ok.ok, true);
+    if (ok.ok) {
+      assert.equal(ok.request.taxInvoiceCompany, "새순상사");
+      assert.equal(ok.request.taxInvoiceEmail, "a@b.co.kr");
+    }
+    assert.equal(check(request({ ...tax, cashReceiptNumber: "1234" })).ok, false);
+    assert.equal(check(request({ ...tax, taxInvoiceCompany: "" })).ok, false);
+    assert.equal(check(request({ ...tax, taxInvoiceEmail: "메일" })).ok, false);
+    // 카드면 세금계산서 칸은 버림
+    const card = check(request({ ...tax, paymentMethod: "card" }));
+    assert.equal(card.ok, true);
+    if (card.ok) {
+      assert.equal(card.request.cashReceiptType, "none");
+      assert.equal(card.request.taxInvoiceCompany, undefined);
+    }
+  });
+
+  it("서류 상품명 고치기 — 줄 수가 맞아야, 빈 칸·같은 이름은 원래 이름 (2026-12-04)", () => {
+    const base = request({ documents: ["quote"], documentCompany: "새순상사" });
+    const defaults = documentDefaultNames(base);
+    assert.equal(cleanDocumentItemNames(base, ["축하 꽃다발"])?.[0], "축하 꽃다발");
+    assert.equal(cleanDocumentItemNames(base, [defaults[0]]), undefined);
+    assert.equal(cleanDocumentItemNames(base, ["", "x"]), null);
+    const doc = buildBusinessDocument("quote", { ...base, documentItemNames: ["  축하   꽃다발 "] });
+    assert.equal(doc.rows[0].name, "  축하   꽃다발 ".trim());
+    assert.equal(buildBusinessDocument("quote", { ...base, documentItemNames: [""] }).rows[0].name, defaults[0]);
   });
 });

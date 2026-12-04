@@ -225,14 +225,25 @@ export default function ReservationDetail({
               <TossPaymentPanel reservation={reservation} />
             </Row>
           )}
-          {request.paymentMethod === "bank" && !request.tossPayment && (
+          {request.paymentMethod === "bank" && !request.tossPayment && request.cashReceiptType !== "taxInvoice" && (
             <Row label={payment.cashReceiptTitle}>
               {payment.cashReceiptOptions[request.cashReceiptType]}
               {request.cashReceiptNumber && ` · ${request.cashReceiptNumber}`}
             </Row>
           )}
+          {/* 손님이 신청서에서 요청한 세금계산서 (2026-12-04 사용자 요청) */}
+          {request.cashReceiptType === "taxInvoice" && (
+            <>
+              <Row label="세금계산서">
+                <span className="font-semibold">요청</span>
+              </Row>
+              <Row label="상호(기관명)">{request.taxInvoiceCompany}</Row>
+              <Row label="사업자·고유번호">{request.cashReceiptNumber}</Row>
+              <Row label="받을 이메일">{request.taxInvoiceEmail}</Row>
+            </>
+          )}
           {request.paymentMethod === "bank" && request.cashReceiptType !== "none" && (
-            <Row label="발급">
+            <Row label={request.cashReceiptType === "taxInvoice" ? "발행" : "발급"}>
               <CashReceiptIssuedCheckbox id={id} issuedAt={reservation.cashReceiptIssuedAt} />
             </Row>
           )}

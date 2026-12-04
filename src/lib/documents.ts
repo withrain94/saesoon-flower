@@ -63,6 +63,38 @@ function documentStamp(submittedAt: string) {
   };
 }
 
+/** 서류에 적을 상품명 한 칸 최대 글자 수 */
+export const DOCUMENT_ITEM_NAME_MAX = 40;
+
+/** 서류 줄마다 원래 상품명 (상품 → 초콜릿·옵션 순서, "(과세)" 표시 전) — 손님이 고칠 칸의 기본값 */
+export function documentDefaultNames(reservation: Pick<ReservationRequest, "items" | "chocolates">): string[] {
+  const products = reservation.items.map((item) => {
+    const product = allProducts.find((candidate) => candidate.id === item.productId);
+    return product ? getItemName(product) : getSavedItemName(item);
+  });
+  const addOns = (reservation.chocolates ?? []).map(
+    (chocolate) => ko.chocolate.items[chocolate.chocolateId as ChocolateId]?.name ?? chocolate.chocolateId,
+  );
+  return [...products, ...addOns];
+}
+
+/**
+ * 손님·관리자가 고친 서류 상품명 정리 (2026-12-04 사용자 요청) — 줄 수가 다르면 null(거절),
+ * 앞뒤 공백 정리·글자 수 자르기, 원래 이름과 같으면 빈 칸, 전부 빈 칸이면 undefined(고친 것 없음)
+ */
+export function cleanDocumentItemNames(
+  reservation: Pick<ReservationRequest, "items" | "chocolates">,
+  names: unknown,
+): string[] | undefined | null {
+  const defaults = documentDefaultNames(reservation);
+  if (!Array.isArray(names) || names.length !== defaults.length) return null;
+  const cleaned = names.map((name, index) => {
+    const text = (typeof name === "string" ? name : "").replace(/\s+/g, " ").trim().slice(0, DOCUMENT_ITEM_NAME_MAX);
+    return text === defaults[index] ? "" : text;
+  });
+  return cleaned.some(Boolean) ? cleaned : undefined;
+}
+
 export function buildBusinessDocument(
   type: BusinessDocumentType,
   reservation: ReservationRequest,
@@ -73,9 +105,13 @@ export function buildBusinessDocument(
   const payment = paymentMethodOptions.find((option) => option.value === reservation.paymentMethod);
 
   const won = (value: number) => value.toLocaleString("ko-KR");
-  const rows = reservation.items.map((item) => {
+  // 손님이 고친 상품명이 있으면 그 이름 (빈 칸·줄 수가 안 맞으면 원래 이름)
+  const defaults = documentDefaultNames(reservation);
+  const custom = reservation.documentItemNames?.length === defaults.length ? reservation.documentItemNames : [];
+  const nameAt = (index: number) => custom[index]?.trim() || defaults[index];
+  const rows = reservation.items.map((item, index) => {
     const product = allProducts.find((candidate) => candidate.id === item.productId);
-    const name = product ? getItemName(product) : getSavedItemName(item);
+    const name = nameAt(index);
     const taxable = Math.min(product?.taxableAmount ?? 0, item.price);
     return {
       // 초콜릿·인형이 든 패키지는 과세 부분(초콜릿·인형 값)을 이름 옆에 (1개 기준)
@@ -87,9 +123,9 @@ export function buildBusinessDocument(
   });
 
   // 함께 담은 초콜릿도 한 줄씩 (합계가 결제 금액과 같아야 함)
-  for (const chocolate of reservation.chocolates ?? []) {
+  for (const [index, chocolate] of (reservation.chocolates ?? []).entries()) {
     rows.push({
-      name: `${ko.chocolate.items[chocolate.chocolateId as ChocolateId]?.name ?? chocolate.chocolateId} (과세)`,
+      name: `${nameAt(reservation.items.length + index)} (과세)`,
       quantity: chocolate.quantity,
       unitPrice: chocolate.price,
       amount: chocolate.price * chocolate.quantity,

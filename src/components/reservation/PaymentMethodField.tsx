@@ -271,7 +271,7 @@ function CardPayerField() {
   );
 }
 
-/** 현금영수증 (소득공제·지출증빙) — 계좌이체일 때만 보임 */
+/** 현금영수증 (소득공제·지출증빙)·세금계산서 — 계좌이체일 때만 보임 (세금계산서는 2026-12-04 사용자 요청) */
 function CashReceiptField() {
   const t = useT();
   const [type, setType] = useState<CashReceiptType>(cashReceiptOptions[0].value);
@@ -280,7 +280,7 @@ function CashReceiptField() {
   return (
     <div className="rounded-xl bg-white px-4 py-3">
       <p className="text-[14px] font-bold text-ink">{t.payment.cashReceiptTitle}</p>
-      <div role="radiogroup" aria-label={t.payment.cashReceiptTitle} className="mt-2 grid grid-cols-3 gap-1.5">
+      <div role="radiogroup" aria-label={t.payment.cashReceiptTitle} className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-4">
         {cashReceiptOptions.map((option) => {
           const active = option.value === type;
           return (
@@ -317,6 +317,32 @@ function CashReceiptField() {
           placeholder={t.payment.cashReceiptInputs[selected.value].placeholder}
           className={`${inputClassName} mt-2`}
         />
+      )}
+      {/* 세금계산서 — 사업자등록번호(또는 고유번호) 위 칸 + 상호 + 이메일 */}
+      {type === "taxInvoice" && (
+        <>
+          <input
+            name="taxInvoiceCompany"
+            type="text"
+            required
+            maxLength={60}
+            autoComplete="organization"
+            aria-label={t.payment.taxInvoiceCompanyPlaceholder}
+            placeholder={t.payment.taxInvoiceCompanyPlaceholder}
+            className={`${inputClassName} mt-2`}
+          />
+          <input
+            name="taxInvoiceEmail"
+            type="email"
+            required
+            maxLength={100}
+            autoComplete="email"
+            aria-label={t.payment.taxInvoiceEmailPlaceholder}
+            placeholder={t.payment.taxInvoiceEmailPlaceholder}
+            className={`${inputClassName} mt-2`}
+          />
+          <p className="mt-1.5 text-[12px] text-sub">{t.payment.taxInvoiceNote}</p>
+        </>
       )}
     </div>
   );
