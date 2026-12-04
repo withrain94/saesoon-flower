@@ -12,6 +12,7 @@ import {
 } from "@/lib/adminFormat";
 import { parseDateKey } from "@/lib/date";
 import { formatReceiptNumber } from "@/lib/format";
+import { postpaidMark } from "@/lib/postpaid";
 import { getSlotHour } from "@/lib/time";
 import type { ReservationDelivery, ReservationRequest, ReservationStatus, StoredReservation } from "@/types/reservation";
 
@@ -385,7 +386,10 @@ export function buildNotionRows({ id, status, adminMemo, request }: StoredReserv
   const receipt = formatReceiptNumber(id);
   const canceled = status === "canceled" ? CANCELED_MARK : "";
   // 입금 여부 — 표 칸 수를 바꾸면 이미 만든 날짜 표에 못 올리므로 결제 방법 칸 앞에 붙임 (취소는 예약종류에 [취소])
-  const paidMark = status === "received" ? UNPAID_MARK : status === "canceled" ? "" : "[입금 확인] ";
+  // 기업 후불은 입금 전이어도 진행 — 미수 금액 표시 (2026-12-04 사용자 요청)
+  const postpaid = postpaidMark(request);
+  const paidMark =
+    status === "canceled" ? "" : postpaid ? `${postpaid} ` : status === "received" ? UNPAID_MARK : "[입금 확인] ";
 
   // 함께 담은 옵션(초콜릿·인형·쇼핑백)은 따로 줄을 만들지 않고 첫 줄 색감 칸에 함께 (2026-11-27 사용자 요청) — 옵션 금액은 안 적고 총액만
   const addOns = (request.chocolates ?? [])

@@ -304,7 +304,8 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
         reservation.id.slice(0, 8).toUpperCase(),
         request.paymentMethod === "bank",
         request.receiveMethod === "pickup",
-        Boolean(request.naver),
+        // 기업 후불도 입금 전이라 "예약 완료되었습니다" (2026-12-04 사용자 요청)
+        Boolean(request.naver || request.postpaid),
         Boolean(getInstituteEvent(request)),
       ),
       withPhoto: false,

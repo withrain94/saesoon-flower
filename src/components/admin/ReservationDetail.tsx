@@ -29,6 +29,7 @@ import CompletionPanel from "./CompletionPanel";
 import AdminMemoForm from "./AdminMemoForm";
 import NotionSyncButton from "./NotionSyncButton";
 import OrdererSmsSender from "./OrdererSmsSender";
+import PostpaidPanel from "./PostpaidPanel";
 import CashReceiptIssuedCheckbox from "./CashReceiptIssuedCheckbox";
 import RefundCompletedCheckbox from "./RefundCompletedCheckbox";
 import ReminderToggle from "./ReminderToggle";
@@ -44,6 +45,7 @@ export default function ReservationDetail({
   completionPhotos,
   maxCompletionPhotos,
   smsConfigured,
+  suggestedInvoiceEmail = null,
 }: {
   reservation: StoredReservation;
   /** 완성 사진 (못 읽었으면 빈 목록) */
@@ -51,6 +53,8 @@ export default function ReservationDetail({
   maxCompletionPhotos: number;
   /** 자동 문자 발송(SMS Gate) 설정이 있는지 */
   smsConfigured: boolean;
+  /** 기업 후불 계산서 이메일 미리 채울 값 (같은 사업자번호 예전 예약) */
+  suggestedInvoiceEmail?: string | null;
 }) {
   const { id, request, status, adminMemo, createdAt } = reservation;
   const payment = ko.payment;
@@ -87,7 +91,7 @@ export default function ReservationDetail({
             }
           />
         </div>
-        {status === "received" && !request.naver && (
+        {status === "received" && !request.naver && !request.postpaid && (
           <div className="mt-3 border-t border-line pt-3">
             <OrdererSmsSender
               id={id}
@@ -244,6 +248,12 @@ export default function ReservationDetail({
             </>
           )}
         </Rows>
+        {/* 기업 후불 — 선입금 없이 진행 + 세금계산서 (2026-12-04 사용자 요청), 네이버·토스 결제 예약은 안 씀 */}
+        {!request.naver && !request.tossPayment && (
+          <div className="mt-3 border-t border-line pt-3 print:hidden">
+            <PostpaidPanel id={id} status={status} request={request} suggestedEmail={suggestedInvoiceEmail} />
+          </div>
+        )}
       </Card>
 
       {request.documents.length > 0 && (

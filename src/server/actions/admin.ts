@@ -11,6 +11,7 @@ import type { ReservationRequest, StoredReservation } from "@/types/reservation"
 import { buildEditedSmsText, buildRefundCompletedSmsText, toKoreanMobile } from "@/lib/autoSms";
 import { formatReceiptNumber } from "@/lib/format";
 import { applyProductEdit, productEditErrorText, type ProductEditInput } from "@/lib/productEdit";
+import { applyPostpaidInput, type PostpaidInput } from "@/lib/postpaid";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
 import { sendDueAutoSms } from "../autoSms";
@@ -332,4 +333,51 @@ function describeNotionResult(result: NotionSyncResult, trigger: "status" | "mem
     case "failed":
       return "저장은 됐지만 노션에 올리지 못했어요. 아래 ‘노션에 다시 올리기’를 눌러 주세요.";
   }
+}
+
+/**
+ * 기업 후불 켜기·고치기·끄기 (2026-12-04 사용자 요청 — 기업 예약은 선입금 없이 진행하고 세금계산서로 청구).
+ * 켤 때 "접수"면 "입금·결제 확인"으로 바꿔 제작·자동 문자가 진행되게 함 (확인 문자는 "예약 완료되었습니다", 자동 취소 안 함).
+ * input이 null이면 후불을 끔(상태는 그대로)
+ */
+export async function savePostpaidBilling(id: string, input: PostpaidInput | null): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation) return { error: "예약을 불러오지 못했어요." };
+  if (reservation.status === "canceled") return { error: "취소된 예약은 후불로 바꿀 수 없어요." };
+
+  let request: ReservationRequest;
+  if (input === null) {
+    request = { ...reservation.request };
+    delete request.postpaid;
+  } else {
+    const applied = applyPostpaidInput(reservation.request.postpaid, input, reservation.request.totalPrice, new Date());
+    if ("error" in applied) return { error: applied.error };
+    request = { ...reservation.request, postpaid: applied.billing };
+  }
+  const startConfirmed = input !== null && reservation.status === "received";
+  try {
+    await updateReservation(id, { request, ...(startConfirmed ? { status: "confirmed" as const } : {}) });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  const notionNotice = await syncNotion(id, "status");
+  if (startConfirmed) {
+    after(async () => {
+      try {
+        await sendDueAutoSms();
+      } catch {
+        console.error("[auto-sms] 후불 저장 뒤 바로 보내기 실패 — 10분 자동 실행이 다시 보냄");
+      }
+    });
+  }
+  refresh();
+  const notice = [
+    startConfirmed ? "후불로 진행해요 — 상태를 '입금·결제 확인'으로 바꿨고, 예약자에게 '예약 완료' 문자가 곧 나가요." : "저장했어요.",
+    notionNotice,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return { error: null, savedAt: Date.now(), notice };
 }

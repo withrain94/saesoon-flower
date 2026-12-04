@@ -151,6 +151,38 @@ export async function listAllReservations(): Promise<StoredReservation[]> {
   return (data as ReservationRow[]).map(fromRow);
 }
 
+/** 기업 후불 예약 전체 (받는 날 늦은 순, 취소 포함) — 관리자 "기업 후불·미수금" 화면용. 호출 전에 requireAdmin() 필수 */
+export async function listPostpaidReservations(): Promise<StoredReservation[]> {
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .select(COLUMNS)
+    .not("request->postpaid", "is", null)
+    .order("reservation_date", { ascending: false })
+    .limit(2000);
+  if (error) throw error;
+  return (data as ReservationRow[]).map(fromRow);
+}
+
+/**
+ * 같은 사업자등록번호로 예전에 적어 둔 계산서 이메일 (가장 최근) — 기업 후불을 켤 때 미리 채움.
+ * 호출 전에 requireAdmin() 필수
+ */
+export async function findInvoiceEmailByBusinessNumber(businessNumber: string): Promise<string | null> {
+  const digits = businessNumber.replace(/\D/g, "");
+  if (digits.length !== 10) return null;
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .select("request")
+    .not("request->postpaid", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  const found = (data as { request: ReservationRequest }[]).find(
+    (row) => (row.request.documentBusinessNumber ?? "").replace(/\D/g, "") === digits && row.request.postpaid?.invoiceEmail,
+  );
+  return found?.request.postpaid?.invoiceEmail ?? null;
+}
+
 /** 현금영수증을 신청한 예약 전체 (접수 늦은 순, 취소 포함) — 관리자 "현금영수증" 화면용. 호출 전에 requireAdmin() 필수 */
 export async function listCashReceiptReservations(): Promise<StoredReservation[]> {
   const { data, error } = await createDatabaseClient()

@@ -45,6 +45,8 @@ export function isAutoCancelTarget(reservation: AutoCancelReservation) {
     request.paymentMethod === "bank" &&
     !request.tossPayment &&
     !request.naver &&
+    // 기업 후불(선입금 없이 진행)은 자동 취소 안 함 (2026-12-04 사용자 요청)
+    !request.postpaid &&
     !reservation.cancelRequest &&
     !(reservation.adminMemo ?? "").startsWith(STORE_MEMO_MARK) &&
     new Date(reservation.createdAt) >= new Date(AUTO_CANCEL_START)

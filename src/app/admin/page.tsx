@@ -147,6 +147,13 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          href="/admin/receivables"
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
+        >
+          💼 기업 후불·미수금 (선입금 없이 진행 · 세금계산서 발행 체크)
+          <span className="text-sub">›</span>
+        </Link>
+        <Link
           href="/admin/stats"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >

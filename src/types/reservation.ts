@@ -205,6 +205,25 @@ export type ReservationRequest = {
    * 결제는 네이버에서 끝났고 자동 문자는 보내지 않음(사용자 결정)
    */
   naver?: NaverBookingInfo;
+  /**
+   * 기업 후불 — 선입금 없이 진행하고 세금계산서(계산서)로 청구 (관리자가 켬, 2026-12-04 사용자 요청).
+   * 켜면 상태는 "입금·결제 확인"으로 진행, 자동 취소 안 함, 확인 문자는 "예약 완료되었습니다"
+   */
+  postpaid?: PostpaidBilling;
+};
+
+/** 기업 후불 청구 기록 */
+export type PostpaidBilling = {
+  /** 미리 받은 금액 (없으면 0) */
+  paidAmount: number;
+  /** 세금계산서(계산서) 발행 금액 */
+  invoiceAmount: number;
+  /** 계산서 받을 이메일 */
+  invoiceEmail: string;
+  /** 계산서 발행 완료 시각 */
+  invoiceIssuedAt: string | null;
+  /** 남은 돈(미수금)을 다 받은 시각 */
+  settledAt: string | null;
 };
 
 /** 네이버 예약에서 옮겨 온 정보 */

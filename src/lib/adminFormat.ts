@@ -5,6 +5,7 @@ import { localeOptions } from "@/i18n";
 import { ko } from "@/i18n/ko";
 import { parseDateKey } from "@/lib/date";
 import { getSavedItemName } from "@/lib/selection";
+import { outstandingAmount } from "@/lib/postpaid";
 import { getSlotHour, SHOP_TIME_ZONE } from "@/lib/time";
 import type { Locale } from "@/types/i18n";
 import type { ProductCategoryId, ReservationDelivery, ReservationRequest } from "@/types/reservation";
@@ -132,6 +133,19 @@ export function describePayment(request: ReservationRequest) {
       .filter(Boolean)
       .join(" ");
     return `네이버 예약 · ${paid} · 예약번호 ${naver.bookingNumber}`;
+  }
+  // 기업 후불 — 선입금 없이 진행, 세금계산서로 청구 (2026-12-04 사용자 요청)
+  if (request.postpaid) {
+    const { postpaid } = request;
+    const left = outstandingAmount(request);
+    return [
+      "기업 후불(세금계산서)",
+      postpaid.paidAmount ? `받은 금액 ${ko.format.price(postpaid.paidAmount)}` : "",
+      left > 0 ? `미수 ${ko.format.price(left)}` : "미수 없음",
+      postpaid.invoiceIssuedAt ? `계산서 ${ko.format.price(postpaid.invoiceAmount)} 발행 완료` : "계산서 발행 전",
+    ]
+      .filter(Boolean)
+      .join(" · ");
   }
   const { payment } = ko;
   const label = payment.methods[request.paymentMethod].label;

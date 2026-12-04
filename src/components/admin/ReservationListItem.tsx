@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ko } from "@/i18n/ko";
 import { formatAdminDateTime, formatAdminTime, localeNames, summarizeItems } from "@/lib/adminFormat";
+import { postpaidMark } from "@/lib/postpaid";
 import type { StoredReservation } from "@/types/reservation";
 import StatusBadge from "./StatusBadge";
 
@@ -40,7 +41,9 @@ export default function ReservationListItem({ reservation }: { reservation: Stor
       <p className="mt-1 text-[14px] text-body">{summarizeItems(request)}</p>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-sub">
         <span className="font-semibold text-strong">{ko.format.price(request.totalPrice)}</span>
-        {request.naver ? (
+        {request.postpaid ? (
+          <span className="rounded bg-brand-tint px-1.5 py-0.5 font-semibold text-brand-dark">💼 기업 후불 {postpaidMark(request)}</span>
+        ) : request.naver ? (
           <span className="rounded bg-soft px-1.5 py-0.5 font-semibold text-strong">네이버 예약</span>
         ) : (
           <span>{ko.payment.methods[request.paymentMethod].label}</span>

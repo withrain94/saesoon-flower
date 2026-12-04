@@ -5,7 +5,7 @@ import ReservationDetail from "@/components/admin/ReservationDetail";
 import { isReservationId, requireAdmin } from "@/server/auth";
 import { listCompletionPhotos, MAX_COMPLETION_PHOTOS } from "@/server/completionPhotos";
 import { getSmsGateEnv } from "@/server/env";
-import { getReservation } from "@/server/reservations";
+import { findInvoiceEmailByBusinessNumber, getReservation } from "@/server/reservations";
 
 /** [지금 문자 보내기]가 폰 발송 결과를 40초까지 기다리므로 넉넉히 */
 export const maxDuration = 60;
@@ -23,6 +23,11 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
   ]);
   if (reservation === null) notFound();
   const completionPhotos = reservation ? photos : [];
+  // 기업 후불 계산서 이메일 — 같은 사업자번호로 예전에 적어 둔 값 (2026-12-04 사용자 요청)
+  const suggestedInvoiceEmail =
+    reservation && !reservation.request.postpaid?.invoiceEmail && reservation.request.documentBusinessNumber
+      ? await findInvoiceEmailByBusinessNumber(reservation.request.documentBusinessNumber).catch(() => null)
+      : null;
 
   return (
     <>
@@ -37,6 +42,7 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
             completionPhotos={completionPhotos}
             maxCompletionPhotos={MAX_COMPLETION_PHOTOS}
             smsConfigured={getSmsGateEnv() !== null}
+            suggestedInvoiceEmail={suggestedInvoiceEmail}
           />
         ) : (
           <p className="rounded-xl bg-white px-4 py-5 text-[14px] text-danger">
