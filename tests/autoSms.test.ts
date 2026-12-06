@@ -208,7 +208,7 @@ describe("자동 문자 (lib/autoSms)", () => {
     const naver = { ...r, request: { ...r.request, naver: { bookingNumber: "1", paidAmount: 0, paymentLabel: "", requestNote: "" } } } as AutoSmsReservation;
     assert.match(getDueAutoSms(naver, at("2026-11-26T15:10+09:00"))[0].text, /홍길동님 12\/4 아침 8시 예약 완료되었습니다\. \(접수번호 5D7BBC7E\)/);
     // 픽업이면 매장 주소·지도, 배송이면 없음
-    assert.match(due[0].text, /픽업 장소: .+기지로 77.+\n\(롯데프레시 옆, 상가주차장 입구쪽, 호반6차 정문앞\)\n지도: https:\/\/naver\.me\//);
+    assert.match(due[0].text, /\n\n예약 시간 전에 완성 사진을 문자로.+\n사진을 받으신 후 편하신 시간에 매장 안 유리창 쪽\(카운터 쪽\) 무인 픽업 장소.+\n\n픽업 장소: .+기지로 77.+\n\(롯데프레시 옆, 상가주차장 입구쪽, 호반6차 정문앞\)\n지도: https:\/\/naver\.me\//);
     const delivery = reservation({ date: "2026-12-04", time: "08:00", receiveMethod: "delivery", createdAt: "2026-11-26T15:00+09:00" });
     const deliveryText = getDueAutoSms(delivery, at("2026-11-26T15:10+09:00")).find((sms) => sms.kind === "paymentConfirmed")!.text;
     assert.doesNotMatch(deliveryText, /픽업 장소/);
@@ -217,7 +217,7 @@ describe("자동 문자 (lib/autoSms)", () => {
     const institute = reservation({ date: "2026-12-04", time: "08:00", receiveMethod: "delivery", forEvent: true, createdAt: "2026-11-26T15:00+09:00" });
     const instituteText = getDueAutoSms(institute, at("2026-11-26T15:10+09:00")).find((sms) => sms.kind === "paymentConfirmed")!.text;
     assert.match(instituteText, /\[인재개발원 꽃 안내\]\n- 행사 전날 밤 완성 사진.+\n- 행사 당일 오전 10시 배송 완료.+\n- 받는 분께는 행사 전날과 당일 아침.+새순에서 직접 전달/);
-    assert.match(dueOf(reservation(), at("2026-11-20T13:00+09:00"))[0].text, /무인픽업 장소.+\n픽업 장소: .+D108~109호/);
+    assert.match(dueOf(reservation(), at("2026-11-20T13:00+09:00"))[0].text, /11\/20 오후 3시 예약하신 꽃이 완성되어 사진 보내드립니다\.\n\n사진을 받으신 후 편하신 시간에 찾아가시면 됩니다\.\n매장 안 유리창 쪽\(카운터 쪽\)에 있는 무인 픽업 장소.+\n\n픽업 장소: .+D108~109호/);
     assert.deepEqual(kinds(reservation({ date: "2026-12-04", status: "received", createdAt: "2026-11-26T15:00+09:00" }), "2026-11-26T15:10+09:00"), []);
     assert.deepEqual(kinds(r, "2026-11-26T22:00+09:00"), []);
     assert.deepEqual(kinds(r, "2026-12-04T09:00+09:00"), []);
