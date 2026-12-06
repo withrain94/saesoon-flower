@@ -92,11 +92,11 @@ const dueOf = (r: AutoSmsReservation, now: Date) => getDueAutoSms(r, now).filter
 const kinds = (r: AutoSmsReservation, iso: string) => dueOf(r, at(iso)).map((sms) => `${sms.kind}:${sms.phoneNumber}`);
 
 describe("자동 문자 (lib/autoSms)", () => {
-  it("픽업 오후 3시 — 2시간 전(13시)부터 예약 시간 전까지, 사진 문자", () => {
+  it("픽업 오후 3시 — 4시간 전(11시)부터 예약 시간 전까지, 사진 문자", () => {
     const r = reservation();
-    assert.deepEqual(kinds(r, "2026-11-20T12:50+09:00"), []);
-    assert.deepEqual(kinds(r, "2026-11-20T13:00+09:00"), [`pickupPhoto:${ORDERER}`]);
-    assert.equal(dueOf(r, at("2026-11-20T13:00+09:00"))[0].withPhoto, true);
+    assert.deepEqual(kinds(r, "2026-11-20T10:50+09:00"), []);
+    assert.deepEqual(kinds(r, "2026-11-20T11:00+09:00"), [`pickupPhoto:${ORDERER}`]);
+    assert.equal(dueOf(r, at("2026-11-20T11:00+09:00"))[0].withPhoto, true);
     assert.deepEqual(kinds(r, "2026-11-20T15:00+09:00"), []);
   });
 
@@ -161,11 +161,11 @@ describe("자동 문자 (lib/autoSms)", () => {
     assert.deepEqual(kinds(self, "2026-11-18T10:10+09:00"), []);
   });
 
-  it("일반 배송 — 2시간 전 예약자 사진 문자, 1시간 전 받는 분에게 (받는 분 이름),받는 분 = 예약자 번호면 받는 분 문자 안 보냄", () => {
+  it("일반 배송 — 4시간 전 예약자 사진 문자, 1시간 전 받는 분에게 (받는 분 이름),받는 분 = 예약자 번호면 받는 분 문자 안 보냄", () => {
     const r = reservation({ receiveMethod: "delivery" });
-    assert.deepEqual(kinds(r, "2026-11-20T12:50+09:00"), []);
-    assert.deepEqual(kinds(r, "2026-11-20T13:00+09:00"), [`deliveryPhoto:${ORDERER}`]);
-    const photo = dueOf(r, at("2026-11-20T13:00+09:00"))[0];
+    assert.deepEqual(kinds(r, "2026-11-20T10:50+09:00"), []);
+    assert.deepEqual(kinds(r, "2026-11-20T11:00+09:00"), [`deliveryPhoto:${ORDERER}`]);
+    const photo = dueOf(r, at("2026-11-20T11:00+09:00"))[0];
     assert.equal(photo.withPhoto, true);
     assert.match(photo.text, /사진 보내드립니다\. 11\/20 잘 배송하겠습니다\.\n사진 크게 보기: /);
     const due = dueOf(r, at("2026-11-20T14:00+09:00")).filter((sms) => sms.kind !== "deliveryPhoto");

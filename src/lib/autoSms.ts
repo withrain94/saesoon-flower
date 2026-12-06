@@ -15,7 +15,7 @@ import type { ReservationStatus, StoredReservation } from "@/types/reservation";
  */
 
 export type AutoSmsKind =
-  /** 1. 픽업 — 완성 사진과 함께 예약 2시간 전(오전 11시 전 예약은 전날 오후 5시), 예약자에게 */
+  /** 1. 픽업 — 완성 사진과 함께 예약 4시간 전(오전 11시 전 예약은 전날 오후 5시), 예약자에게 */
   | "pickupPhoto"
   /** 일반 배송 — 예약자에게 완성 사진 (2026-11-27 사용자 요청) */
   | "deliveryPhoto"
@@ -90,6 +90,8 @@ function kst(dateKey: string, hour: number, minute = 0) {
 }
 
 const HOUR = 60 * 60 * 1000;
+/** 픽업·일반 배송 완성 사진 문자를 받는 시간 몇 시간 전부터 보낼지 */
+const PHOTO_LEAD_HOURS = 4;
 
 /** 한국 휴대폰 번호만 (+8210…) — 해외 번호는 국제 문자 요금이 들어 자동으로 안 보냄 */
 export function toKoreanMobile(phone: string) {
@@ -317,8 +319,8 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
   const delivery = request.receiveMethod === "delivery";
   // 수동으로 [지금 문자 보내기]를 눌렀으면(안내 문자 보냄 표시) 사진 문자는 자동으로 다시 안 보냄
   const manualSent = reservation.reminderSentAt !== null;
-  // 픽업·일반 배송 사진 문자 시작 — 받는 시간 2시간 전, 오전 11시 전 예약은 전날 17시
-  const photoFrom = getSlotHour(request.time) < 11 ? kst(prevDay, 17) : new Date(at.getTime() - 2 * HOUR);
+  // 픽업·일반 배송 사진 문자 시작 — 받는 시간 PHOTO_LEAD_HOURS(4)시간 전(2026-12-06 사용자 요청, 그전 2시간), 오전 11시 전 예약은 전날 17시
+  const photoFrom = getSlotHour(request.time) < 11 ? kst(prevDay, 17) : new Date(at.getTime() - PHOTO_LEAD_HOURS * HOUR);
 
   if (institute) {
     const congrats = institute.kind === "instituteLongCourse" ? "수료를" : "승진을";
@@ -362,7 +364,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
       });
     }
   } else if (delivery) {
-    // 일반 배송도 예약자에게 완성 사진 — 픽업과 같은 때(받는 시간 2시간 전, 오전 11시 전 예약은 전날 17시) (2026-11-27 사용자 요청)
+    // 일반 배송도 예약자에게 완성 사진 — 픽업과 같은 때(받는 시간 4시간 전, 오전 11시 전 예약은 전날 17시) (2026-11-27 사용자 요청)
     if (orderer && !manualSent) {
       plans.push({
         kind: "deliveryPhoto",
