@@ -1,4 +1,4 @@
-import { bookingSiteUrl, businessInfo } from "@/data/shop";
+import { bookingSiteUrl, businessInfo, storeContact } from "@/data/shop";
 import { formatAdminDate, formatAdminTime, summarizeItems } from "@/lib/adminFormat";
 import type { ReservationRequest } from "@/types/reservation";
 
@@ -28,7 +28,15 @@ export function buildOrdererSmsText(
     `- ${pickup ? "픽업" : "배송"} 일시: ${formatAdminDate(request.date)} ${formatAdminTime(request.time)}`,
     `- 상품: ${summarizeItems(request)}`,
   ];
-  if (pickup) lines.push(`- 매장: ${businessInfo.address}`);
+  if (pickup) {
+    lines.push(`- 매장: ${businessInfo.address}`, "  (롯데프레시 옆, 상가주차장 입구쪽, 호반6차 정문앞)", `- 지도: ${storeContact.naverMapUrl}`);
+    // 픽업 방법 안내 — 자동 문자와 같은 말 (2026-12-06 사용자 요청)
+    lines.push(
+      "",
+      ...(hasPhotos ? ["사진을 받으신 후 편하신 시간에 찾아가시면 됩니다."] : []),
+      "매장 안 유리창 쪽(카운터 쪽)에 있는 무인 픽업 장소에서 찾아가 주세요.",
+    );
+  }
   if (hasPhotos) lines.push("", `완성 사진 보기: ${completionPhotoPageUrl(reservationId)}`);
   lines.push("", `문의: ${businessInfo.phone}`);
   return lines.join("\n");
