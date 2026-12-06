@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildSmsGateAlert, findSmsGateProblems, type GatewayMessageSummary } from "@/lib/smsGateHealth";
+import {
+  buildSmsGateAlert,
+  findSmsGateProblems,
+  gatewayFailure,
+  parseSentMarker,
+  sentMarker,
+  type GatewayMessageSummary,
+} from "@/lib/smsGateHealth";
 
 const now = new Date("2026-12-01T02:00:00Z"); // 한국 11:00
 const minutesAgo = (m: number) => new Date(now.getTime() - m * 60000).toISOString();
@@ -37,5 +44,24 @@ describe("매장 폰 멈춤 알림 (lib/smsGateHealth)", () => {
   it("문제없으면 알림 없음", () => {
     const sent: GatewayMessageSummary = { id: "s", state: "Sent", states: { Pending: minutesAgo(30), Sent: minutesAgo(29) } };
     assert.equal(buildSmsGateAlert(findSmsGateProblems([sent, pending("x", 2)], now), null), null);
+  });
+});
+
+describe("폰에서 실패한 자동 문자 다시 보내기 표시 (2026-12-06)", () => {
+  it("문자 번호 표시 적기·읽기 — 다시 보낸 것은 ;retry", () => {
+    assert.equal(sentMarker("abc-1", false), "msg:abc-1");
+    assert.equal(sentMarker("abc-1", true), "msg:abc-1;retry");
+    assert.equal(sentMarker(undefined, false), null);
+    assert.deepEqual(parseSentMarker("msg:abc-1"), { messageId: "abc-1", retried: false });
+    assert.deepEqual(parseSentMarker("msg:abc-1;retry"), { messageId: "abc-1", retried: true });
+    assert.equal(parseSentMarker("관리자가 문자 안 보냄을 고름"), null);
+    assert.equal(parseSentMarker(null), null);
+  });
+
+  it("실패 판단: 시간 초과·실패만, 보냄·대기는 아님", () => {
+    assert.equal(gatewayFailure({ id: "1", state: "Failed", recipients: [{ state: "Failed", error: "TTL expired" }] }), "폰이 멈춰 시간 안에 못 보냄");
+    assert.equal(gatewayFailure({ id: "2", state: "Failed", recipients: [{ state: "Failed", error: "RESULT_ERROR_GENERIC_FAILURE" }] }), "RESULT_ERROR_GENERIC_FAILURE");
+    assert.equal(gatewayFailure({ id: "3", state: "Sent", recipients: [{ state: "Sent" }] }), null);
+    assert.equal(gatewayFailure({ id: "4", state: "Pending" }), null);
   });
 });

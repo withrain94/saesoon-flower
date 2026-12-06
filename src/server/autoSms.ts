@@ -11,11 +11,12 @@ import {
   type AutoSmsReservation,
 } from "@/lib/autoSms";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
+import { gatewayFailure, parseSentMarker, sentMarker } from "@/lib/smsGateHealth";
 import { downloadMmsPhoto, getLatestCompletionPhotoName } from "./completionPhotos";
 import { getSiteOrigin, getSmsGateEnv } from "./env";
 import { sendTelegramMessage } from "./notify";
 import { listAutoSmsReservations, updateReservation } from "./reservations";
-import { sendSms } from "./sms";
+import { getSmsGateStatus, sendSms } from "./sms";
 import { createDatabaseClient } from "./supabase";
 
 /**
@@ -28,7 +29,8 @@ const LOG_TABLE = "auto_sms_log";
 /** 폰이 꺼져 있을 때 기다리는 시간 — 30분 넘게 늦으면 안 보냄 */
 const AUTO_TTL_SECONDS = 30 * 60;
 
-type LogState = "sending" | "sent" | "failed" | "nophoto";
+/** retry = 폰에서 실패해 한 번 다시 보낼 차례 (2026-12-06) */
+type LogState = "sending" | "sent" | "failed" | "nophoto" | "retry";
 type LogRow = { reservation_id: string; kind: string; phone: string; state: LogState };
 
 const logKey = (reservationId: string, sms: Pick<AutoSms, "kind" | "phoneNumber">) =>
@@ -47,11 +49,11 @@ async function readLog(reservationIds: string[]) {
 async function claim(reservationId: string, sms: AutoSms, previous: LogState | undefined) {
   const client = createDatabaseClient();
   const row = { reservation_id: reservationId, kind: sms.kind, phone: sms.phoneNumber, state: "sending" as const };
-  if (previous === "nophoto") {
+  if (previous === "nophoto" || previous === "retry") {
     const { data, error } = await client
       .from(LOG_TABLE)
       .update({ state: "sending", updated_at: new Date().toISOString() })
-      .match({ reservation_id: reservationId, kind: sms.kind, phone: sms.phoneNumber, state: "nophoto" })
+      .match({ reservation_id: reservationId, kind: sms.kind, phone: sms.phoneNumber, state: previous })
       .select("kind");
     return !error && (data?.length ?? 0) > 0;
   }
@@ -115,8 +117,77 @@ function describeReservation(reservation: AutoSmsReservation) {
     .join("\n");
 }
 
+/** 다시 볼 기간 — 문자는 30분 기다리다 버려지므로 넉넉히 3시간 */
+const RECHECK_HOURS = 3;
+type RecheckRow = { reservation_id: string; kind: string; phone: string; error: string | null };
+
+/**
+ * 최근 "보냄" 기록 중 매장 폰에서 실패한 문자(시간 초과 등)를 찾음 (2026-12-06 사용자 요청 — 12/4 폰이 멈춰 사진 문자 3통이 안 나갔는데 기록은 "보냄"이었음).
+ * 처음 실패 → "retry"로 바꿔 이번 실행에서 한 번 다시 보냄 / 다시 보낸 것도 실패 → "failed"로 두고 매장에 알림
+ */
+async function findGatewayFailures(now: Date) {
+  const since = new Date(now.getTime() - RECHECK_HOURS * 60 * 60 * 1000).toISOString();
+  const { data, error } = await createDatabaseClient()
+    .from(LOG_TABLE)
+    .select("reservation_id, kind, phone, error")
+    .eq("state", "sent")
+    .like("error", "msg:%")
+    .gte("updated_at", since);
+  if (error || !data || data.length === 0) return { retry: [] as RecheckRow[], gaveUp: [] as (RecheckRow & { reason: string })[] };
+  const status = await getSmsGateStatus(100);
+  if (!status) return { retry: [], gaveUp: [] };
+  const byId = new Map(status.messages.map((message) => [message.id, message]));
+
+  const retry: RecheckRow[] = [];
+  const gaveUp: (RecheckRow & { reason: string })[] = [];
+  for (const row of data as RecheckRow[]) {
+    const marker = parseSentMarker(row.error);
+    const message = marker ? byId.get(marker.messageId) : undefined;
+    const reason = message ? gatewayFailure(message) : null;
+    if (!marker || !reason) continue;
+    const match = { reservation_id: row.reservation_id, kind: row.kind, phone: row.phone, state: "sent" };
+    if (marker.retried) {
+      await createDatabaseClient()
+        .from(LOG_TABLE)
+        .update({ state: "failed", error: `다시 보내도 ${reason}`, updated_at: now.toISOString() })
+        .match(match);
+      gaveUp.push({ ...row, reason: `다시 보내도 ${reason}` });
+    } else {
+      await createDatabaseClient()
+        .from(LOG_TABLE)
+        .update({ state: "retry", error: reason, updated_at: now.toISOString() })
+        .match(match);
+      retry.push({ ...row, error: reason });
+    }
+  }
+  return { retry, gaveUp };
+}
+
+/** 다시 보낼 차례인데 보낼 시간이 지나 못 보낸 기록 → "failed" */
+async function closeUnsentRetries(rows: RecheckRow[], resent: Set<string>, now: Date) {
+  const closed: RecheckRow[] = [];
+  for (const row of rows) {
+    if (resent.has(`${row.reservation_id}|${row.kind}|${row.phone}`)) continue;
+    // 아직 "retry"로 남은 것만 (사진이 없어 "nophoto"로 바뀐 것 등은 그쪽 알림으로)
+    const { data } = await createDatabaseClient()
+      .from(LOG_TABLE)
+      .update({ state: "failed", error: `${row.error ?? "폰에서 보내지 못함"} — 보낼 시간이 지나 다시 못 보냄`, updated_at: now.toISOString() })
+      .match({ reservation_id: row.reservation_id, kind: row.kind, phone: row.phone, state: "retry" })
+      .select("kind");
+    if ((data?.length ?? 0) > 0) closed.push(row);
+  }
+  return closed;
+}
+
+const describeLogRow = (row: RecheckRow) =>
+  `${autoSmsKindLabel[row.kind as AutoSms["kind"]] ?? row.kind} · 접수번호 ${row.reservation_id.slice(0, 8).toUpperCase()}${
+    getSiteOrigin() ? `
+  ${getSiteOrigin()}/admin/${row.reservation_id}` : ""
+  }`;
+
 export async function sendDueAutoSms(now: Date = new Date()) {
   if (!getSmsGateEnv()) return { configured: false, sent: 0 };
+  const failures = await findGatewayFailures(now).catch(() => ({ retry: [] as RecheckRow[], gaveUp: [] as (RecheckRow & { reason: string })[] }));
 
   const canceledSince = new Date(now.getTime() - CANCEL_NOTICE_HOURS * 60 * 60 * 1000);
   const paidSince = new Date(now.getTime() - PAYMENT_NOTICE_HOURS * 60 * 60 * 1000);
@@ -125,12 +196,12 @@ export async function sendDueAutoSms(now: Date = new Date()) {
   const dueList = reservations
     .map((reservation) => ({ reservation, due: getDueAutoSms(reservation, now) }))
     .filter((item) => item.due.length > 0);
-  if (dueList.length === 0) return { configured: true, sent: 0 };
-
-  const log = await readLog(dueList.map((item) => item.reservation.id));
+  const log = dueList.length > 0 ? await readLog(dueList.map((item) => item.reservation.id)) : new Map<string, LogState>();
   const sent: string[] = [];
   const noPhoto: string[] = [];
-  const failed: string[] = [];
+  const failed: string[] = failures.gaveUp.map((row) => `${row.reason}
+${describeLogRow(row)}`);
+  const resent = new Set<string>();
 
   for (const { reservation, due } of dueList) {
     for (const sms of due) {
@@ -171,11 +242,17 @@ export async function sendDueAutoSms(now: Date = new Date()) {
         failed.push(`${autoSmsKindLabel[sms.kind]} — ${result.error}\n${describeReservation(reservation)}`);
         continue;
       }
-      await writeLog(reservation.id, sms, "sent");
-      sent.push(`${autoSmsKindLabel[sms.kind]} · ${reservation.request.ordererName}`);
+      await writeLog(reservation.id, sms, "sent", sentMarker(result.state === "pending" || result.state === "sent" ? result.id : undefined, previous === "retry"));
+      if (previous === "retry") resent.add(logKey(reservation.id, sms));
+      sent.push(`${autoSmsKindLabel[sms.kind]} · ${reservation.request.ordererName}${previous === "retry" ? " (폰에서 못 나가 다시 보냄)" : ""}`);
       // 사진 문자를 보냈으면 관리자 화면 "안내 문자 보냄"도 켬
       if (sms.withPhoto) await updateReservation(reservation.id, { reminderSentAt: new Date().toISOString() }).catch(() => {});
     }
+  }
+
+  for (const row of await closeUnsentRetries(failures.retry, resent, now)) {
+    failed.push(`${row.error ?? "폰에서 보내지 못함"} — 보낼 시간이 지나 다시 못 보냄
+${describeLogRow(row)}`);
   }
 
   const parts: string[] = [];

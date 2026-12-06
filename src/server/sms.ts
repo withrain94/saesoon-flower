@@ -19,9 +19,9 @@ const POLL_MS = 2_000;
 
 export type SmsResult =
   /** 폰에서 발송됨 */
-  | { state: "sent" }
+  | { state: "sent"; id?: string }
   /** 폰에 전달은 됐거나 기다리는 중 — 곧 나갈 수도 있음 */
-  | { state: "pending" }
+  | { state: "pending"; id?: string }
   | { state: "failed"; error: string }
   /** 설정(SMS_GATE_…)이 없음 */
   | { state: "notConfigured" };
@@ -93,7 +93,8 @@ export async function sendSms({
   }
 
   const immediate = toResult(created);
-  if (immediate || !created.id || !waitForResult) return immediate ?? { state: "pending" };
+  if (immediate?.state === "sent") return { state: "sent", id: created.id };
+  if (immediate || !created.id || !waitForResult) return immediate ?? { state: "pending", id: created.id };
 
   // 폰이 실제로 보냈는지 잠깐 기다려 봄
   const deadline = Date.now() + WAIT_MS;
@@ -103,12 +104,12 @@ export async function sendSms({
       const response = await fetch(`${API}/${encodeURIComponent(created.id)}`, { headers, cache: "no-store" });
       if (!response.ok) continue;
       const result = toResult((await response.json()) as GatewayMessage);
-      if (result) return result;
+      if (result) return result.state === "sent" ? { state: "sent", id: created.id } : result;
     } catch {
       // 다음에 다시 확인
     }
   }
-  return { state: "pending" };
+  return { state: "pending", id: created.id };
 }
 
 /**

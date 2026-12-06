@@ -97,8 +97,31 @@ export function buildSmsGateAlert(problems: SmsGateProblems, lastSeen: Date | nu
       .sort((a, b) => a.getTime() - b.getTime())[0];
     lines.push(
       `❌ 폰이 멈춘 동안 문자 ${problems.expired.length}통이 시간이 지나 못 나갔어요${since ? ` (${kstTime.format(since)}부터 대기하던 문자)` : ""}`,
-      "자동 문자는 '보냄'으로 적혀 있어 다시 안 나가요 → Claude에게 다시 보내 달라고 해 주세요.",
+      "자동 문자는 보낼 시간이 남았으면 10분 안에 한 번 자동으로 다시 보내요 (결과는 텔레그램으로). 직접 보낸 문자는 다시 보내 주세요.",
     );
   }
   return lines.length > 0 ? lines.join("\n") : null;
+}
+
+/**
+ * 자동 문자 기록(auto_sms_log)의 error 칸에 적는 SMS Gate 문자 번호 — "msg:<id>" (다시 보낸 문자는 "msg:<id>;retry").
+ * 폰에서 실패(시간 초과 등)한 문자를 다음 실행에서 알아차려 한 번만 다시 보내려고 (2026-12-06 사용자 요청). SQL 없이 쓰려고 error 칸을 씀
+ */
+export function sentMarker(messageId: string | undefined, retried: boolean): string | null {
+  if (!messageId) return null;
+  return `msg:${messageId}${retried ? ";retry" : ""}`;
+}
+
+export function parseSentMarker(text: string | null | undefined): { messageId: string; retried: boolean } | null {
+  const match = /^msg:([^;s]+)(;retry)?$/.exec(text ?? "");
+  return match ? { messageId: match[1], retried: Boolean(match[2]) } : null;
+}
+
+/** SMS Gate 문자 한 통이 폰에서 실패했는지 — 실패면 이유, 아니면 null (보냄·대기 중) */
+export function gatewayFailure(message: GatewayMessageSummary): string | null {
+  const recipient = message.recipients?.[0];
+  const state = recipient?.state ?? message.state;
+  if (state !== "Failed" && state !== "Cancelled") return null;
+  const error = recipient?.error ?? "";
+  return /ttl/i.test(error) ? "폰이 멈춰 시간 안에 못 보냄" : error || "폰에서 보내지 못함";
 }
