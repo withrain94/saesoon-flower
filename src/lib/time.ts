@@ -7,6 +7,7 @@ import {
   SAME_DAY_LEAD_HOURS,
   WEEKEND_ORDER_OPEN_HOUR,
   fullCloseDates,
+  closedDates,
 } from "@/data/reservationOptions";
 import { ko, type Messages } from "@/i18n/ko";
 import { addDaysToKey, parseDateKey, toDateKey } from "@/lib/date";
@@ -108,6 +109,9 @@ export function isSlotBookable(slot: string, dateKey: string, now: Now) {
   if (dateKey === now.dateKey && slotMoment.minutes < now.minutes + SAME_DAY_LEAD_HOURS * 60) {
     return false;
   }
+
+  // 지금 바로 마감한 날(closedDates)은 전부 불가
+  if (closedDates.includes(dateKey)) return false;
 
   // 하루 전체 마감하는 날(fullCloseDates)은 전날 오후 5시부터 전부 불가
   if (fullCloseDates.includes(dateKey)) {

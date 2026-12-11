@@ -70,3 +70,13 @@ describe("예약 가능한 시간 (lib/time)", () => {
     assert.equal(isSlotBookable("08:00", event.date, at("2026-10-22T17:00")), false);
   });
 });
+
+describe("지금 바로 마감한 날 (closedDates)", () => {
+  it("12/11~12/13은 시간대 전부 불가, 12/14는 가능", () => {
+    const morning = at("2026-12-11T09:00");
+    for (const d of ["2026-12-11", "2026-12-12", "2026-12-13"]) {
+      assert.equal(isSlotBookable("15:00", d, morning), false);
+    }
+    assert.equal(isSlotBookable("15:00", "2026-12-14", morning), true);
+  });
+});
