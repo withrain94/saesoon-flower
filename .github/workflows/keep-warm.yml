@@ -1,0 +1,18 @@
+# 관리자 화면 서버를 깨워 두기 (2026-12-13 사용자 요청 — 한동안 안 쓰다 열면 2~3초 걸렸음)
+# 5분마다 로그인 없이 관리자 주소를 한 번씩 열어 봄 → 로그인 화면으로 넘어가는 것뿐이라 예약 자료는 읽지 않음.
+# GitHub 예약 실행은 5~15분씩 늦어질 때가 있음. 공개 저장소라 무료.
+name: keep-warm
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: 관리자 화면 깨우기
+        run: |
+          for path in /admin /admin/login /admin/00000000-0000-0000-0000-000000000000; do
+            curl -s -o /dev/null -w "$path %{http_code} %{time_total}s\n" --max-time 20 "https://saesoon-flower.vercel.app$path" || true
+          done

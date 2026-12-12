@@ -31,6 +31,7 @@ export default function StatusFilterTabs({
           return (
             <li key={filter.id}>
               <Link
+                prefetch={false}
                 href={
                   filter.id === adminStatusFilters[0].id
                     ? `/admin${itemQuery ? `?${itemQuery}` : ""}`

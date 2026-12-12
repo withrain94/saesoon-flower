@@ -32,6 +32,7 @@ export default function ItemFilterTabs({
           return (
             <li key={tab.id ?? "all"}>
               <Link
+                prefetch={false}
                 href={href(tab.id)}
                 aria-current={active ? "page" : undefined}
                 className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] font-semibold transition ${

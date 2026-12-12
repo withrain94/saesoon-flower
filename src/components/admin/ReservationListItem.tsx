@@ -22,6 +22,8 @@ export default function ReservationListItem({ reservation }: { reservation: Stor
   return (
     <Link
       href={`/admin/${reservation.id}`}
+      // 예약마다 상세 화면을 미리 불러오지 않음 — 목록을 열 때 뒤에서 수십 번 서버를 불러 휴대폰에서 느려짐 (2026-12-13 사용자 요청)
+      prefetch={false}
       className={`block rounded-xl border border-line bg-white px-4 py-3 transition hover:border-brand ${
         reservation.status === "canceled" ? "opacity-60" : ""
       }`}
