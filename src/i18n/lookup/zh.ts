@@ -12,7 +12,7 @@ export const lookupZh: LookupMessages = {
   phonePlaceholder: "预约时填写的电话号码",
   submit: "查询",
   searching: "查询中…",
-  backToReservation: "‹ 返回预约页面",
+  backToReservation: "🌸 去预约鲜花 ›",
   lookupLink: "查询·取消预约",
   completeLookup: "打开预约查询·取消页面",
   completeLookupNote: "随时可以用姓名和电话号码再次查询。",

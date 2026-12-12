@@ -15,7 +15,7 @@ export const lookupKo = {
   phonePlaceholder: "신청할 때 적은 연락처",
   submit: "조회하기",
   searching: "찾는 중…",
-  backToReservation: "‹ 예약 페이지로",
+  backToReservation: "🌸 꽃 예약하러 가기 ›",
   lookupLink: "예약 조회·취소",
   completeLookup: "예약 조회·취소 화면 열기",
   completeLookupNote: "예약자 이름과 연락처로 언제든 다시 확인할 수 있어요.",

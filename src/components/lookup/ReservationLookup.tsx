@@ -66,10 +66,13 @@ export default function ReservationLookup() {
 
   return (
     <div className="px-5 pb-10 pt-5">
-      <Link href="/" className="text-[14px] font-semibold text-brand-dark hover:underline">
+      <Link
+        href="/"
+        className="flex h-12 w-full items-center justify-center rounded-xl border-2 border-brand bg-brand-tint text-[15px] font-bold text-brand-dark transition hover:bg-brand hover:text-white"
+      >
         {l.backToReservation}
       </Link>
-      <h1 className="mt-3 text-[24px] font-extrabold text-ink">{l.pageTitle}</h1>
+      <h1 className="mt-5 text-[24px] font-extrabold text-ink">{l.pageTitle}</h1>
 
       {results === null ? (
         <form onSubmit={search} className="mt-4 space-y-3">
@@ -169,6 +172,16 @@ export default function ReservationLookup() {
           />
           {otherButton}
         </div>
+      )}
+
+      {/* 조회 결과 아래에도 큰 버튼 (빈 조회 칸에선 [조회하기]와 헷갈리지 않게 숨김) */}
+      {results !== null && (
+        <Link
+          href="/"
+          className="mt-8 flex h-14 w-full items-center justify-center rounded-xl bg-brand text-[16px] font-bold text-white shadow-sm transition hover:bg-brand-dark"
+        >
+          {l.backToReservation}
+        </Link>
       )}
     </div>
   );

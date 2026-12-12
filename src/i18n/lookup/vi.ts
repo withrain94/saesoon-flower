@@ -12,7 +12,7 @@ export const lookupVi: LookupMessages = {
   phonePlaceholder: "Số điện thoại đã nhập khi đặt",
   submit: "Tra cứu",
   searching: "Đang tìm…",
-  backToReservation: "‹ Về trang đặt hàng",
+  backToReservation: "🌸 Đặt hoa ›",
   lookupLink: "Tra cứu · hủy đặt hàng",
   completeLookup: "Mở trang tra cứu · hủy đặt hàng",
   completeLookupNote: "Bạn có thể kiểm tra lại bất cứ lúc nào bằng tên và số điện thoại.",

@@ -12,7 +12,7 @@ export const lookupJa: LookupMessages = {
   phonePlaceholder: "申込時に入力した電話番号",
   submit: "確認する",
   searching: "検索中…",
-  backToReservation: "‹ 予約ページへ",
+  backToReservation: "🌸 お花を予約する ›",
   lookupLink: "予約の確認・キャンセル",
   completeLookup: "予約の確認・キャンセル画面を開く",
   completeLookupNote: "お名前と電話番号でいつでも確認できます。",

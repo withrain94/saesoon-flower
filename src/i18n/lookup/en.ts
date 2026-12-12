@@ -12,7 +12,7 @@ export const lookupEn: LookupMessages = {
   phonePlaceholder: "The number you entered when booking",
   submit: "Check",
   searching: "Searching…",
-  backToReservation: "‹ Back to booking",
+  backToReservation: "🌸 Book flowers ›",
   lookupLink: "Check or cancel a reservation",
   completeLookup: "Open reservation check & cancel",
   completeLookupNote: "You can check again any time with your name and phone number.",
