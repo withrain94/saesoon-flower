@@ -54,6 +54,9 @@ describe("폰에서 실패한 자동 문자 다시 보내기 표시 (2026-12-06)
     assert.equal(sentMarker(undefined, false), null);
     assert.deepEqual(parseSentMarker("msg:abc-1"), { messageId: "abc-1", retried: false });
     assert.deepEqual(parseSentMarker("msg:abc-1;retry"), { messageId: "abc-1", retried: true });
+    // 번호에 s가 들어가도 읽어야 함 (2026-12-13 — 예전엔 못 읽어 다시 보내기가 안 됐음)
+    assert.deepEqual(parseSentMarker("msg:XPA6N_bge8uz2oesVzaRc"), { messageId: "XPA6N_bge8uz2oesVzaRc", retried: false });
+    assert.deepEqual(parseSentMarker("msg:sADnEgu-s;retry"), { messageId: "sADnEgu-s", retried: true });
     assert.equal(parseSentMarker("관리자가 문자 안 보냄을 고름"), null);
     assert.equal(parseSentMarker(null), null);
   });

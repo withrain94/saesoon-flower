@@ -29,9 +29,17 @@ const LOG_TABLE = "auto_sms_log";
 /** 폰이 꺼져 있을 때 기다리는 시간 — 30분 넘게 늦으면 안 보냄 */
 const AUTO_TTL_SECONDS = 30 * 60;
 
-/** retry = 폰에서 실패해 한 번 다시 보낼 차례 (2026-12-06) */
+/**
+ * retry = 폰에서 실패해 한 번 다시 보낼 차례 (2026-12-06).
+ * ⚠️ DB 표의 state 칸은 sending·sent·failed·nophoto만 받음(check 제약) → "retry"는 state "failed" + error 앞에 "retry:"로 저장.
+ * (2026-12-13 고침 — 처음엔 state "retry"로 저장하려다 DB가 거절해서 다시 보내기가 한 번도 안 됐음)
+ */
 type LogState = "sending" | "sent" | "failed" | "nophoto" | "retry";
-type LogRow = { reservation_id: string; kind: string; phone: string; state: LogState };
+type DbLogState = Exclude<LogState, "retry">;
+type LogRow = { reservation_id: string; kind: string; phone: string; state: DbLogState; error: string | null };
+const RETRY_PREFIX = "retry:";
+const isRetryRow = (row: { state: string; error: string | null }) =>
+  row.state === "failed" && (row.error ?? "").startsWith(RETRY_PREFIX);
 
 const logKey = (reservationId: string, sms: Pick<AutoSms, "kind" | "phoneNumber">) =>
   `${reservationId}|${sms.kind}|${sms.phoneNumber}`;
@@ -39,10 +47,15 @@ const logKey = (reservationId: string, sms: Pick<AutoSms, "kind" | "phoneNumber"
 async function readLog(reservationIds: string[]) {
   const { data, error } = await createDatabaseClient()
     .from(LOG_TABLE)
-    .select("reservation_id, kind, phone, state")
+    .select("reservation_id, kind, phone, state, error")
     .in("reservation_id", reservationIds);
   if (error) throw error;
-  return new Map((data as LogRow[]).map((row) => [`${row.reservation_id}|${row.kind}|${row.phone}`, row.state]));
+  return new Map(
+    (data as LogRow[]).map((row): [string, LogState] => [
+      `${row.reservation_id}|${row.kind}|${row.phone}`,
+      isRetryRow(row) ? "retry" : row.state,
+    ]),
+  );
 }
 
 /** 보내기 전에 "보내는 중"으로 먼저 적어 둠 — 동시에 두 번 실행돼도 한 번만 나가게 (이미 있으면 false) */
@@ -50,18 +63,19 @@ async function claim(reservationId: string, sms: AutoSms, previous: LogState | u
   const client = createDatabaseClient();
   const row = { reservation_id: reservationId, kind: sms.kind, phone: sms.phoneNumber, state: "sending" as const };
   if (previous === "nophoto" || previous === "retry") {
-    const { data, error } = await client
+    let query = client
       .from(LOG_TABLE)
       .update({ state: "sending", updated_at: new Date().toISOString() })
-      .match({ reservation_id: reservationId, kind: sms.kind, phone: sms.phoneNumber, state: previous })
-      .select("kind");
+      .match({ reservation_id: reservationId, kind: sms.kind, phone: sms.phoneNumber, state: previous === "retry" ? "failed" : previous });
+    if (previous === "retry") query = query.like("error", `${RETRY_PREFIX}%`);
+    const { data, error } = await query.select("kind");
     return !error && (data?.length ?? 0) > 0;
   }
   const { error } = await client.from(LOG_TABLE).insert(row);
   return !error;
 }
 
-async function writeLog(reservationId: string, sms: AutoSms, state: LogState, errorText: string | null = null) {
+async function writeLog(reservationId: string, sms: AutoSms, state: DbLogState, errorText: string | null = null) {
   await createDatabaseClient()
     .from(LOG_TABLE)
     .upsert({
@@ -123,7 +137,7 @@ type RecheckRow = { reservation_id: string; kind: string; phone: string; error: 
 
 /**
  * 최근 "보냄" 기록 중 매장 폰에서 실패한 문자(시간 초과 등)를 찾음 (2026-12-06 사용자 요청 — 12/4 폰이 멈춰 사진 문자 3통이 안 나갔는데 기록은 "보냄"이었음).
- * 처음 실패 → "retry"로 바꿔 이번 실행에서 한 번 다시 보냄 / 다시 보낸 것도 실패 → "failed"로 두고 매장에 알림
+ * 처음 실패 → "retry"(DB에는 failed + "retry:…")로 바꿔 이번 실행에서 한 번 다시 보냄 / 다시 보낸 것도 실패 → "failed"로 두고 매장에 알림
  */
 async function findGatewayFailures(now: Date) {
   const since = new Date(now.getTime() - RECHECK_HOURS * 60 * 60 * 1000).toISOString();
@@ -155,7 +169,7 @@ async function findGatewayFailures(now: Date) {
     } else {
       await createDatabaseClient()
         .from(LOG_TABLE)
-        .update({ state: "retry", error: reason, updated_at: now.toISOString() })
+        .update({ state: "failed", error: `${RETRY_PREFIX}${reason}`, updated_at: now.toISOString() })
         .match(match);
       retry.push({ ...row, error: reason });
     }
@@ -172,7 +186,8 @@ async function closeUnsentRetries(rows: RecheckRow[], resent: Set<string>, now: 
     const { data } = await createDatabaseClient()
       .from(LOG_TABLE)
       .update({ state: "failed", error: `${row.error ?? "폰에서 보내지 못함"} — 보낼 시간이 지나 다시 못 보냄`, updated_at: now.toISOString() })
-      .match({ reservation_id: row.reservation_id, kind: row.kind, phone: row.phone, state: "retry" })
+      .match({ reservation_id: row.reservation_id, kind: row.kind, phone: row.phone, state: "failed" })
+      .like("error", `${RETRY_PREFIX}%`)
       .select("kind");
     if ((data?.length ?? 0) > 0) closed.push(row);
   }

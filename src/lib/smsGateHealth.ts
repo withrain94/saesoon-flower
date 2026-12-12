@@ -113,7 +113,8 @@ export function sentMarker(messageId: string | undefined, retried: boolean): str
 }
 
 export function parseSentMarker(text: string | null | undefined): { messageId: string; retried: boolean } | null {
-  const match = /^msg:([^;s]+)(;retry)?$/.exec(text ?? "");
+  // 문자 번호에는 영문 소문자 s도 들어감 — 예전엔 [^;s]로 잘못 써서 s가 든 번호를 못 읽었음 (2026-12-13 고침)
+  const match = /^msg:([^;\s]+)(;retry)?$/.exec(text ?? "");
   return match ? { messageId: match[1], retried: Boolean(match[2]) } : null;
 }
 
