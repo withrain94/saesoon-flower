@@ -1,21 +1,25 @@
-import { getCategory, productCategories, type ProductCategory } from "@/data/products";
+import { getCategory, type ProductCategory } from "@/data/products";
 import { ko, type Messages } from "@/i18n/ko";
 import type { Now } from "@/lib/time";
 import type { ProductCategoryId } from "@/types/reservation";
 
 /**
  * 기간 한정 종류(크리스마스 식물트리 등 — data/products의 lastDate) 규칙. 화면·서버가 같이 씀.
- * 받는 날이 lastDate(포함)까지만 예약되고, 오늘(한국 시각)이 lastDate를 지나면 탭·입구 카드에서 빠진다.
+ * 받는 날이 lastDate(포함)까지만 예약된다.
+ * 오늘(한국 시각)이 lastDate를 지나도 탭·입구 카드는 그대로 두고 "판매 종료"로만 보여줌
+ * (2026-12-12 사용자 요청 — 토스 카드사 심사 중 상품 종류가 바뀌면 반려되므로)
  */
 
-/** 오늘 보여줄 종류인지 — now가 없으면(서버 렌더링 중) 일단 보여줌 */
-export function isCategoryOnSale(category: ProductCategory, now: Now | null) {
-  return !category.lastDate || now === null || now.dateKey <= category.lastDate;
+/** 판매가 끝난 종류인지 (오늘이 lastDate를 지남) — now가 없으면(서버 렌더링 중) 아직 판매 중으로 봄 */
+export function isSaleEnded(category: ProductCategory, now: Now | null) {
+  return Boolean(category.lastDate && now !== null && now.dateKey > category.lastDate);
 }
 
-/** 탭·입구 카드에 보여줄 종류 */
-export function getOnSaleCategories(now: Now | null) {
-  return productCategories.filter((category) => isCategoryOnSale(category, now));
+/** 판매 종료 안내 문구 — 판매 중이면 null */
+export function getSaleEndedText(categoryId: ProductCategoryId, now: Now | null, t: Messages = ko) {
+  const category = getCategory(categoryId);
+  if (!category.lastDate || !isSaleEnded(category, now)) return null;
+  return t.salePeriod.ended(...monthDayOf(category.lastDate));
 }
 
 /** 그 날짜에 받을 수 있는 종류인지 */

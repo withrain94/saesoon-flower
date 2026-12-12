@@ -963,6 +963,8 @@ export const vi: Messages = {
     server: (period: string, price: string) => `Trong ${period}, chỉ đặt được sản phẩm từ ${price}. Vui lòng chọn lại sản phẩm.`,
   },
   salePeriod: {
+    ended: (month: number, day: number) => `Đã ngừng bán. (Chỉ nhận đơn đến ngày ${day}/${month})`,
+    endedBadge: "Ngừng bán",
     blocked: (month: number, day: number) => `Chỉ nhận đơn có ngày nhận đến ${day}/${month}.`,
     conflict: (items: string, month: number, day: number) =>
       `${items} chỉ nhận đến ngày ${day}/${month}. Vui lòng bỏ ra hoặc chọn ngày sớm hơn.`,

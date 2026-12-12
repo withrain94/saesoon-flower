@@ -924,6 +924,8 @@ export const zh: Messages = {
     server: (period: string, price: string) => `${period}期间${price}起可预约。请重新选择商品。`,
   },
   salePeriod: {
+    ended: (month: number, day: number) => `已停止销售。（仅限${month}月${day}日前取花/送达的预约）`,
+    endedBadge: "已停售",
     blocked: (month: number, day: number) => `仅限${month}月${day}日前取花/送达的预约。`,
     conflict: (items: string, month: number, day: number) =>
       `${items}仅限${month}月${day}日前取花/送达。请移除或选择更早的日期。`,

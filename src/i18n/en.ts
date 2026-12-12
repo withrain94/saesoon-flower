@@ -972,6 +972,8 @@ export const en: Messages = {
     server: (period: string, price: string) => `During ${period}, items start from ${price}. Please choose your items again.`,
   },
   salePeriod: {
+    ended: (month: number, day: number) => `Sales have ended. (Available for dates up to ${month}/${day})`,
+    endedBadge: "Sold out",
     blocked: (month: number, day: number) => `Only for pickup/delivery dates up to ${month}/${day}.`,
     conflict: (items: string, month: number, day: number) =>
       `${items}: only for dates up to ${month}/${day}. Please remove it or choose an earlier date.`,

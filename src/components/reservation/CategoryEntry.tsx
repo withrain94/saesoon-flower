@@ -2,7 +2,8 @@ import Image from "next/image";
 import { ChevronIcon } from "@/components/ui/icons";
 import { useT } from "@/hooks/useLocale";
 import { usePhotos } from "@/hooks/usePhotos";
-import { getOnSaleCategories } from "@/lib/salePeriod";
+import { productCategories } from "@/data/products";
+import { isSaleEnded } from "@/lib/salePeriod";
 import { thumbnailSlot } from "@/lib/sitePhotos";
 import type { Now } from "@/lib/time";
 import type { ProductCategoryId } from "@/types/reservation";
@@ -15,7 +16,7 @@ export default function CategoryEntry({
 }: {
   countByCategory: Record<ProductCategoryId, number>;
   onSelect: (categoryId: ProductCategoryId) => void;
-  /** 기간 한정 종류(크리스마스 식물트리 등)는 기간이 지나면 빠짐 */
+  /** 기간 한정 종류(크리스마스 식물트리 등)는 기간이 지나면 "판매 종료" 표시 (카드는 그대로) */
   now: Now | null;
 }) {
   const t = useT();
@@ -28,7 +29,7 @@ export default function CategoryEntry({
 
       {/* 종류가 4개(치이카와 꽃다발 추가, 2026-11-17)라 휴대폰에서도 보기 좋게 2×2 */}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {getOnSaleCategories(now).map((category) => {
+        {productCategories.map((category) => {
           const count = countByCategory[category.id];
           const copy = t.categories[category.id];
           return (
@@ -46,6 +47,11 @@ export default function CategoryEntry({
                   sizes="(max-width: 512px) 46vw, 236px"
                   className="object-cover"
                 />
+                {isSaleEnded(category, now) && (
+                  <span className="absolute left-1.5 top-1.5 rounded-full bg-strong px-2 py-0.5 text-[11px] font-bold text-white">
+                    {t.salePeriod.endedBadge}
+                  </span>
+                )}
                 {count > 0 && (
                   <span className="absolute right-1.5 top-1.5 rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold text-white">
                     {t.categoryEntry.count(count)}

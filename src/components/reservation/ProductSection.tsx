@@ -5,11 +5,11 @@ import ErrorText from "@/components/ui/ErrorText";
 import { ChevronIcon, GridIcon } from "@/components/ui/icons";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { shoppingBag } from "@/data/chocolates";
-import { getCategory, sortProductsByRank } from "@/data/products";
+import { getCategory, productCategories, sortProductsByRank } from "@/data/products";
 import { siteLinksByCategory } from "@/data/shop";
 import { useT } from "@/hooks/useLocale";
 import { getMinPriceNoticeText } from "@/lib/minPrice";
-import { getOnSaleCategories, getSalePeriodNoticeText } from "@/lib/salePeriod";
+import { getSaleEndedText, getSalePeriodNoticeText, isSaleEnded } from "@/lib/salePeriod";
 import { getCategoryNames, getItemName, getPopularNote } from "@/lib/selection";
 import type { Now } from "@/lib/time";
 import type { ProductCategoryId, Selection } from "@/types/reservation";
@@ -56,8 +56,9 @@ export default function ProductSection({
 
   const category = getCategory(categoryId);
   const copy = t.categories[categoryId];
-  // 기간 한정 종류(크리스마스 식물트리 등)는 기간이 지나면 탭에서 빠짐
-  const visibleCategories = getOnSaleCategories(now);
+  // 기간 한정 종류(크리스마스 식물트리 등)는 기간이 지나도 탭은 남기고 "판매 종료"로 보여줌 (2026-12-12 사용자 요청)
+  const visibleCategories = productCategories;
+  const saleEndedText = getSaleEndedText(categoryId, now, t);
   const siteLink = siteLinksByCategory[categoryId];
   const nextCategory =
     visibleCategories[(visibleCategories.findIndex((item) => item.id === categoryId) + 1) % visibleCategories.length];
@@ -69,6 +70,8 @@ export default function ProductSection({
 
   /** 상품 칸 안내 — 기간 한정 상품은 판매 기간, 나머지는 졸업시즌 등 최소 금액 */
   function productDateNotice(product: (typeof products)[number]) {
+    // 판매가 끝났으면 날짜와 상관없이 수량을 못 늘림
+    if (saleEndedText) return { kind: "blocked" as const, text: saleEndedText };
     const periodText = getSalePeriodNoticeText(product.category, date, t);
     if (periodText) return { kind: "blocked" as const, text: periodText };
     return category.minPriceExempt ? null : getMinPriceNoticeText(product.price, date, now, t);
@@ -106,6 +109,11 @@ export default function ProductSection({
             >
               {/* 종류가 많아(4개면 한 줄, 5개 이상이면 3칸씩) 이름이 글자 중간에서 줄바꿈되지 않게 — 띄어쓰기에서만 (개수 표시는 넘치면 아랫줄로) */}
               <span className="break-keep">{t.categories[item.id].name}</span>
+              {isSaleEnded(item, now) && (
+                <span className={`shrink-0 text-[11px] font-semibold ${active ? "text-white" : "text-faint"}`}>
+                  ({t.salePeriod.endedBadge})
+                </span>
+              )}
               {count > 0 && (
                 <span
                   className={`min-w-5 shrink-0 rounded-full px-1.5 text-[12px] leading-5 ${
@@ -122,6 +130,12 @@ export default function ProductSection({
 
       {featuredProduct && (
         <ProductPhotos product={featuredProduct} itemName={getItemName(featuredProduct, t)} large />
+      )}
+
+      {saleEndedText && (
+        <p className="mt-4 rounded-xl border border-danger bg-white px-4 py-3 text-[14px] font-bold text-danger">
+          🚫 {saleEndedText}
+        </p>
       )}
 
       {copy.notice && <CategoryNotice key={categoryId} notice={copy.notice} />}

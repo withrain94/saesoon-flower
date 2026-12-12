@@ -964,6 +964,8 @@ export const ja: Messages = {
     server: (period: string, price: string) => `${period}は${price}からのご予約となります。商品を選び直してください。`,
   },
   salePeriod: {
+    ended: (month: number, day: number) => `販売は終了しました。（${month}月${day}日お受け取り分まで）`,
+    endedBadge: "販売終了",
     blocked: (month: number, day: number) => `${month}月${day}日までのお受け取りのみご予約いただけます。`,
     conflict: (items: string, month: number, day: number) =>
       `${items}は${month}月${day}日までのお受け取りのみ可能です。外すか、それより前の日付をお選びください。`,
