@@ -140,6 +140,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           </div>
         </form>
         <Link
+          prefetch={false}
           href="/admin/cash-receipts"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
@@ -147,6 +148,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          prefetch={false}
           href="/admin/receivables"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
@@ -154,6 +156,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          prefetch={false}
           href="/admin/stats"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
@@ -161,6 +164,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          prefetch={false}
           href="/admin/purchase-invoices"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
@@ -168,6 +172,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          prefetch={false}
           href="/admin/photos"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
@@ -175,6 +180,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          prefetch={false}
           href="/admin/naver"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
@@ -182,6 +188,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <span className="text-sub">›</span>
         </Link>
         <Link
+          prefetch={false}
           href="/admin/store"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >
