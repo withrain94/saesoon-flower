@@ -149,7 +149,7 @@ export const autoSmsText = {
   // 통신사가 문자 속 사진을 줄이므로 선명한 사진 보기 링크를 같이 (2026-11-26 사용자 요청)
   // 픽업 방법을 자세히 — 사진 받은 뒤 편한 시간에, 매장 안 유리창 쪽(카운터 쪽) 무인 픽업 장소 (2026-12-06 사용자 요청)
   pickupPhoto: (reservationId: string, dateKey: string, time: string) =>
-    `안녕하세요 새순입니다.\n${monthDay(dateKey)} ${hourLabel(time)} 예약하신 꽃이 완성되어 사진 보내드립니다.\n\n사진을 받으신 후 편하신 시간에 찾아가시면 됩니다.\n매장 안 유리창 쪽(카운터 쪽)에 있는 무인 픽업 장소에서 찾아가 주세요.\n\n${pickupPlace}\n사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
+    `안녕하세요 새순입니다.\n${monthDay(dateKey)} ${hourLabel(time)} 예약하신 꽃이 완성되어 사진 보내드립니다.\n\n사진을 받으신 후에는 24시간 언제든 편하신 시간에 찾아가시면 됩니다.\n예약 시간보다 조금 이르거나 늦으셔도 괜찮아요.\n매장 안 유리창 쪽(카운터 쪽)에 있는 무인 픽업 장소에서 찾아가 주세요.\n\n${pickupPlace}\n사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
   instituteOrdererPhoto: (reservationId: string, dateKey: string) =>
     `안녕하세요 새순입니다. 사진 보내드립니다. ${monthDay(dateKey)} 잘 배송하겠습니다.\n사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
   deliveryPhoto: (reservationId: string, dateKey: string) =>
@@ -174,7 +174,7 @@ export const autoSmsText = {
     const guide = institute
       ? "\n[인재개발원 꽃 안내]\n- 행사 전날 밤 완성 사진을 보내드립니다.\n- 행사 당일 오전 10시 배송 완료 문자를 보내드립니다.\n- 받는 분께는 행사 전날과 당일 아침 두 번 배송 예정 문자를 보내드리고, 새순에서 직접 전달해 드립니다."
       : "";
-    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약 ${done}. (접수번호 ${receipt})${pickup && !institute ? `\n\n예약 시간 전에 완성 사진을 문자로 보내드립니다.\n사진을 받으신 후 편하신 시간에 매장 안 유리창 쪽(카운터 쪽) 무인 픽업 장소에서 찾아가시면 됩니다.\n\n${pickupPlace}` : ""}${guide}
+    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약 ${done}. (접수번호 ${receipt})${pickup && !institute ? `\n\n예약 시간 전에 완성 사진을 문자로 보내드립니다.\n사진을 받으신 후에는 24시간 언제든 편하신 시간에 찾아가시면 됩니다.\n예약 시간보다 조금 이르거나 늦으셔도 괜찮아요.\n매장 안 유리창 쪽(카운터 쪽) 무인 픽업 장소에서 찾아가 주세요.\n\n${pickupPlace}` : ""}${guide}
 예약 조회: ${BOOKING_SITE_URL}/check
 감사합니다.`;
   },

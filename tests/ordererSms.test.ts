@@ -57,7 +57,7 @@ describe("예약자 안내 문자 (lib/ordererSms)", () => {
     assert.ok(text.startsWith("[새순 꽃집] 홍길동님, 예약하신 꽃이 예쁘게 준비됐어요."));
     assert.ok(text.includes("- 픽업 일시: 11월 27일(금)"));
     assert.ok(text.includes("- 매장: "));
-    assert.ok(text.includes("사진을 받으신 후 편하신 시간에 찾아가시면 됩니다.\n매장 안 유리창 쪽(카운터 쪽)에 있는 무인 픽업 장소에서 찾아가 주세요."));
+    assert.ok(text.includes("사진을 받으신 후에는 24시간 언제든 편하신 시간에 찾아가시면 됩니다.\n예약 시간보다 조금 이르거나 늦으셔도 괜찮아요.\n매장 안 유리창 쪽(카운터 쪽)에 있는 무인 픽업 장소에서 찾아가 주세요."));
     assert.ok(text.includes(completionPhotoPageUrl(id)));
   });
 
