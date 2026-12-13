@@ -1,9 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import AdminHeader from "@/components/admin/AdminHeader";
+import PeakForecastCard from "@/components/admin/PeakForecastCard";
 import PosSalesUpload from "@/components/admin/PosSalesUpload";
 import { GroupedBars, SimpleBars, StackedBars, YearTrendChart } from "@/components/admin/SalesCharts";
 import { addDaysToKey, parseDateKey } from "@/lib/date";
+import { flowerPriceBands, forecastPeak, resolvePeak } from "@/lib/peakForecast";
 import { emptyPosSales, posCoverage } from "@/lib/posSales";
 import {
   buildSalesBook,
@@ -14,6 +16,7 @@ import {
   posHours,
   posItemChanges,
   recentMonthsBySource,
+  reservationSale,
   sameDayLastYear,
   sourceLabels,
   sourceOrder,
@@ -87,7 +90,7 @@ function HeroTile({ title, comparison }: { title: string; comparison: Comparison
   );
 }
 
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ week?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ week?: string; peak?: string; pf?: string; pt?: string; top?: string }> }) {
   const email = await requireAdmin();
   const params = await searchParams;
   const [pos, reservations] = await Promise.all([
@@ -130,6 +133,22 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   // 마지막 달이 아직 안 끝났으면(말일 전) 그 달 — 그래프에서 점선
   const partialMonth = addDaysToKey(end, 1).slice(5, 7) === end.slice(5, 7) ? Number(end.slice(5, 7)) - 1 : null;
   const previousYear = years[years.length - 2];
+
+  // 대목 예측 — 고른 대목(없으면 가장 먼저 다가오는 대목)
+  const peak = forecastPeak(book, resolvePeak(params, end), end);
+  const peakBands = peak.base ? flowerPriceBands(pos, peak.base.from, peak.base.to) : [];
+  const booked = { count: 0, amount: 0 };
+  for (const reservation of reservations) {
+    const date = reservation.request.date;
+    if (date < peak.next.from || date > peak.next.to) continue;
+    const sale = reservationSale(reservation);
+    if (!sale || sale === "pos") continue;
+    booked.count += 1;
+    booked.amount += sale.amount;
+  }
+  // 주 이동 링크에서 고른 대목 유지
+  const peakParams = Object.fromEntries((["peak", "pf", "pt", "top"] as const).filter((k) => params[k]).map((k) => [k, params[k]!]));
+  const weekHref = (week: string) => `/admin/sales?${new URLSearchParams({ ...peakParams, week }).toString()}`;
 
   // 전년 같은 기간 — 작년 자료가 중간(가게 연 날)부터면 겹치는 기간만 비교 (예: 2025년 8/13~12/31 vs 2024년 8/13~12/31)
   const yearRows = years.map((y, i) => {
@@ -174,11 +193,11 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
           note="이번 주와 지난주를 요일마다 비교해요. 막대를 누르면 금액이 나와요."
           right={
             <div className="flex shrink-0 gap-1 text-[12.5px] font-semibold">
-              <Link prefetch={false} href={`/admin/sales?week=${addDaysToKey(safeWeek, -7)}`} className="rounded-lg bg-panel px-2 py-1 text-brand-dark">
+              <Link prefetch={false} href={weekHref(addDaysToKey(safeWeek, -7))} className="rounded-lg bg-panel px-2 py-1 text-brand-dark">
                 ‹ 앞 주
               </Link>
               {safeWeek < latestWeek && (
-                <Link prefetch={false} href={`/admin/sales?week=${addDaysToKey(safeWeek, 7)}`} className="rounded-lg bg-panel px-2 py-1 text-brand-dark">
+                <Link prefetch={false} href={weekHref(addDaysToKey(safeWeek, 7))} className="rounded-lg bg-panel px-2 py-1 text-brand-dark">
                   다음 주 ›
                 </Link>
               )}
@@ -345,6 +364,14 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
             </details>
           </Card>
         )}
+
+        <PeakForecastCard
+          forecast={peak}
+          bands={peakBands}
+          booked={booked}
+          keep={params.week ? { week: params.week } : {}}
+          current={{ pf: params.pf, pt: params.pt }}
+        />
 
         <Card title="최근 12달 매출 경로" note="포스(키오스크·카운터)와 예약이 각각 얼마인지 달마다 쌓아서 봐요.">
           <StackedBars
