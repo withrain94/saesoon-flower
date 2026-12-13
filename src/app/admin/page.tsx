@@ -13,7 +13,14 @@ import { AUTO_DELIVERED_AFTER_DAYS, autoDeliveredCutoffKey } from "@/lib/autoSta
 import { addDaysToKey } from "@/lib/date";
 import { toNowInTimeZone } from "@/lib/time";
 import { requireAdmin } from "@/server/auth";
-import { countReservationsByStatus, listAllReservations, listReservations } from "@/server/reservations";
+import { specialEvents } from "@/data/events";
+import { buildForecast, eventName, isInstituteEvent, upcomingEventDates } from "@/lib/reservationForecast";
+import {
+  countReservationsByStatus,
+  listAllReservations,
+  listReservations,
+  listReservationsOnDates,
+} from "@/server/reservations";
 import type { StoredReservation } from "@/types/reservation";
 
 /** 받는 날짜별로 묶기 (목록 순서 유지) */
@@ -59,8 +66,17 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   ]).catch(() => null);
 
   // 서버 시계가 UTC여도 "오늘"은 한국 날짜 기준
-  const today = toNowInTimeZone(new Date()).dateKey;
+  const now = new Date();
+  const today = toNowInTimeZone(now).dateKey;
   const tomorrow = addDaysToKey(today, 1);
+
+  // 예약 예상 요약 (2026-12-14 사용자 요청) — 30일 안 다가오는 인재개발원 행사만, 그 행사·지난 인재개발원 행사 날짜만 읽음
+  const nextInstitute = upcomingEventDates(today).find((event) => isInstituteEvent(event));
+  const instituteForecast = nextInstitute
+    ? await listReservationsOnDates(specialEvents.filter((event) => isInstituteEvent(event)).map((event) => event.date))
+        .then((rows) => buildForecast(nextInstitute.date, now, today, rows))
+        .catch(() => null)
+    : null;
 
   // "진행 중"에서는 받는 날로부터 AUTO_DELIVERED_AFTER_DAYS(2)일이 지난 예약을 숨김 (2026-11-26 사용자 요청 — 입금 전이라 자동 전달 완료가 안 된 예약)
   // 상태는 그대로라 "접수"·"전체" 탭에서는 보임
@@ -102,6 +118,36 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
             />
           </>
         )}
+
+        {/* 예약 예상 (2026-12-14 사용자 요청) — 다가오는 인재개발원 행사 요약 + 날짜 골라 보기 */}
+        <Link
+          prefetch={false}
+          href={nextInstitute ? `/admin/forecast?date=${nextInstitute.date}` : "/admin/forecast"}
+          className="mt-3 block rounded-xl border border-brand bg-white px-3 py-2.5 transition hover:bg-panel"
+        >
+          <p className="flex items-center justify-between gap-2 text-[13.5px] font-extrabold text-ink">
+            🔮 예약 예상 (인재개발원 행사·날짜 골라 보기)
+            <span className="text-sub">›</span>
+          </p>
+          {nextInstitute && instituteForecast && (
+            <p className="mt-0.5 text-[13px] text-body">
+              {formatAdminDate(nextInstitute.date)} {eventName(nextInstitute)} — 지금 <b>{instituteForecast.current.orders}건</b>
+              (꽃 {instituteForecast.current.flowers}개)
+              {instituteForecast.orders && instituteForecast.flowers ? (
+                <>
+                  {" "}→ 최종 약 <b className="text-brand-dark">{instituteForecast.orders.mid}건</b> · 꽃 약{" "}
+                  <b className="text-brand-dark">{instituteForecast.flowers.mid}개</b>
+                  <span className="text-sub">
+                    {" "}
+                    ({instituteForecast.orders.low}~{instituteForecast.orders.high}건)
+                  </span>
+                </>
+              ) : (
+                <span className="text-sub"> · 사이트 예약이 들어오면 예상해요</span>
+              )}
+            </p>
+          )}
+        </Link>
 
         {/* 백업 — 가끔 눌러서 예약 전체를 PC에 저장해 두면 DB에 문제가 생겨도 내용이 남음 */}
         <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5">

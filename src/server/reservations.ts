@@ -302,6 +302,18 @@ export async function listReservationsOnDate(dateKey: string): Promise<StoredRes
   return (data as ReservationRow[]).map(fromRow);
 }
 
+/** 여러 받는 날짜의 예약 (취소 포함) — 관리자 목록 위 "예약 예상" 요약용. 호출 전에 requireAdmin() 필수 */
+export async function listReservationsOnDates(dateKeys: string[]): Promise<StoredReservation[]> {
+  if (dateKeys.length === 0) return [];
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .select(COLUMNS)
+    .in("reservation_date", dateKeys)
+    .limit(5000);
+  if (error) throw error;
+  return (data as ReservationRow[]).map(fromRow);
+}
+
 /** 상태별 예약 수 (필터 옆 숫자). 호출 전에 requireAdmin() 필수 */
 export async function countReservationsByStatus(): Promise<Record<ReservationStatus, number>> {
   const { data, error } = await createDatabaseClient().from(TABLE).select("status").limit(10000);
