@@ -7,9 +7,8 @@ import type { StoredReservation } from "@/types/reservation";
  * 통합 매출 분석 (2026-12-14 사용자 요청) — 페이히어 포스(키오스크·카운터) + 사이트·매장 예약 + 네이버 예약.
  * 화면은 app/admin/sales. 순수 함수.
  *
- * 두 번 세지 않기:
- * - 사이트·매장 예약 중 **카드 결제(토스 온라인 결제 제외)** 는 매장이 페이히어 단말기로 결제하므로 포스 매출에 이미 들어 있다고 보고 뺌.
- * - 네이버 예약은 네이버에서 결제하므로 포스에 없음 → 더함 (손님이 실제로 낸 금액).
+ * 단순 매출 확인용 — 사이트·매장 예약은 결제 방법과 상관없이 전부 더함(카드 결제 예약 포함, 2026-12-14 사용자 결정 —
+ *   페이히어 단말기로 카드 결제한 예약은 포스 매출과 겹칠 수 있음). 네이버 예약은 손님이 실제로 낸 금액.
  * 예약 매출의 날짜 = 꽃 받는 날. 취소·입금 전(접수) 예약은 뺌.
  */
 
@@ -37,13 +36,12 @@ function posSplit(day: PosDay) {
 }
 
 /** 예약 하나가 통합 매출에 들어가는 방법 — null이면 안 셈 */
-export function reservationSale(reservation: StoredReservation): { source: "site" | "naver"; amount: number } | "pos" | null {
+export function reservationSale(reservation: StoredReservation): { source: "site" | "naver"; amount: number } | null {
   if (reservation.status === "canceled" || reservation.status === "received") return null;
   const request = reservation.request;
   if (bookingSourceOf(reservation) === "naver") {
     return { source: "naver", amount: request.naver?.paidAmount || request.totalPrice };
   }
-  if (request.paymentMethod === "card" && !request.tossPayment) return "pos";
   return { source: "site", amount: request.totalPrice };
 }
 
@@ -54,8 +52,6 @@ export type SalesBook = {
   /** 포스 매출이 들어 있는 기간 — 이 밖의 날은 포스 매출을 모름 */
   posFirst: string | null;
   posLast: string | null;
-  /** 포스로 결제했다고 보고 뺀 카드 예약 (건수·금액) */
-  cardInPos: { count: number; amount: number };
 };
 
 export function buildSalesBook(pos: PosSalesData, reservations: StoredReservation[]): SalesBook {
@@ -74,15 +70,9 @@ export function buildSalesBook(pos: PosSalesData, reservations: StoredReservatio
     sales.kiosk += kiosk;
     sales.counter += counter;
   }
-  const cardInPos = { count: 0, amount: 0 };
   for (const reservation of reservations) {
     const sale = reservationSale(reservation);
     if (!sale) continue;
-    if (sale === "pos") {
-      cardInPos.count += 1;
-      cardInPos.amount += reservation.request.totalPrice;
-      continue;
-    }
     dayOf(reservation.request.date)[sale.source] += sale.amount;
   }
   const posDates = Object.keys(pos.days).sort();
@@ -91,7 +81,6 @@ export function buildSalesBook(pos: PosSalesData, reservations: StoredReservatio
     pos,
     posFirst: posDates[0] ?? null,
     posLast: posDates[posDates.length - 1] ?? null,
-    cardInPos,
   };
 }
 

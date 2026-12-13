@@ -363,8 +363,7 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         </div>
 
         <p className="text-[11.5px] text-sub">
-          · 예약 매출은 꽃 받는 날 기준, 취소·입금 전 예약은 빼요. · 사이트·매장 예약 중 카드 결제(온라인 결제 제외) {book.cardInPos.count}건 ·{" "}
-          {won(book.cardInPos.amount)}은 페이히어 단말기로 결제해 포스 매출에 이미 들어 있다고 보고 뺐어요. · 네이버 예약은 손님이 실제로 낸 금액.
+          · 예약 매출은 꽃 받는 날 기준, 취소·입금 전 예약은 빼요. · 사이트·매장 예약은 카드 결제 예약까지 전부 더해요. · 네이버 예약은 손님이 실제로 낸 금액.
         </p>
 
         {coverage && <PosSalesUpload coverage={coverage} />}
