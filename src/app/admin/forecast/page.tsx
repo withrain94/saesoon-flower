@@ -117,7 +117,9 @@ export default async function ForecastPage({ searchParams }: PageProps<"/admin/f
       : "오늘 받는 날이에요";
   const range = (value: { mid: number; low: number; high: number }, unit: string) =>
     `${value.low}~${value.high}${unit}`;
-  const shownLeads = LEAD_DAYS.filter((lead) => f.references.some((day) => siteCountAt(day, lead) > 0));
+  // 기준 날 2곳 이상(기준 날이 1곳이면 그 1곳)에 그 시점 예약이 있어야 보여줌 — 한 날만으로 나온 큰 배수(예: 14일 전 ×60)는 숨김
+  const minDays = Math.min(2, f.references.length);
+  const shownLeads = LEAD_DAYS.filter((lead) => perDayMultipliers(f.references, lead).length >= Math.max(1, minDays));
   const bouquetForecast = f.products.filter((row) => row.category === "bouquet");
   const basketForecast = f.products.filter((row) => row.category === "basket");
   const otherForecast = f.products.filter((row) => row.category !== "bouquet" && row.category !== "basket");
@@ -157,7 +159,7 @@ export default async function ForecastPage({ searchParams }: PageProps<"/admin/f
           </div>
           {!f.finished && f.orders && f.multiplier !== null && (
             <p className="mt-2 text-[12.5px] text-sub">
-              계산: 지금 사이트 {f.current.siteOrders}건 × {times(f.multiplier)}(기준 날이 이 시점부터 늘어난 배수) ×{" "}
+              계산: 지금 사이트 {f.current.siteOrders}건 {times(f.multiplier)}(기준 날이 이 시점부터 늘어난 배수) ×{" "}
               {f.allSourcesRatio.toFixed(2)}(네이버·매장 포함 비율) · 예약 1건에 꽃 {f.flowersPerOrder.toFixed(2)}개
             </p>
           )}
