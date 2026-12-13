@@ -88,9 +88,9 @@ function reservation(date: string, totalPrice: number, extra: Partial<StoredRese
 }
 
 describe("통합 매출 분석", () => {
-  it("카드 예약도 더하고, 네이버는 낸 금액, 취소·입금 전은 뺌", () => {
+  it("카드 예약은 포스에 있다고 보고 빼고, 네이버는 낸 금액, 취소·입금 전은 뺌", () => {
     assert.deepEqual(reservationSale(reservation("2026-12-01", 50000)), { source: "site", amount: 50000 });
-    assert.deepEqual(reservationSale(reservation("2026-12-01", 50000, { paymentMethod: "card" })), { source: "site", amount: 50000 });
+    assert.equal(reservationSale(reservation("2026-12-01", 50000, { paymentMethod: "card" })), "pos");
     assert.deepEqual(reservationSale(reservation("2026-12-01", 50000, { paymentMethod: "card", tossPayment: true })), { source: "site", amount: 50000 });
     assert.deepEqual(
       reservationSale(reservation("2026-12-01", 60000, { naver: { bookingNumber: "1", paidAmount: 55000, paymentLabel: "", requestNote: "" } })),
