@@ -34,6 +34,14 @@
   --color-kakao: #fee500;
   --color-kakao-ink: #191919;
 
+  /* 매출 그래프 (관리자 /admin/sales) — 순서 고정(색약 검사 통과 순서), 늘어남·줄어듦은 ▲▼ 글자와 함께 */
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-series-3: #00b894;
+  --color-series-4: #f2a600;
+  --color-up: #0a7d2c;
+  --color-down: #dc3c3d;
+
   /* 견적서·거래명세표 (인쇄용 흑백) */
   --color-doc-ink: #111111;
   --color-doc-sub: #666666;

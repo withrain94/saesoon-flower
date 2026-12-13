@@ -211,6 +211,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         </Link>
         <Link
           prefetch={false}
+          href="/admin/sales"
+          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
+        >
+          📈 통합 매출 (포스·사이트·네이버 · 전년·지난주 대비)
+          <span className="text-sub">›</span>
+        </Link>
+        <Link
+          prefetch={false}
           href="/admin/purchase-invoices"
           className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
         >

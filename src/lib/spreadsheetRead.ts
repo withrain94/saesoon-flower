@@ -86,25 +86,44 @@ function xmlText(fragment: string) {
   return decodeEntities((fragment.match(/<t[^>]*>[\s\S]*?<\/t>/g) ?? []).map((t) => t.replace(/<[^>]+>/g, "")).join(""));
 }
 
-/** .xlsx 첫 번째 시트 */
-export function parseXlsx(bytes: Uint8Array): Table {
-  let files: Record<string, Uint8Array>;
+function unzipXlsx(bytes: Uint8Array) {
   try {
-    files = unzipSync(bytes);
+    return unzipSync(bytes);
   } catch {
     throw new UnreadableFileError("엑셀 파일을 열지 못했어요.");
   }
-  const shared = files["xl/sharedStrings.xml"]
+}
+
+function sharedStringsOf(files: Record<string, Uint8Array>) {
+  return files["xl/sharedStrings.xml"]
     ? (strFromU8(files["xl/sharedStrings.xml"]).match(/<si>[\s\S]*?<\/si>/g) ?? []).map(xmlText)
     : [];
+}
+
+const isSheetFile = (name: string) => /^xl\/worksheets\/[^/]+\.xml$/.test(name);
+const sheetNumber = (name: string) => Number(/(\d+)\.xml$/.exec(name)?.[1] ?? 0);
+
+/** .xlsx 첫 번째 시트 */
+export function parseXlsx(bytes: Uint8Array): Table {
+  const files = unzipXlsx(bytes);
   const sheetName =
-    "xl/worksheets/sheet1.xml" in files
-      ? "xl/worksheets/sheet1.xml"
-      : Object.keys(files)
-          .filter((name) => /^xl\/worksheets\/[^/]+\.xml$/.test(name))
-          .sort()[0];
+    "xl/worksheets/sheet1.xml" in files ? "xl/worksheets/sheet1.xml" : Object.keys(files).filter(isSheetFile).sort()[0];
   if (!sheetName) throw new UnreadableFileError("엑셀 파일에 시트가 없어요.");
-  const xml = strFromU8(files[sheetName]);
+  return parseSheetXml(strFromU8(files[sheetName]), sharedStringsOf(files));
+}
+
+/** .xlsx 모든 시트 (시트 번호 순) — 페이히어 결제 내역은 달마다 시트가 나뉨 */
+export function parseXlsxSheets(bytes: Uint8Array): Table[] {
+  const files = unzipXlsx(bytes);
+  const shared = sharedStringsOf(files);
+  const names = Object.keys(files)
+    .filter(isSheetFile)
+    .sort((a, b) => sheetNumber(a) - sheetNumber(b));
+  if (names.length === 0) throw new UnreadableFileError("엑셀 파일에 시트가 없어요.");
+  return names.map((name) => parseSheetXml(strFromU8(files[name]), shared));
+}
+
+function parseSheetXml(xml: string, shared: string[]): Table {
   const rows: Table = [];
   for (const rowXml of xml.match(/<row[\s\S]*?<\/row>/g) ?? []) {
     const row: string[] = [];
