@@ -185,5 +185,16 @@ export const minPricePeriods = [
 
 export type MinPricePeriod = (typeof minPricePeriods)[number];
 
+/**
+ * 졸업토퍼 무료 증정 (2026-12-15 사용자 요청 — 천안 새순 예약 사이트처럼). 꽃 받는 날짜가 이 기간이면
+ * 꽃마다 하나씩, 손님이 상품 목록 위 체크칸으로 고르고 신청서에 학교 이름(선택)을 적음.
+ * 기간은 졸업시즌 최소 금액과 같게(사용자 선택). 사진 public/addons/graduation-topper-01.jpg
+ */
+export const graduationTopperPeriod = { start: "2026-12-23", end: "2027-02-26" } as const;
+/** 졸업토퍼를 꽂는 종류 (호접난·식물트리는 빠짐) */
+export const graduationTopperCategories: readonly ProductCategoryId[] = ["bouquet", "basket", "doll"];
+/** 학교 이름 최대 글자 수 */
+export const GRADUATION_SCHOOL_MAX = 40;
+
 /** 상품 한 종류당 최대 수량 (단체 주문은 별도 문의) */
 export const MAX_QUANTITY = 20;

@@ -10,6 +10,7 @@ import {
   receiveMethods,
   RESTAURANT_OTHER,
 } from "@/data/reservationOptions";
+import { isGraduationTopperDate } from "@/lib/graduationTopper";
 import { getPaypalAmount } from "@/lib/payment";
 import { getChocolateItems, getOrderItems, needsColorChoice } from "@/lib/selection";
 import { getBlackboardText, needsDeliveryAddress, type ResolvedUnit } from "@/lib/units";
@@ -151,6 +152,10 @@ export function buildReservationRequest(
     receiveMethod,
     // "승진식 꽃인가요?"는 특별한 날에만 나옴 — 안 나왔으면 false
     forEvent: text(data, "forEvent") === "yes",
+    // 졸업토퍼 — 상품 목록 체크칸을 골랐고 졸업 기간 날짜면 신청서에 학교 칸(+숨은 표시)이 나옴
+    ...(text(data, "graduationTopper") === "yes" && isGraduationTopperDate(selection.date)
+      ? { graduationTopper: { school: text(data, "graduationSchool") } }
+      : {}),
     orchidDelivery: hasOrchid ? toOrchidDelivery(data, receiveMethod) : null,
     paymentMethod,
     paypalEmail: paymentMethod === "paypal" ? text(data, "paypalEmail") : "",

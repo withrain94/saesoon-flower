@@ -4,12 +4,14 @@ import type { FormEvent } from "react";
 import Field, { inputClassName } from "@/components/ui/Field";
 import { PHONE_PATTERN } from "@/data/reservationOptions";
 import { useT } from "@/hooks/useLocale";
+import { countGraduationToppers, isGraduationTopperDate } from "@/lib/graduationTopper";
 import { needsColorChoice, type SelectionSummary } from "@/lib/selection";
 import type { OrdererContact, ResolvedUnit } from "@/lib/units";
 import type { ReceiveMethod } from "@/types/reservation";
 import type { SpecialEvent } from "@/data/events";
 import ColorField from "./ColorField";
 import EventOrderField from "./EventOrderField";
+import GraduationSchoolField from "./GraduationSchoolField";
 import OrderSummary from "./OrderSummary";
 import DocumentRequestField from "./DocumentRequestField";
 import PaymentMethodField from "./PaymentMethodField";
@@ -35,6 +37,8 @@ export default function OrdererForm({
   event,
   forEvent,
   onForEventChange,
+  graduationTopper,
+  date,
   onSubmit,
   tossEnabled,
   tossTestMode = false,
@@ -50,6 +54,8 @@ export default function OrdererForm({
   event: SpecialEvent | null;
   forEvent: boolean | null;
   onForEventChange: (value: boolean) => void;
+  graduationTopper: boolean;
+  date: string | null;
   onSubmit: (formData: FormData) => void;
   /** 토스페이먼츠 온라인 결제가 켜져 있는지 (서버 환경변수) */
   tossEnabled: boolean;
@@ -61,6 +67,11 @@ export default function OrdererForm({
   const hasAddressItems = summary.items.some((item) => item.product.category !== "orchid");
   /** 토퍼를 넣을 수 있는 상품(꽃다발·꽃바구니)을 특별한 날에 담았으면 "승진식 꽃인가요?" */
   const asksForEvent = event !== null && summary.items.some((item) => event.topperCategories.includes(item.product.category));
+  /** 졸업토퍼를 골랐고 졸업 기간 날짜 + 토퍼 꽂는 꽃이 있으면 학교 칸 (2026-12-15 사용자 요청) */
+  const graduationTopperCount = countGraduationToppers(
+    summary.items.map((item) => ({ category: item.product.category, quantity: item.quantity })),
+  );
+  const asksSchool = graduationTopper && isGraduationTopperDate(date) && graduationTopperCount > 0;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,6 +114,8 @@ export default function OrdererForm({
       </Field>
 
       {needsColorChoice(summary.items) && <ColorField />}
+
+      {asksSchool && <GraduationSchoolField count={graduationTopperCount} />}
 
       <div className="h-px bg-line" />
 

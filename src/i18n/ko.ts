@@ -249,6 +249,15 @@ const products: Record<ProductId, ProductCopy> = {
       "졸업·생일·합격처럼 크게 축하하고 싶은 날에 좋아요.",
     ],
   },
+  "doll-trio-graduation": {
+    title: "[크림·옐로] 졸업 축하하러 셋이 왔어!",
+    name: "먼작귀 3총사 졸업 꽃다발",
+    points: [
+      "치이카와·하치와레·우사기 세 친구가 졸업을 축하하러 함께 왔어요.",
+      "크림 포장에 노랑 장미·거베라·데이지·카네이션 — 노랑 리본으로 마무리해요.",
+      "새순 졸업식 포스터의 대표 꽃다발이에요.",
+    ],
+  },
   "doll-choco-hippo15": {
     title: "[핑크] 해피히포 15개, 달콤한 핑크 꽃다발",
     name: "해피히포 15개 초콜릿 꽃다발",
@@ -501,6 +510,7 @@ export const ko = {
     tabsAria: "상품 종류",
     listAria: (name: string) => `${name} 목록`,
     sortPrice: "금액순",
+    graduationPickBadge: "🎓 졸업 추천",
     sortRank: "인기순",
     popular: (labels: string) => `인기 금액: ${labels} 순`,
     photoNote: "* 사진과 동일하게 제작은 어려워요. 색감과 크기 참고용으로 봐주세요.",
@@ -1000,6 +1010,19 @@ export const ko = {
     },
   },
   /** 바쁜 시기 최소 금액 (졸업시즌 등 — data/reservationOptions의 minPricePeriods) */
+  /** 졸업토퍼 무료 증정 (2026-12-15 사용자 요청 — lib/graduationTopper). period = "12/23~2/26" */
+  graduationTopper: {
+    title: "졸업토퍼 받기 (무료 증정)",
+    badge: "무료",
+    desc: (period: string) => `${period} 받으시는 예약은 졸업토퍼를 꽃마다 하나씩 무료로 꽂아 드려요.`,
+    dateHint: (period: string) => `${period} 날짜를 고르면 받을 수 있어요.`,
+    unavailable: (period: string) => `고르신 날짜는 졸업토퍼를 받을 수 없어요. (${period} 받는 예약만)`,
+    photoAlt: "‘졸업을 축하해’ 토퍼 사진",
+    schoolTitle: "졸업토퍼를 받으시네요 🎓",
+    schoolLabel: "어디 학교 졸업인지 알려주실 수 있나요? (선택)",
+    schoolPlaceholder: "예: 전북대학교",
+    count: (count: number) => `꽃마다 하나씩, 모두 ${count}개를 꽂아 드려요.`,
+  },
   minPrice: {
     names: { graduation: "졸업시즌" },
     period: (name: string, sm: number, sd: number, em: number, ed: number) => `${name}(${sm}/${sd}~${em}/${ed})`,

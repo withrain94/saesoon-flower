@@ -248,6 +248,15 @@ export const zh: Messages = {
         "适合毕业、生日、考试合格等想隆重庆祝的日子。",
       ],
     },
+    "doll-trio-graduation": {
+      title: "[奶油·黄] 三个一起来祝贺毕业啦！",
+      name: "吉伊卡哇三人组毕业花束",
+      points: [
+        "吉伊、小八、乌萨奇三个好朋友一起来祝贺毕业。",
+        "奶油色包装配黄玫瑰、非洲菊、雏菊和康乃馨，系上黄色丝带。",
+        "新芽毕业海报上的主打花束。",
+      ],
+    },
     "doll-choco-hippo15": {
       title: "[粉色] 快乐河马15个，甜蜜粉色花束",
       name: "快乐河马15个巧克力花束",
@@ -439,6 +448,7 @@ export const zh: Messages = {
     tabsAria: "商品种类",
     listAria: (name) => `${name}列表`,
     sortPrice: "按价格",
+    graduationPickBadge: "🎓 毕业推荐",
     sortRank: "按人气",
     popular: (labels) => `人气价位：${labels}`,
     photoNote: "* 无法与照片完全相同，请作为色调和大小的参考。",
@@ -913,6 +923,18 @@ export const zh: Messages = {
       amountMismatch: `支付金额与预约金额不符。请联系店铺（${businessInfo.phone}）。`,
       failed: `无法处理支付。请重试或联系店铺（${businessInfo.phone}）。`,
     },
+  },
+  graduationTopper: {
+    title: "领取毕业插牌（免费赠送）",
+    badge: "免费",
+    desc: (period: string) => `${period}取花的预约，每束花免费插一个毕业插牌。`,
+    dateHint: (period: string) => `选择${period}的日期即可领取。`,
+    unavailable: (period: string) => `所选日期无法领取毕业插牌。（仅限${period}取花的预约）`,
+    photoAlt: "毕业插牌照片",
+    schoolTitle: "您将获得毕业插牌 🎓",
+    schoolLabel: "可以告诉我们是哪所学校毕业吗？（选填）",
+    schoolPlaceholder: "例：全北大学",
+    count: (count: number) => `每束花一个，共${count}个。`,
   },
   minPrice: {
     names: { graduation: "毕业季" },

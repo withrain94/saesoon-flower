@@ -287,6 +287,15 @@ export const ja: Messages = {
         "卒業・誕生日・合格など、盛大にお祝いしたい日に。",
       ],
     },
+    "doll-trio-graduation": {
+      title: "[クリーム・イエロー] 卒業のお祝いに3人で来たよ！",
+      name: "ちいかわ3人組卒業花束",
+      points: [
+        "ちいかわ・ハチワレ・うさぎの3人が卒業のお祝いに来ました。",
+        "クリームのラッピングにイエローのバラ・ガーベラ・デイジー・カーネーション、イエローのリボンで仕上げます。",
+        "セスン卒業ポスターのメイン花束です。",
+      ],
+    },
     "doll-choco-hippo15": {
       title: "[ピンク] ハッピーヒポ15個、甘いピンクの花束",
       name: "ハッピーヒポ15個のチョコ花束",
@@ -479,6 +488,7 @@ export const ja: Messages = {
     tabsAria: "商品の種類",
     listAria: (name) => `${name}の一覧`,
     sortPrice: "価格順",
+    graduationPickBadge: "🎓 卒業おすすめ",
     sortRank: "人気順",
     popular: (labels) => `人気の価格: ${labels} の順`,
     photoNote: "* 写真と全く同じには制作できません。色合いとサイズの参考としてご覧ください。",
@@ -953,6 +963,18 @@ export const ja: Messages = {
       amountMismatch: `決済金額が予約金額と異なります。店（${businessInfo.phone}）までご連絡ください。`,
       failed: `決済を処理できませんでした。もう一度お試しいただくか、店（${businessInfo.phone}）までご連絡ください。`,
     },
+  },
+  graduationTopper: {
+    title: "卒業トッパーをもらう（無料）",
+    badge: "無料",
+    desc: (period: string) => `${period}にお受け取りのご予約は、花ごとに卒業トッパーを1つ無料でお付けします。`,
+    dateHint: (period: string) => `${period}の日付を選ぶと受け取れます。`,
+    unavailable: (period: string) => `選んだ日付は卒業トッパーを受け取れません。（${period}のお受け取りのみ）`,
+    photoAlt: "卒業トッパーの写真",
+    schoolTitle: "卒業トッパーをお付けします 🎓",
+    schoolLabel: "どちらの学校のご卒業か教えていただけますか？（任意）",
+    schoolPlaceholder: "例：全北大学校",
+    count: (count: number) => `花ごとに1つ、合計${count}個お付けします。`,
   },
   minPrice: {
     names: { graduation: "卒業シーズン" },

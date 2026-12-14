@@ -76,6 +76,8 @@ export function useReservation(tossReview = false) {
   const [receiveMethod, setReceiveMethod] = useState<ReceiveMethod>(receiveMethods[0]);
   /** 특별한 날 고른 경우 "승진식 꽃인가요?" 답 (null = 아직 안 고름) — true일 때만 토퍼 칸 */
   const [forEvent, setForEvent] = useState<boolean | null>(null);
+  /** 졸업토퍼 받기 체크 (2026-12-15 사용자 요청) — 졸업 기간 날짜 + 토퍼 꽂는 꽃이 있으면 신청서에 학교 칸 */
+  const [graduationTopper, setGraduationTopper] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   /** 저장 완료된 예약 한 건 (null = 아직 제출 전) */
   const [reservation, setReservation] = useState<SubmittedReservation | null>(null);
@@ -248,6 +250,8 @@ export function useReservation(tossReview = false) {
     submitFromChocolatePrompt,
     forEvent,
     setForEvent,
+    graduationTopper,
+    setGraduationTopper,
     /** 담은 상품이 고른 날짜에 안 될 때 안내(졸업시즌 최소 금액·기간 한정 상품) — 제출 전에도 바로 보여줌 */
     priceConflict: getMinPriceConflict(selection, t) ?? getSalePeriodConflict(selection, t),
     /** 제출을 시도한 뒤에만 보여줄 미선택 항목 */

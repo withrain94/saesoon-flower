@@ -285,6 +285,15 @@ export const vi: Messages = {
         "Hợp cho những ngày muốn chúc mừng thật lớn như tốt nghiệp, sinh nhật hay thi đỗ.",
       ],
     },
+    "doll-trio-graduation": {
+      title: "[Kem · Vàng] Cả ba cùng đến mừng tốt nghiệp!",
+      name: "Bó hoa tốt nghiệp bộ ba Chiikawa",
+      points: [
+        "Chiikawa, Hachiware và Usagi cùng đến chúc mừng ngày tốt nghiệp.",
+        "Giấy gói màu kem với hồng vàng, đồng tiền, cúc họa mi và cẩm chướng, thắt ruy băng vàng.",
+        "Bó hoa chính trong poster mùa tốt nghiệp của Saesoon.",
+      ],
+    },
     "doll-choco-hippo15": {
       title: "[Hồng] Bó hoa hồng ngọt ngào với 15 Happy Hippo",
       name: "Bó hoa sô-cô-la 15 Happy Hippo",
@@ -477,6 +486,7 @@ export const vi: Messages = {
     tabsAria: "Loại sản phẩm",
     listAria: (name) => `Danh sách ${name.toLowerCase()}`,
     sortPrice: "Theo giá",
+    graduationPickBadge: "🎓 Gợi ý tốt nghiệp",
     sortRank: "Phổ biến",
     popular: (labels) => `Giá được chọn nhiều: ${labels}`,
     photoNote: "* Không thể làm giống hệt ảnh. Vui lòng xem ảnh để tham khảo màu sắc và kích thước.",
@@ -952,6 +962,18 @@ export const vi: Messages = {
       amountMismatch: `Số tiền thanh toán khác với số tiền đặt. Vui lòng liên hệ cửa hàng (${businessInfo.phone}).`,
       failed: `Không thể xử lý thanh toán. Vui lòng thử lại hoặc liên hệ cửa hàng (${businessInfo.phone}).`,
     },
+  },
+  graduationTopper: {
+    title: "Nhận que cắm tốt nghiệp (miễn phí)",
+    badge: "Miễn phí",
+    desc: (period: string) => `Đơn nhận hoa trong ${period} được tặng miễn phí một que cắm tốt nghiệp cho mỗi bó hoa.`,
+    dateHint: (period: string) => `Chọn ngày trong ${period} để nhận.`,
+    unavailable: (period: string) => `Ngày bạn chọn không nhận được que cắm tốt nghiệp. (chỉ ${period})`,
+    photoAlt: "Ảnh que cắm tốt nghiệp",
+    schoolTitle: "Bạn sẽ nhận que cắm tốt nghiệp 🎓",
+    schoolLabel: "Bạn có thể cho biết tốt nghiệp trường nào không? (không bắt buộc)",
+    schoolPlaceholder: "Ví dụ: Đại học Quốc gia Jeonbuk",
+    count: (count: number) => `Mỗi bó một que — tổng cộng ${count} que.`,
   },
   minPrice: {
     names: { graduation: "Mùa tốt nghiệp" },

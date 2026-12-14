@@ -4,6 +4,7 @@ import { findBlackboardPreset } from "@/data/reservationOptions";
 import { localeOptions } from "@/i18n";
 import { ko } from "@/i18n/ko";
 import { parseDateKey } from "@/lib/date";
+import { describeGraduationTopper } from "@/lib/graduationTopper";
 import { getSavedItemName } from "@/lib/selection";
 import { outstandingAmount } from "@/lib/postpaid";
 import { getSlotHour, SHOP_TIME_ZONE } from "@/lib/time";
@@ -171,11 +172,16 @@ export function describePayment(request: ReservationRequest) {
   }
 }
 
-/** 원하는 색감 — 색감을 고르지 않는 주문이면 null */
+/**
+ * 원하는 색감 — 색감을 고르지 않는 주문이면 null.
+ * 졸업토퍼를 받으면 뒤에 "🎓 졸업토퍼 N개 · 학교: …"를 붙임 (2026-12-15 — 텔레그램·관리자·노션 색감 칸·백업·인쇄에 같이 보이게)
+ */
 export function describeColor(request: ReservationRequest) {
-  if (!request.color) return null;
+  const topper = describeGraduationTopper(request);
+  if (!request.color) return topper;
   const label = ko.color.options[request.color as keyof typeof ko.color.options] ?? request.color;
-  return request.colorOther ? `${label} · ${request.colorOther}` : label;
+  const color = request.colorOther ? `${label} · ${request.colorOther}` : label;
+  return topper ? `${color} · ${topper}` : color;
 }
 
 /** 호접난 받는 방법 — 호접난이 없으면 null */

@@ -16,6 +16,7 @@ export default function ProductOption({
   onTogglePhotos,
   featured = false,
   priceNotice = null,
+  badge,
 }: {
   product: Product;
   quantity: number;
@@ -26,6 +27,8 @@ export default function ProductOption({
   featured?: boolean;
   /** 졸업시즌 등 최소 금액 안내 — blocked(고른 날짜에 안 됨)면 수량을 늘릴 수 없음 */
   priceNotice?: { kind: "blocked" | "upcoming"; text: string } | null;
+  /** 제목 위 작은 표시 (예: "🎓 졸업 추천") */
+  badge?: string;
 }) {
   const t = useT();
   const selected = quantity > 0;
@@ -38,6 +41,11 @@ export default function ProductOption({
     <li className={`-mx-5 px-5 py-5 transition-colors ${selected ? "bg-brand-tint" : ""}`}>
       <div className="flex gap-4">
         <div className="min-w-0 flex-1">
+          {badge && (
+            <span className="mb-1.5 inline-block rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-bold text-white">
+              {badge}
+            </span>
+          )}
           <h3 className="text-[17px] font-bold leading-snug text-ink">{copy.title}</h3>
           <ul className="mt-2 space-y-0.5 text-[13.5px] leading-relaxed text-sub">
             {copy.points.map((point) => (

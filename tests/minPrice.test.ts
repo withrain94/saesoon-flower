@@ -4,6 +4,13 @@ import { allProducts } from "@/data/products";
 import { en } from "@/i18n/en";
 import { getMinPriceNotice, getMinPriceNoticeText, getMinPricePeriodOn } from "@/lib/minPrice";
 import { getMinPriceConflict, getSelectionIssue } from "@/lib/selection";
+import { describeColor } from "@/lib/adminFormat";
+import {
+  countGraduationToppers,
+  describeGraduationTopper,
+  graduationTopperPeriodText,
+  isGraduationTopperOffered,
+} from "@/lib/graduationTopper";
 import { validateReservationRequest } from "@/lib/reservationValidation";
 import { toNowInTimeZone } from "@/lib/time";
 import type { ReservationRequest, Selection } from "@/types/reservation";
@@ -110,5 +117,37 @@ describe("졸업시즌 최소 금액 (lib/minPrice)", () => {
     if (!blocked.ok) assert.match(blocked.message, /졸업시즌/);
     assert.equal(validateReservationRequest(request(b60, "2026-12-24"), now, submittedAt).ok, true);
     assert.equal(validateReservationRequest(request(b50, "2026-12-22"), now, submittedAt).ok, true);
+  });
+});
+
+describe("졸업토퍼 무료 증정 (lib/graduationTopper)", () => {
+  it("12/23~2/26 받는 예약만 남기고, 학교 이름은 40자까지", () => {
+    const withTopper = (date: string, school: unknown) => ({ ...request(b60, date), graduationTopper: { school } }) as ReservationRequest;
+    const kept = validateReservationRequest(withTopper("2026-12-24", " 전북대학교 "), now, submittedAt);
+    assert.ok(kept.ok);
+    if (kept.ok) {
+      assert.deepEqual(kept.request.graduationTopper, { school: "전북대학교" });
+      assert.equal(describeColor(kept.request), "알아서 · 🎓 졸업토퍼 1개 · 학교: 전북대학교");
+    }
+    const outside = validateReservationRequest(withTopper("2026-12-22", "전북대학교"), now, submittedAt);
+    assert.ok(outside.ok);
+    if (outside.ok) assert.equal(outside.request.graduationTopper, undefined);
+    const long = validateReservationRequest(withTopper("2027-02-26", "가".repeat(60)), now, submittedAt);
+    if (long.ok) assert.equal(long.request.graduationTopper?.school.length, 40);
+    assert.equal(describeGraduationTopper({ items: [], graduationTopper: undefined }), null);
+  });
+
+  it("체크칸은 2/26까지 보이고, 토퍼 개수는 꽃다발·꽃바구니·인형꽃다발만 셈", () => {
+    assert.equal(isGraduationTopperOffered(now), true);
+    assert.equal(isGraduationTopperOffered(toNowInTimeZone(new Date("2027-02-27T10:00+09:00"))), false);
+    assert.equal(
+      countGraduationToppers([
+        { category: "bouquet", quantity: 2 },
+        { category: "orchid", quantity: 1 },
+        { category: "doll", quantity: 1 },
+      ]),
+      3,
+    );
+    assert.equal(graduationTopperPeriodText(), "12/23~2/26");
   });
 });

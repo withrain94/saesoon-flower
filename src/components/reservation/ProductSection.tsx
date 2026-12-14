@@ -8,6 +8,8 @@ import { shoppingBag } from "@/data/chocolates";
 import { getCategory, productCategories, sortProductsByRank } from "@/data/products";
 import { siteLinksByCategory } from "@/data/shop";
 import { useT } from "@/hooks/useLocale";
+import { getGraduationPick } from "@/lib/graduationPick";
+import { isGraduationTopperCategory, isGraduationTopperOffered } from "@/lib/graduationTopper";
 import { getMinPriceNoticeText } from "@/lib/minPrice";
 import { getSaleEndedText, getSalePeriodNoticeText, isSaleEnded } from "@/lib/salePeriod";
 import { getCategoryNames, getItemName, getPopularNote } from "@/lib/selection";
@@ -16,6 +18,7 @@ import type { ProductCategoryId, Selection } from "@/types/reservation";
 import CategoryNotice from "./CategoryNotice";
 import ProductOption from "./ProductOption";
 import ProductPhotos from "./ProductPhotos";
+import GraduationTopperOption from "./GraduationTopperOption";
 import ShoppingBagOption from "./ShoppingBagOption";
 import { scrollToSection, SECTION, sectionScrollMargin } from "./sections";
 
@@ -33,6 +36,8 @@ export default function ProductSection({
   date,
   now,
   priceConflict,
+  graduationTopper,
+  onGraduationTopperChange,
 }: {
   /** 지금 보고 있는 상품 종류 (첫 화면 입구 카드와 공유) */
   categoryId: ProductCategoryId;
@@ -49,6 +54,9 @@ export default function ProductSection({
   now: Now | null;
   /** 담은 상품이 고른 날짜에 안 될 때 안내 (바로 보여줌) */
   priceConflict: string | null;
+  /** 졸업토퍼 받기 체크 (졸업 기간이 끝나기 전까지 꽃다발·꽃바구니·인형꽃다발 목록 맨 위) */
+  graduationTopper: boolean;
+  onGraduationTopperChange: (checked: boolean) => void;
 }) {
   const t = useT();
   const [sort, setSort] = useState<SortKey>("price");
@@ -63,8 +71,10 @@ export default function ProductSection({
   const nextCategory =
     visibleCategories[(visibleCategories.findIndex((item) => item.id === categoryId) + 1) % visibleCategories.length];
   const canSort = category.products.length > 1;
-  const products =
-    canSort && sort === "rank" ? sortProductsByRank(category.products) : category.products;
+  // 졸업 추천 상품(12/18~2/26)은 꽃다발·인형꽃다발 탭 맨 위에 따로 — 원래 자리에서는 빼서 두 번 안 보이게
+  const graduationPickProduct = getGraduationPick(categoryId, now);
+  const listed = category.products.filter((product) => product !== graduationPickProduct);
+  const products = canSort && sort === "rank" ? sortProductsByRank(listed) : listed;
   // 상품이 하나뿐인 종류(호접난)는 사진을 먼저 크게
   const featuredProduct = category.featured ? category.products[0] : undefined;
 
@@ -177,10 +187,27 @@ export default function ProductSection({
       )}
 
       <ul role="tabpanel" aria-label={t.productSection.listAria(copy.name)} className="mt-1 divide-y divide-line">
+        {isGraduationTopperCategory(categoryId) && isGraduationTopperOffered(now) && (
+          <GraduationTopperOption checked={graduationTopper} onChange={onGraduationTopperChange} date={date} />
+        )}
         {categoryId === "bouquet" && (
           <ShoppingBagOption
             quantity={addOnQuantities[shoppingBag.id] ?? 0}
             onQuantityChange={(quantity) => onAddOnChange(shoppingBag.id, quantity)}
+          />
+        )}
+        {graduationPickProduct && (
+          <ProductOption
+            key={graduationPickProduct.id}
+            product={graduationPickProduct}
+            quantity={quantities[graduationPickProduct.id] ?? 0}
+            onQuantityChange={(quantity) => onQuantityChange(graduationPickProduct.id, quantity)}
+            photosOpen={openProductId === graduationPickProduct.id}
+            onTogglePhotos={() =>
+              setOpenProductId((current) => (current === graduationPickProduct.id ? null : graduationPickProduct.id))
+            }
+            priceNotice={productDateNotice(graduationPickProduct)}
+            badge={t.productSection.graduationPickBadge}
           />
         )}
         {products.map((product) => (

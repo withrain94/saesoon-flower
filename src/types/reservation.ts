@@ -162,6 +162,11 @@ export type ReservationRequest = {
   receiveMethod: ReceiveMethod;
   /** 특별한 날(인재개발원 승진식) 행사용 꽃인지 — "예"일 때만 무료 토퍼. 특별한 날이 아니면 false */
   forEvent: boolean;
+  /**
+   * 졸업토퍼 무료 증정 (2026-12-15 사용자 요청) — 졸업 기간(data/reservationOptions graduationTopperPeriod)에 받는 예약에서
+   * 손님이 골랐을 때만, 꽃다발·꽃바구니·인형꽃다발마다 하나씩. school = 어느 학교 졸업인지(선택, 비면 ""). 없으면 안 받음
+   */
+  graduationTopper?: { school: string };
   /** 호접난 받는 방법 — 호접난이 없으면 null */
   orchidDelivery: OrchidDelivery | null;
   paymentMethod: PaymentMethod;
@@ -355,6 +360,8 @@ export type ReservationFormField =
   | "colorOther"
   | "receiveMethod"
   | "forEvent"
+  | "graduationTopper"
+  | "graduationSchool"
   | "orchidRestaurant"
   | "orchidRestaurantOther"
   | "orchidReservationName"

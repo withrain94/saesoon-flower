@@ -22,6 +22,8 @@ export default function ReserveSection({
   event,
   forEvent,
   onForEventChange,
+  graduationTopper,
+  date,
   onSubmit,
   tossEnabled,
   tossTestMode = false,
@@ -38,6 +40,10 @@ export default function ReserveSection({
   event: SpecialEvent | null;
   forEvent: boolean | null;
   onForEventChange: (value: boolean) => void;
+  /** 상품 목록에서 졸업토퍼 받기를 체크했는지 */
+  graduationTopper: boolean;
+  /** 고른 받는 날짜 */
+  date: string | null;
   onSubmit: (formData: FormData) => void;
   tossEnabled: boolean;
   /** 토스 심사용 시험 결제 화면인지 (결제 칸에 "시험 결제" 안내) */
@@ -63,6 +69,8 @@ export default function ReserveSection({
           event={event}
           forEvent={forEvent}
           onForEventChange={onForEventChange}
+          graduationTopper={graduationTopper}
+          date={date}
           onSubmit={onSubmit}
           tossEnabled={tossEnabled}
           tossTestMode={tossTestMode}

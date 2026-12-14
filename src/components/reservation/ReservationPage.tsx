@@ -47,6 +47,8 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
     submitFromChocolatePrompt,
     forEvent,
     setForEvent,
+    graduationTopper,
+    setGraduationTopper,
     priceConflict,
     visibleIssue,
     summary,
@@ -91,6 +93,8 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
         date={selection.date}
         now={now}
         priceConflict={reservation === null ? priceConflict : null}
+        graduationTopper={graduationTopper}
+        onGraduationTopperChange={setGraduationTopper}
       />
       {/* 초콜릿 추가 — 꽃을 고른 바로 아래 (2026-10-12 사용자 요청: 신청서 안쪽은 너무 아래라 잘 안 보임) */}
       {reservation === null && (
@@ -122,6 +126,8 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
         event={selection.date ? (getEventOn(selection.date) ?? null) : null}
         forEvent={forEvent}
         onForEventChange={setForEvent}
+        graduationTopper={graduationTopper}
+        date={selection.date}
         onSubmit={submit}
         tossEnabled={tossEnabled}
         tossTestMode={tossReview}

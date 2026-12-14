@@ -293,6 +293,15 @@ export const en: Messages = {
         "Perfect for big celebrations like graduations, birthdays or passing an exam.",
       ],
     },
+    "doll-trio-graduation": {
+      title: "[Cream · Yellow] All Three Came for Your Graduation!",
+      name: "Chiikawa trio graduation bouquet",
+      points: [
+        "Chiikawa, Hachiware and Usagi came together to celebrate the graduation.",
+        "Cream wrapping with yellow roses, gerberas, daisies and carnations, finished with a yellow ribbon.",
+        "The signature bouquet from Saesoon's graduation poster.",
+      ],
+    },
     "doll-choco-hippo15": {
       title: "[Pink] Sweet Pink Bouquet with 15 Happy Hippos",
       name: "Chocolate bouquet with 15 Happy Hippos",
@@ -485,6 +494,7 @@ export const en: Messages = {
     tabsAria: "Product types",
     listAria: (name) => `${name} list`,
     sortPrice: "By price",
+    graduationPickBadge: "🎓 Graduation pick",
     sortRank: "Popular",
     popular: (labels) => `Most popular: ${labels}`,
     photoNote: "* We can't recreate the photos exactly. Please use them as a guide for color and size.",
@@ -961,6 +971,18 @@ export const en: Messages = {
       amountMismatch: `The payment amount doesn't match the reservation. Please contact the shop (${businessInfo.phone}).`,
       failed: `We couldn't process the payment. Please try again or contact the shop (${businessInfo.phone}).`,
     },
+  },
+  graduationTopper: {
+    title: "Add a graduation topper (free)",
+    badge: "Free",
+    desc: (period: string) => `For pickups/deliveries on ${period}, we add a free graduation topper to each flower.`,
+    dateHint: (period: string) => `Available when you pick a date between ${period}.`,
+    unavailable: (period: string) => `The date you picked can't get a graduation topper (only ${period}).`,
+    photoAlt: "Graduation topper photo",
+    schoolTitle: "You're getting a graduation topper 🎓",
+    schoolLabel: "Which school is the graduation from? (optional)",
+    schoolPlaceholder: "e.g. Jeonbuk National University",
+    count: (count: number) => `One per flower — ${count} in total.`,
   },
   minPrice: {
     names: { graduation: "Graduation season" },

@@ -15,9 +15,11 @@ import {
   paymentMethodOptions,
   PHONE_PATTERN,
   receiveMethods,
+  GRADUATION_SCHOOL_MAX,
 } from "@/data/reservationOptions";
 import { DEFAULT_LOCALE, isLocale, messages } from "@/i18n";
 import { hasFreeTopper } from "@/lib/events";
+import { countGraduationToppers, isGraduationTopperDate } from "@/lib/graduationTopper";
 import { getPaypalAmount } from "@/lib/payment";
 import { describeMinPricePeriod, getBlockedByMinPrice, getMinPricePeriodOn } from "@/lib/minPrice";
 import { getOutOfSalePeriod, monthDayOf } from "@/lib/salePeriod";
@@ -255,6 +257,7 @@ export function validateReservationRequest(
       colorOther: color === COLOR_OTHER ? str(raw.colorOther, 100) : "",
       receiveMethod,
       forEvent,
+      ...graduationTopperOf(raw.graduationTopper, date, items),
       orchidDelivery,
       paymentMethod,
       paypalEmail,
@@ -276,4 +279,12 @@ export function validateReservationRequest(
       locale,
     },
   };
+}
+
+/** 졸업토퍼 — 졸업 기간 날짜 + 토퍼를 꽂는 꽃이 있을 때만 남김 (아니면 조용히 뺌) */
+function graduationTopperOf(raw: unknown, date: string, items: ReservationItem[]): Pick<ReservationRequest, "graduationTopper"> {
+  if (typeof raw !== "object" || raw === null) return {};
+  if (!isGraduationTopperDate(date) || countGraduationToppers(items) === 0) return {};
+  const school = (raw as Record<string, unknown>).school;
+  return { graduationTopper: { school: typeof school === "string" ? school.trim().slice(0, GRADUATION_SCHOOL_MAX) : "" } };
 }

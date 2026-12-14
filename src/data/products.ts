@@ -348,6 +348,8 @@ const doll = defineKeyedCategory(
     { key: "hachiware-snack", taxableAmount: 20000, price: 90000, cover: 0, images: photos(["doll-hachiware-snack-01.jpg"]) },
     // 치이카와·하치와레·우사기 셋 + 크림 포장 축하 꽃다발 (2026-11-22 사용자 요청 — 제목·금액 사용자, 설명 Claude)
     { key: "trio-celebrate", taxableAmount: 24000, price: 110000, cover: 0, images: photos(["doll-trio-celebrate-01.jpg"]) },
+    // 졸업식 포스터 대표 꽃다발 — 셋 + 크림 포장·노랑 꽃 9만원 (2026-12-15 사용자 요청, 이름·설명·외국어 Claude). 졸업 추천은 graduationPick
+    { key: "trio-graduation", taxableAmount: 24000, price: 90000, cover: 0, images: photos(["doll-trio-graduation-01.jpg"]) },
     // 초콜릿 꽃다발 패키지 (2026-11-17 사용자 요청 — 주문 제작했던 꽃다발을 패키지로, 치이카와 아래)
     // 금액 = 8만원 꽃다발 + 초콜릿 단품 금액(해피히포 1,500·페레로로쉐 3,000, 사용자 확인), 실바핑크는 사용자가 정한 18만원
     { key: "choco-hippo15", taxableAmount: 22500, price: 102500, cover: 0, images: photos(["doll-choco-hippo15-01.jpg"]) },
@@ -416,3 +418,15 @@ export function getNextCategory(id: ProductCategoryId): ProductCategory {
 export function sortProductsByRank(products: Product[]) {
   return [...products].sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity));
 }
+
+/**
+ * 졸업 추천 상품 (2026-12-15 사용자 요청 — 천안 새순 예약 사이트처럼 "졸업 추천" 표시).
+ * 이 기간(한국 날짜, 둘 다 포함) 동안 categories 탭 목록 맨 위에 "🎓 졸업 추천" 표시와 함께 보임.
+ * 시작은 인재개발원 승진식(12/18) 안내와 겹치지 않게 12/18부터(사용자 결정), 끝은 졸업시즌 끝. 규칙은 lib/graduationPick.ts
+ */
+export const graduationPick = {
+  productId: "doll-trio-graduation",
+  start: "2026-12-18",
+  end: "2027-02-26",
+  categories: ["bouquet", "doll"],
+} as const satisfies { productId: ProductId; start: string; end: string; categories: readonly ProductCategoryId[] };
