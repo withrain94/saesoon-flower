@@ -3,6 +3,7 @@ import { bankAccount, businessInfo, storeContact } from "@/data/shop";
 import { BOOKING_SITE_URL } from "@/data/siteAddress";
 import { ko } from "@/i18n/ko";
 import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWindow, paymentRequestWindow, wasAutoCanceled } from "@/lib/autoCancel";
+import { isSamePhone } from "@/lib/customerLookup";
 import { addDaysToKey } from "@/lib/date";
 import { completionPhotoPageUrl, toSmsPhoneNumber } from "@/lib/ordererSms";
 import { getSlotHour, toNowInTimeZone } from "@/lib/time";
@@ -411,6 +412,33 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
     }
   }
   return plans;
+}
+
+/**
+ * 중복 접수 — 같은 예약자 연락처·같은 받는 날에 입금·결제 확인된 다른 예약이 있으면, 입금 전 예약에는
+ * 입금 요청·기한 안내·자동 취소 안내 문자를 보내지 않음 (2026-12-15 사용자 요청: 손님이 고쳐서 다시 신청하고
+ * 나중 것만 입금했는데 앞 예약으로 입금 요청 문자가 나감). 찾으면 그 입금된 예약, 없으면 null
+ */
+export const DUPLICATE_SKIP_KINDS: AutoSmsKind[] = ["paymentRequest", "paymentReminder"];
+
+export function findPaidTwin<T extends Pick<StoredReservation, "id" | "status" | "request">>(
+  reservation: Pick<StoredReservation, "id" | "request">,
+  others: T[],
+): T | null {
+  return (
+    others.find(
+      (other) =>
+        other.id !== reservation.id &&
+        PAID_STATUSES.includes(other.status) &&
+        other.request.date === reservation.request.date &&
+        isSamePhone(other.request.ordererPhone, reservation.request.ordererPhone),
+    ) ?? null
+  );
+}
+
+/** 중복 접수일 때 안 보내는 문자인가 — 입금 요청·기한 안내, 그리고 자동 취소 안내 */
+export function skipsForDuplicate(reservation: AutoSmsReservation, sms: Pick<AutoSms, "kind">) {
+  return DUPLICATE_SKIP_KINDS.includes(sms.kind) || (sms.kind === "canceled" && wasAutoCanceled(reservation));
 }
 
 /** 지금 보낼 때가 된 자동 문자 */

@@ -4,6 +4,8 @@ import {
   autoSmsDates,
   autoSmsKindLabel,
   CANCEL_NOTICE_HOURS,
+  findPaidTwin,
+  skipsForDuplicate,
   PAYMENT_NOTICE_HOURS,
   toKoreanMobile,
   getDueAutoSms,
@@ -15,7 +17,7 @@ import { gatewayFailure, parseSentMarker, sentMarker } from "@/lib/smsGateHealth
 import { downloadMmsPhoto, getLatestCompletionPhotoName } from "./completionPhotos";
 import { getSiteOrigin, getSmsGateEnv } from "./env";
 import { sendTelegramMessage } from "./notify";
-import { listAutoSmsReservations, updateReservation } from "./reservations";
+import { listAutoSmsReservations, listPaidOnDates, updateReservation } from "./reservations";
 import { getSmsGateStatus, sendSms } from "./sms";
 import { createDatabaseClient } from "./supabase";
 
@@ -212,6 +214,14 @@ export async function sendDueAutoSms(now: Date = new Date()) {
     .map((reservation) => ({ reservation, due: getDueAutoSms(reservation, now) }))
     .filter((item) => item.due.length > 0);
   const log = dueList.length > 0 ? await readLog(dueList.map((item) => item.reservation.id)) : new Map<string, LogState>();
+  // 중복 접수 확인용 — 입금 요청·기한 안내·자동 취소 안내를 보낼 예약의 받는 날, 입금 확인된 예약 (2026-12-15)
+  const twinDates = [
+    ...new Set(
+      dueList.filter((item) => item.due.some((sms) => skipsForDuplicate(item.reservation, sms))).map((item) => item.reservation.request.date),
+    ),
+  ];
+  const paidOnDates = twinDates.length > 0 ? await listPaidOnDates(twinDates).catch(() => []) : [];
+  const duplicates: string[] = [];
   const sent: string[] = [];
   const noPhoto: string[] = [];
   const failed: string[] = failures.gaveUp.map((row) => `${row.reason}
@@ -222,6 +232,17 @@ ${describeLogRow(row)}`);
     for (const sms of due) {
       const previous = log.get(logKey(reservation.id, sms));
       if (previous === "sending" || previous === "sent" || previous === "failed") continue;
+
+      const twin = skipsForDuplicate(reservation, sms) ? findPaidTwin(reservation, paidOnDates) : null;
+      if (twin) {
+        // 안 보내고 "보냄"으로 적어 다시 고르지 않게 + 매장에 알림 (취소는 매장이 판단)
+        if (await claim(reservation.id, sms, previous)) {
+          const twinReceipt = twin.id.slice(0, 8).toUpperCase();
+          await writeLog(reservation.id, sms, "sent", `중복 접수 — 같은 날 입금 확인된 ${twinReceipt}가 있어 안 보냄`);
+          duplicates.push(`${autoSmsKindLabel[sms.kind]} — 입금 확인된 ${twinReceipt}와 같은 예약자·같은 날\n${describeReservation(reservation)}`);
+        }
+        continue;
+      }
 
       let photo: ArrayBuffer | null = null;
       if (sms.withPhoto) {
@@ -274,6 +295,11 @@ ${describeLogRow(row)}`);
   if (noPhoto.length > 0) {
     parts.push(
       `📷 완성 사진이 없어 사진 문자를 아직 안 보냈어요 (${noPhoto.length}건)\n사진을 올리면 10분 안에 자동으로 보내요. 직접 보내셔도 돼요.\n\n${noPhoto.join("\n\n")}`,
+    );
+  }
+  if (duplicates.length > 0) {
+    parts.push(
+      `🔁 중복 접수로 보여 문자를 안 보냈어요 (${duplicates.length}건)\n같은 예약자·같은 날 입금 확인된 예약이 따로 있어요. 중복이면 이 예약을 취소해 주세요.\n\n${duplicates.join("\n\n")}`,
     );
   }
   if (failed.length > 0) {

@@ -9,7 +9,7 @@ import {
   paymentReminderWindow,
   shouldAutoCancel,
 } from "@/lib/autoCancel";
-import { getDueAutoSms, paymentRequestSmsText, type AutoSmsReservation } from "@/lib/autoSms";
+import { findPaidTwin, getDueAutoSms, paymentRequestSmsText, skipsForDuplicate, type AutoSmsReservation } from "@/lib/autoSms";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -180,5 +180,32 @@ describe("접수 1시간 뒤 입금 요청 문자 (2026-12-15 사용자 요청)"
   it("기능 전에 접수된 예약은 안 보냄", () => {
     const r = reservation({ date: "2026-12-20", time: "14:00", createdAt: "2026-12-14T22:00:00+09:00" });
     assert.deepEqual(getDueAutoSms(r, kst("2026-12-15T09:00:00")), []);
+  });
+});
+
+describe("중복 접수 — 같은 예약자·같은 날 입금된 예약이 있으면 입금 요청 안 보냄 (2026-12-15)", () => {
+  const base = { date: "2026-12-18", time: "08:00", createdAt: "2026-12-15T10:44:00+09:00" };
+  const unpaid = reservation(base);
+  const paid = { ...reservation({ ...base, status: "confirmed" }), id: "a64cfbd4-0000-0000-0000-000000000000" };
+
+  it("같은 연락처(하이픈 달라도)·같은 날 입금 확인 예약을 찾음", () => {
+    const twin = { ...paid, request: { ...paid.request, ordererPhone: "01011112222" } };
+    assert.equal(findPaidTwin(unpaid, [unpaid, twin])?.id, twin.id);
+  });
+
+  it("다른 날·다른 번호·입금 전·자기 자신은 아님", () => {
+    assert.equal(findPaidTwin(unpaid, [unpaid]), null);
+    assert.equal(findPaidTwin(unpaid, [{ ...paid, request: { ...paid.request, date: "2026-12-19" } }]), null);
+    assert.equal(findPaidTwin(unpaid, [{ ...paid, request: { ...paid.request, ordererPhone: "010-9999-2222" } }]), null);
+    assert.equal(findPaidTwin(unpaid, [{ ...paid, status: "received" as const }]), null);
+  });
+
+  it("건너뛰는 문자 — 입금 요청·기한 안내·자동 취소 안내만 (매장이 직접 한 취소 문자는 그대로)", () => {
+    assert.equal(skipsForDuplicate(unpaid, { kind: "paymentRequest" }), true);
+    assert.equal(skipsForDuplicate(unpaid, { kind: "paymentReminder" }), true);
+    assert.equal(skipsForDuplicate(unpaid, { kind: "pickupPhoto" }), false);
+    const auto = { ...unpaid, status: "canceled" as const, adminMemo: autoCancelMemoLine(unpaid) };
+    assert.equal(skipsForDuplicate(auto, { kind: "canceled" }), true);
+    assert.equal(skipsForDuplicate({ ...auto, adminMemo: "" }, { kind: "canceled" }), false);
   });
 });
