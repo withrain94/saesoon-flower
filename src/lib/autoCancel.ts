@@ -101,7 +101,8 @@ export function formatDeadline(deadline: Date) {
   const [, month, day] = dateKey.split("-").map(Number);
   const hour = Math.floor(minutes / 60);
   const minute = minutes % 60;
-  const hourText = hour < 12 ? `오전 ${hour === 0 ? 12 : hour}시` : `오후 ${hour === 12 ? 12 : hour - 12}시`;
+  // 정오는 "낮 12시" (2026-12-15 사용자 요청)
+  const hourText = hour < 12 ? `오전 ${hour === 0 ? 12 : hour}시` : hour === 12 ? "낮 12시" : `오후 ${hour - 12}시`;
   return `${month}/${day} ${hourText}${minute ? ` ${minute}분` : ""}`;
 }
 

@@ -112,7 +112,8 @@ export function getInstituteEvent(request: StoredReservation["request"]) {
 function hourLabel(time: string) {
   const hour = getSlotHour(time);
   if (hour < 12) return `아침 ${hour}시`;
-  return `오후 ${hour === 12 ? 12 : hour - 12}시`;
+  // 정오는 "낮 12시" (2026-12-15 사용자 요청 — "오후 12시"가 헷갈림)
+  return hour === 12 ? "낮 12시" : `오후 ${hour - 12}시`;
 }
 
 /** 금·토·일이면 "주말", 아니면 "하루" */

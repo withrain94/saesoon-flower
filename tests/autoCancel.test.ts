@@ -80,7 +80,7 @@ describe("입금 안 된 계좌이체 자동 취소 (lib/autoCancel)", () => {
 
   it("받는 시간이 가까우면 받는 시간 3시간 전 (당일 예약은 바로 안내)", () => {
     const r = reservation({ date: "2026-12-07", time: "15:00", createdAt: "2026-12-07T09:00:00+09:00" });
-    assert.equal(deadlineOf(r), "12/7 오후 12시");
+    assert.equal(deadlineOf(r), "12/7 낮 12시");
     assert.deepEqual(paymentReminderWindow(r).from, kst("2026-12-07T09:00:00"));
   });
 
