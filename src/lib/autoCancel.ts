@@ -21,8 +21,8 @@ export const DEADLINE_BEFORE_RECEIVE_HOURS = 3;
 export const PAYMENT_REMINDER_BEFORE_HOURS = 3;
 /** 접수 후 이만큼 지나도 입금 전이면 입금 요청 문자 (2026-12-15 사용자 요청) */
 export const PAYMENT_REQUEST_AFTER_HOURS = 1;
-/** 이때부터 접수된 예약만 접수 1시간 뒤 입금 요청 문자 ("앞으로" — 그 전 예약에 한꺼번에 나가지 않게) */
-export const PAYMENT_REQUEST_START = "2026-12-15T14:00:00+09:00";
+/** 이때부터 접수된 예약만 접수 1시간 뒤 입금 요청 문자 (2026-12-15 사용자 요청으로 그날 0시부터 — 그날 입금 전 계좌이체 2건에도 보냄) */
+export const PAYMENT_REQUEST_START = "2026-12-15T00:00:00+09:00";
 /** 접수하고 적어도 이만큼은 기다림 (당일 예약 등 기한이 너무 짧을 때) */
 const MIN_WAIT_HOURS = 1;
 
