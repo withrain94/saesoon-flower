@@ -178,7 +178,7 @@ describe("접수 1시간 뒤 입금 요청 문자 (2026-12-15 사용자 요청)"
   });
 
   it("기능 전에 접수된 예약은 안 보냄", () => {
-    const r = reservation({ date: "2026-12-20", time: "14:00", createdAt: "2026-12-15T10:00:00+09:00" });
-    assert.deepEqual(getDueAutoSms(r, kst("2026-12-15T14:30:00")), []);
+    const r = reservation({ date: "2026-12-20", time: "14:00", createdAt: "2026-12-14T22:00:00+09:00" });
+    assert.deepEqual(getDueAutoSms(r, kst("2026-12-15T09:00:00")), []);
   });
 });
