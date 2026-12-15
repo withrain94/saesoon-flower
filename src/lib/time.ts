@@ -89,9 +89,33 @@ export function getLastBookableDate(now: Now) {
   return addDaysToKey(now.dateKey, MAX_DAYS_AHEAD);
 }
 
-/** 그 날짜에 고를 수 있는 시간대 — 특별한 날(data/events)은 그날 정해진 시간만 */
-export function getSlotsForDate(dateKey: string) {
-  return getEventOn(dateKey)?.slots ?? allSlots;
+/**
+ * 누구의 시간대를 볼지 — 인재개발원 행사 날(토퍼 있는 날)은 행사 꽃과 일반 예약의 시간이 다름 (2026-12-15 사용자 요청:
+ * 일반 손님도 그날 평소 시간으로 받음. 그전엔 그날 모든 손님이 아침 8시만이라 헤맴)
+ * - event: 행사 꽃 → 그날 정해진 시간(event.slots)
+ * - regular: 일반 예약 → 평소 시간(allSlots)
+ * - any: 둘 중 하나라도 (달력에서 날짜를 고를 수 있는지)
+ * 토퍼 없는 특별한 날(빼빼로데이 등)은 셋 다 그날 정해진 시간.
+ */
+export type SlotAudience = "event" | "regular" | "any";
+
+/** "행사 꽃인가요?" 답 → 시간대 종류 (null = 아직 안 고름 → 행사 시간) */
+export function slotAudienceOf(forEvent: boolean | null): SlotAudience {
+  return forEvent === false ? "regular" : "event";
+}
+
+/** 그날 "행사 꽃인가요?"를 묻는지 — 인재개발원 승진식·수료식처럼 토퍼가 있는 날 */
+export function asksForEventOn(dateKey: string | null) {
+  return dateKey !== null && (getEventOn(dateKey)?.topperCategories.length ?? 0) > 0;
+}
+
+/** 그 날짜에 고를 수 있는 시간대 — 특별한 날(data/events)은 그날 정해진 시간만, 인재개발원 행사 날 일반 예약은 평소 시간 */
+export function getSlotsForDate(dateKey: string, audience: SlotAudience = "event") {
+  const event = getEventOn(dateKey);
+  if (!event) return allSlots;
+  if (audience === "event" || event.topperCategories.length === 0) return event.slots;
+  if (audience === "regular") return allSlots;
+  return [...allSlots, ...event.slots.filter((slot) => !allSlots.includes(slot))];
 }
 
 /**
@@ -101,8 +125,8 @@ export function getSlotsForDate(dateKey: string) {
  * - 당일: 현재 시각 + SAME_DAY_LEAD_HOURS 이후 시간대만 가능
  * - 예약 마감 중: 막히는 마지막 시각(getBlockedUntil)까지의 시간대 불가
  */
-export function isSlotBookable(slot: string, dateKey: string, now: Now) {
-  if (!getSlotsForDate(dateKey).includes(slot)) return false;
+export function isSlotBookable(slot: string, dateKey: string, now: Now, audience: SlotAudience = "event") {
+  if (!getSlotsForDate(dateKey, audience).includes(slot)) return false;
   if (dateKey < now.dateKey || dateKey > getLastBookableDate(now)) return false;
 
   const slotMoment: Moment = { dateKey, minutes: getSlotHour(slot) * 60 };
@@ -124,6 +148,6 @@ export function isSlotBookable(slot: string, dateKey: string, now: Now) {
 }
 
 /** 해당 날짜에 예약 가능한 시간대가 하나라도 있는지 */
-export function hasBookableSlot(dateKey: string, now: Now) {
-  return getSlotsForDate(dateKey).some((slot) => isSlotBookable(slot, dateKey, now));
+export function hasBookableSlot(dateKey: string, now: Now, audience: SlotAudience = "event") {
+  return getSlotsForDate(dateKey, audience).some((slot) => isSlotBookable(slot, dateKey, now, audience));
 }

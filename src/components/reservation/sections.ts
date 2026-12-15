@@ -33,6 +33,7 @@ export const issueSection: Record<SelectionIssue, SectionId> = {
   date: SECTION.dateTime,
   price: SECTION.items,
   period: SECTION.items,
+  forEvent: SECTION.dateTime,
   time: SECTION.dateTime,
 };
 

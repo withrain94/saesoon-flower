@@ -15,7 +15,7 @@ import { formatDateLabel } from "@/lib/date";
 import { getEventCopy } from "@/lib/events";
 import { describeMinPricePeriod, getBlockedByMinPrice, getMinPricePeriodOn } from "@/lib/minPrice";
 import { getOutOfSalePeriod, monthDayOf } from "@/lib/salePeriod";
-import { formatTimeLabel, isSlotBookable, type Now } from "@/lib/time";
+import { asksForEventOn, formatTimeLabel, isSlotBookable, slotAudienceOf, type Now } from "@/lib/time";
 import type { ProductCategoryId, Selection, SelectionIssue } from "@/types/reservation";
 
 export const emptySelection: Selection = { quantities: {}, chocolates: {}, date: null, time: null };
@@ -141,9 +141,9 @@ export function getPopularNote(category: ProductCategory, t: Messages = ko) {
 }
 
 /** 선택한 날짜·시간이 지금 기준으로 예약 가능한지 (now가 없으면 검사 생략) */
-export function isScheduleBookable(selection: Selection, now: Now | null) {
+export function isScheduleBookable(selection: Selection, now: Now | null, forEvent: boolean | null = null) {
   if (now === null || selection.date === null || selection.time === null) return true;
-  return isSlotBookable(selection.time, selection.date, now);
+  return isSlotBookable(selection.time, selection.date, now, slotAudienceOf(forEvent));
 }
 
 /** 담은 상품 중 고른 날짜(졸업시즌 등)에 안 되는 것이 있으면 안내 문구, 없으면 null */
@@ -173,13 +173,18 @@ export function getSalePeriodConflict(selection: Selection, t: Messages = ko): s
   return t.salePeriod.conflict(blocked.map((product) => getItemName(product, t)).join(", "), ...monthDayOf(lastDate));
 }
 
-/** 가장 먼저 채워야 할 항목. 모두 선택됐으면 null */
-export function getSelectionIssue(selection: Selection, now: Now | null): SelectionIssue | null {
+/** 가장 먼저 채워야 할 항목. 모두 선택됐으면 null — forEvent: 인재개발원 행사 날 "행사 꽃인가요?" 답 */
+export function getSelectionIssue(
+  selection: Selection,
+  now: Now | null,
+  forEvent: boolean | null = null,
+): SelectionIssue | null {
   if (getOrderItems(selection).length === 0) return "items";
   if (selection.date === null) return "date";
   if (getMinPriceConflict(selection) !== null) return "price";
   if (getSalePeriodConflict(selection) !== null) return "period";
-  if (selection.time === null || !isScheduleBookable(selection, now)) return "time";
+  if (asksForEventOn(selection.date) && forEvent === null) return "forEvent";
+  if (selection.time === null || !isScheduleBookable(selection, now, forEvent)) return "time";
   return null;
 }
 

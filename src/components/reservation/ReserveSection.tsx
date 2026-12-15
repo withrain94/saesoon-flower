@@ -21,7 +21,6 @@ export default function ReserveSection({
   onReceiveMethodChange,
   event,
   forEvent,
-  onForEventChange,
   graduationTopper,
   date,
   onSubmit,
@@ -39,7 +38,6 @@ export default function ReserveSection({
   onReceiveMethodChange: (value: ReceiveMethod) => void;
   event: SpecialEvent | null;
   forEvent: boolean | null;
-  onForEventChange: (value: boolean) => void;
   /** 상품 목록에서 졸업토퍼 받기를 체크했는지 */
   graduationTopper: boolean;
   /** 고른 받는 날짜 */
@@ -68,7 +66,6 @@ export default function ReserveSection({
           onReceiveMethodChange={onReceiveMethodChange}
           event={event}
           forEvent={forEvent}
-          onForEventChange={onForEventChange}
           graduationTopper={graduationTopper}
           date={date}
           onSubmit={onSubmit}

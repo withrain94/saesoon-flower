@@ -8,10 +8,20 @@ import { afternoonSlots, morningSlots } from "@/data/reservationOptions";
 import { useT } from "@/hooks/useLocale";
 import { formatDateLabel } from "@/lib/date";
 import { getEventCopy, getOpenEvents } from "@/lib/events";
-import { formatTimeLabel, getLastBookableDate, hasBookableSlot, isSlotBookable, type Now } from "@/lib/time";
+import {
+  asksForEventOn,
+  formatTimeLabel,
+  getLastBookableDate,
+  hasBookableSlot,
+  isSlotBookable,
+  slotAudienceOf,
+  type Now,
+  type SlotAudience,
+} from "@/lib/time";
 import type { Selection } from "@/types/reservation";
 import Calendar from "./Calendar";
 import EventDayNotice from "./EventDayNotice";
+import EventOrderField from "./EventOrderField";
 import { SECTION, sectionScrollMargin } from "./sections";
 import TimeSlotGroup from "./TimeSlotGroup";
 
@@ -22,25 +32,33 @@ export default function DateTimeSection({
   onChange,
   issue,
   priceConflict,
+  forEvent,
+  onForEventChange,
 }: {
   /** null = 서버 렌더링 중 (아직 현재 시각을 모름) */
   now: Now | null;
   date: string | null;
   time: string | null;
   onChange: (patch: Pick<Selection, "date" | "time">) => void;
-  issue: "date" | "time" | null;
+  issue: "date" | "forEvent" | "time" | null;
   /** 담은 상품이 고른 날짜(졸업시즌 등)에 안 될 때 안내 — 날짜를 고르자마자 보여줌 */
   priceConflict: string | null;
+  /** 인재개발원 행사 날 "행사 꽃인가요?" 답 (null = 아직 안 고름) — 예면 행사 시간, 아니요면 평소 시간 */
+  forEvent: boolean | null;
+  onForEventChange: (value: boolean) => void;
 }) {
   const t = useT();
-  const isSlotDisabled = (slot: string) =>
-    date === null || now === null || !isSlotBookable(slot, date, now);
   const selectedEvent = date ? getEventOn(date) : undefined;
+  /** 이 날짜에서 볼 시간대 — 인재개발원 행사 날만 답에 따라 다름 */
+  const audienceFor = (dateKey: string): SlotAudience => (asksForEventOn(dateKey) ? slotAudienceOf(forEvent) : "event");
+  const asksForEvent = asksForEventOn(date);
+  const isSlotDisabled = (slot: string) =>
+    date === null || now === null || !isSlotBookable(slot, date, now, audienceFor(date));
   const openEvents = now ? getOpenEvents(now) : [];
 
   /** 날짜를 바꿨을 때 그 날짜에 안 되는 시간이 선택돼 있으면 시간 선택을 해제 */
   function handleDateSelect(nextDate: string) {
-    const keepTime = time !== null && now !== null && isSlotBookable(time, nextDate, now);
+    const keepTime = time !== null && now !== null && isSlotBookable(time, nextDate, now, audienceFor(nextDate));
     onChange({ date: nextDate, time: keepTime ? time : null });
   }
 
@@ -78,7 +96,7 @@ export default function DateTimeSection({
                       : "border-brand bg-brand-tint text-brand-dark hover:bg-white"
                   }`}
                 >
-                  🎓 {getEventCopy(event, t).shortTitle} · {formatDateLabel(event.date, t)}
+                  {event.icon} {getEventCopy(event, t).shortTitle} · {formatDateLabel(event.date, t)}
                 </button>
               );
             })}
@@ -93,7 +111,8 @@ export default function DateTimeSection({
           todayKey={now.dateKey}
           lastKey={getLastBookableDate(now)}
           selected={date}
-          isDateDisabled={(dateKey) => !hasBookableSlot(dateKey, now)}
+          // 행사 꽃이 아니어도 그날 평소 시간으로 받을 수 있으니 둘 중 하나라도 되면 고를 수 있음
+          isDateDisabled={(dateKey) => !hasBookableSlot(dateKey, now, "any")}
           getDayLabel={(dateKey) => {
             const event = getEventOn(dateKey);
             return event && getEventCopy(event, t).calendarLabel;
@@ -108,19 +127,32 @@ export default function DateTimeSection({
         {date === null && (
           <p className="mb-3 text-sm text-sub">{t.dateTime.pickDateFirst}</p>
         )}
-        {selectedEvent ? (
-          <>
-            <div className="mb-4 rounded-xl border border-brand bg-brand-tint px-4 py-3">
-              <EventDayNotice event={selectedEvent} compact />
-            </div>
-            <TimeSlotGroup
-              title={t.dateTime.eventSlots(getEventCopy(selectedEvent, t).shortTitle)}
-              slots={selectedEvent.slots}
-              selected={time}
-              isDisabled={isSlotDisabled}
-              onSelect={(slot) => onChange({ date, time: slot })}
+        {selectedEvent && (
+          <div className="mb-4 rounded-xl border border-brand bg-brand-tint px-4 py-3">
+            <EventDayNotice event={selectedEvent} compact />
+          </div>
+        )}
+        {/* 인재개발원 행사 날: 먼저 "행사 꽃인가요?" → 예면 행사 시간, 아니요면 평소 시간 (2026-12-15 사용자 요청) */}
+        {selectedEvent && asksForEvent && (
+          <div className="mb-5">
+            <EventOrderField
+              event={selectedEvent}
+              value={forEvent}
+              onChange={onForEventChange}
+              showError={issue === "forEvent"}
             />
-          </>
+          </div>
+        )}
+        {selectedEvent && asksForEvent && forEvent === null ? (
+          <p className="rounded-xl bg-soft px-4 py-3 text-[14px] font-semibold text-body">{t.dateTime.forEventFirst}</p>
+        ) : selectedEvent && !(asksForEvent && forEvent === false) ? (
+          <TimeSlotGroup
+            title={t.dateTime.eventSlots(getEventCopy(selectedEvent, t).shortTitle)}
+            slots={selectedEvent.slots}
+            selected={time}
+            isDisabled={isSlotDisabled}
+            onSelect={(slot) => onChange({ date, time: slot })}
+          />
         ) : (
           <>
             <TimeSlotGroup

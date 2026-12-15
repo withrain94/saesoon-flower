@@ -474,6 +474,11 @@ export const ko = {
     book: (categoryName: string) => `${categoryName} 예약하기`,
     later: "다음 일정",
     bookShort: "예약하기",
+    /** 배너 버튼을 누르면 받는 날짜가 그날로 정해짐을 알림 */
+    dateNote: (date: string) => `아래 버튼을 누르면 받는 날짜가 ${date}로 정해져요.`,
+    /** 인재개발원 행사 배너 — 행사 꽃이 아닌 손님용 */
+    notForEvent: "인재개발원 행사 꽃이 아니신가요?",
+    otherDate: "다른 날짜로 예약하기",
     deadline: (deadline: string) => `${deadline} 전까지 예약해 주세요.`,
   },
 
@@ -544,6 +549,9 @@ export const ko = {
     closeRule: `오후 ${ORDER_CLOSE_HOUR - 12}시가 되면 다음날 오전 ${ORDER_OPEN_HOUR}시까지는 예약할 수 없어요 (토·일은 낮 12시까지).`,
     errorDate: "받으실 날짜를 선택해 주세요.",
     errorTime: "받으실 시간을 선택해 주세요.",
+    /** 인재개발원 행사 날 — "행사 꽃인가요?"에 답하기 전 (2026-12-15 사용자 요청: 일반 손님이 8시만 보여 헤맴) */
+    forEventFirst: "위 질문에 먼저 답해 주시면 받으실 시간을 고를 수 있어요.",
+    errorForEvent: "행사 꽃인지 일반 예약인지 골라 주세요.",
     eventQuick: "특별한 날 바로 선택",
     pickDateFirst: "날짜를 먼저 선택하면 시간을 고를 수 있어요.",
     eventSlots: (shortTitle: string) => `${shortTitle} 시간`,
@@ -701,6 +709,9 @@ export const ko = {
     /** 특별한 날 고르면 "○○ 꽃인가요?" — 예일 때만 토퍼 칸 */
     forEventQuestion: (title: string) => `${title} 꽃인가요?`,
     forEventNo: "아니요, 일반 예약이에요",
+    /** 예/아니요 버튼 아래 작은 글씨 — 고를 수 있는 시간 */
+    forEventYesSub: (time: string) => `${time}에 받기`,
+    forEventNoSub: (from: string, to: string) => `평소처럼 ${from}~${to} 중 선택`,
     /** 받는 분 이름·직급을 적는 분이 많아서 한 칸(보내는 분 이름 또는 팀)으로 합치고 경고를 붙임 (2026-09-29) */
     senderAria: "토퍼에 넣을 보내는 분 이름 또는 팀 이름",
     senderPlaceholder: "보내는 분 이름 또는 팀 (예: 총무과 일동)",

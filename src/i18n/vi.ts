@@ -450,6 +450,9 @@ export const vi: Messages = {
     book: (categoryName) => `Đặt ${categoryName.toLowerCase()}`,
     later: "Lịch tiếp theo",
     bookShort: "Đặt",
+    dateNote: (date) => `Bấm nút bên dưới, ngày nhận hoa sẽ được đặt là ${date}.`,
+    notForEvent: "Không phải hoa cho buổi lễ tại Học viện?",
+    otherDate: "Đặt cho ngày khác",
     deadline: (deadline) => `Vui lòng đặt trước ${deadline}.`,
   },
 
@@ -520,6 +523,8 @@ export const vi: Messages = {
     closeRule: `Sau ${ORDER_CLOSE_HOUR}:00, không thể đặt các khung giờ đến ${ORDER_OPEN_HOUR}:00 sáng hôm sau (Thứ Bảy·Chủ Nhật: đến 12:00 trưa).`,
     errorDate: "Vui lòng chọn ngày nhận.",
     errorTime: "Vui lòng chọn giờ nhận.",
+    forEventFirst: "Vui lòng trả lời câu hỏi bên trên trước, rồi chọn giờ nhận.",
+    errorForEvent: "Vui lòng chọn hoa cho buổi lễ hay đặt hoa thông thường.",
     eventQuick: "Chọn nhanh ngày đặc biệt",
     pickDateFirst: "Chọn ngày trước để xem các giờ còn trống.",
     eventSlots: (shortTitle) => `Giờ ${shortTitle}`,
@@ -669,6 +674,8 @@ export const vi: Messages = {
   topper: {
     forEventQuestion: (title) => `Hoa này dành cho ${title} phải không?`,
     forEventNo: "Không, đặt hoa thông thường",
+    forEventYesSub: (time) => `Nhận lúc ${time}`,
+    forEventNoSub: (from, to) => `Chọn giờ như bình thường ${from}–${to}`,
     senderAria: "Tên hoặc tên nhóm của người tặng trên thẻ cắm",
     senderPlaceholder: "Tên hoặc nhóm người tặng (VD: 총무과 일동)",
     senderWarning: "⚠️ Không phải tên · chức vụ của người nhận hoa!",

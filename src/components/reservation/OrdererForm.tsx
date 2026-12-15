@@ -10,7 +10,6 @@ import type { OrdererContact, ResolvedUnit } from "@/lib/units";
 import type { ReceiveMethod } from "@/types/reservation";
 import type { SpecialEvent } from "@/data/events";
 import ColorField from "./ColorField";
-import EventOrderField from "./EventOrderField";
 import GraduationSchoolField from "./GraduationSchoolField";
 import OrderSummary from "./OrderSummary";
 import DocumentRequestField from "./DocumentRequestField";
@@ -36,7 +35,6 @@ export default function OrdererForm({
   onReceiveMethodChange,
   event,
   forEvent,
-  onForEventChange,
   graduationTopper,
   date,
   onSubmit,
@@ -53,7 +51,6 @@ export default function OrdererForm({
   /** 받는 날이 특별한 날이면 그 행사 (아니면 null) */
   event: SpecialEvent | null;
   forEvent: boolean | null;
-  onForEventChange: (value: boolean) => void;
   graduationTopper: boolean;
   date: string | null;
   onSubmit: (formData: FormData) => void;
@@ -65,8 +62,6 @@ export default function OrdererForm({
   const t = useT();
   const hasOrchid = summary.items.some((item) => item.product.category === "orchid");
   const hasAddressItems = summary.items.some((item) => item.product.category !== "orchid");
-  /** 토퍼를 넣을 수 있는 상품(꽃다발·꽃바구니)을 특별한 날에 담았으면 "승진식 꽃인가요?" */
-  const asksForEvent = event !== null && summary.items.some((item) => event.topperCategories.includes(item.product.category));
   /** 졸업토퍼를 골랐고 졸업 기간 날짜 + 토퍼 꽂는 꽃이 있으면 학교 칸 (2026-12-15 사용자 요청) */
   const graduationTopperCount = countGraduationToppers(
     summary.items.map((item) => ({ category: item.product.category, quantity: item.quantity })),
@@ -119,7 +114,10 @@ export default function OrdererForm({
 
       <div className="h-px bg-line" />
 
-      {asksForEvent && <EventOrderField event={event} value={forEvent} onChange={onForEventChange} />}
+      {/* "승진식 꽃인가요?"는 날짜 칸에서 물음 (시간이 답에 따라 달라서) — 신청서엔 같은 답을 숨은 칸으로 */}
+      {event !== null && event.topperCategories.length > 0 && forEvent !== null && (
+        <input type="hidden" name="forEvent" value={forEvent ? "yes" : "no"} />
+      )}
 
       <ReceiveMethodField
         value={receiveMethod}

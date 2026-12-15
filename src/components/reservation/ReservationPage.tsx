@@ -4,7 +4,7 @@ import { useState } from "react";
 import SectionDivider from "@/components/ui/SectionDivider";
 import { getEventOn, type SpecialEvent } from "@/data/events";
 import { productCategories } from "@/data/products";
-import { isSlotBookable } from "@/lib/time";
+import { asksForEventOn, isSlotBookable, slotAudienceOf } from "@/lib/time";
 import type { ProductCategoryId } from "@/types/reservation";
 import BookingSteps from "./BookingSteps";
 import CategoryEntry from "./CategoryEntry";
@@ -68,14 +68,24 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
   /** 특별한 날 배너 → 그 날짜를 미리 고르고 고른 상품(기본: 추천 상품) 목록으로 이동 */
   function bookEvent(event: SpecialEvent, category: ProductCategoryId = event.recommendedCategory) {
     const keepTime =
-      selection.time !== null && now !== null && isSlotBookable(selection.time, event.date, now);
+      selection.time !== null &&
+      now !== null &&
+      isSlotBookable(selection.time, event.date, now, asksForEventOn(event.date) ? slotAudienceOf(forEvent) : "event");
     setSchedule({ date: event.date, time: keepTime ? selection.time : null });
     openCategory(category);
   }
 
+  /** 특별한 날 배너 → "다른 날짜로 예약하기" — 행사 날로 정해 둔 날짜는 풀고 상품 고르기로 */
+  function bookOtherDate() {
+    if (selection.date !== null && getEventOn(selection.date)?.topperCategories.length) {
+      setSchedule({ date: null, time: null });
+    }
+    scrollToSection(SECTION.items);
+  }
+
   return (
     <>
-      <SpecialEventBanner now={now} onBook={bookEvent} />
+      <SpecialEventBanner now={now} onBook={bookEvent} onOtherDate={bookOtherDate} />
       {reservation === null && <BookingSteps />}
       <CategoryEntry countByCategory={summary.countByCategory} onSelect={openCategory} now={now} />
       <NaverOnlyBookingLinks />
@@ -110,8 +120,10 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
         date={selection.date}
         time={selection.time}
         onChange={setSchedule}
-        issue={visibleIssue === "date" || visibleIssue === "time" ? visibleIssue : null}
+        issue={visibleIssue === "date" || visibleIssue === "forEvent" || visibleIssue === "time" ? visibleIssue : null}
         priceConflict={reservation === null ? priceConflict : null}
+        forEvent={forEvent}
+        onForEventChange={setForEvent}
       />
       <SectionDivider />
       <ReserveSection
@@ -125,7 +137,6 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
         onReceiveMethodChange={setReceiveMethod}
         event={selection.date ? (getEventOn(selection.date) ?? null) : null}
         forEvent={forEvent}
-        onForEventChange={setForEvent}
         graduationTopper={graduationTopper}
         date={selection.date}
         onSubmit={submit}

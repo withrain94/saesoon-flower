@@ -14,7 +14,7 @@ import {
   withQuantity,
 } from "@/lib/selection";
 import { receiveMethods } from "@/data/reservationOptions";
-import { hasBookableSlot, toNowInTimeZone } from "@/lib/time";
+import { hasBookableSlot, isSlotBookable, slotAudienceOf, toNowInTimeZone } from "@/lib/time";
 import { submitReservation } from "@/server/actions/reservation";
 import {
   defaultUnitDetail,
@@ -176,11 +176,11 @@ export function useReservation(tossReview = false) {
     // 제출 순간의 시각으로 다시 확인 (페이지를 오래 열어둔 경우 대비)
     const submittedAt = new Date();
     const submitNow = toNowInTimeZone(submittedAt);
-    const issue = getSelectionIssue(selection, submitNow);
+    const issue = getSelectionIssue(selection, submitNow, forEvent);
 
     if (issue) {
-      if (selection.date && !isScheduleBookable(selection, submitNow)) {
-        const dateStillOpen = hasBookableSlot(selection.date, submitNow);
+      if (selection.date && !isScheduleBookable(selection, submitNow, forEvent)) {
+        const dateStillOpen = hasBookableSlot(selection.date, submitNow, "any");
         setSchedule({ date: dateStillOpen ? selection.date : null, time: null });
       }
       setShowErrors(true);
@@ -229,7 +229,16 @@ export function useReservation(tossReview = false) {
     if (formData) void submit(formData);
   }
 
-  const issue = getSelectionIssue(selection, now);
+  const issue = getSelectionIssue(selection, now, forEvent);
+
+  /** "행사 꽃인가요?" 답을 바꾸면 그 답으로 못 고르는 시간은 풀어 줌 (예: 일반 오후 3시 → 행사 꽃은 아침 8시만) */
+  function changeForEvent(value: boolean) {
+    setForEvent(value);
+    const { date, time } = selection;
+    if (date !== null && time !== null && now !== null && !isSlotBookable(time, date, now, slotAudienceOf(value))) {
+      setSchedule({ date, time: null });
+    }
+  }
 
   return {
     now,
@@ -249,7 +258,7 @@ export function useReservation(tossReview = false) {
     closeChocolatePrompt: () => setChocolatePrompt(null),
     submitFromChocolatePrompt,
     forEvent,
-    setForEvent,
+    setForEvent: changeForEvent,
     graduationTopper,
     setGraduationTopper,
     /** 담은 상품이 고른 날짜에 안 될 때 안내(졸업시즌 최소 금액·기간 한정 상품) — 제출 전에도 바로 보여줌 */

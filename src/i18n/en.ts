@@ -458,6 +458,9 @@ export const en: Messages = {
     book: (categoryName) => `Reserve ${categoryName.toLowerCase()}`,
     later: "Upcoming",
     bookShort: "Reserve",
+    dateNote: (date) => `Tapping a button below sets the delivery date to ${date}.`,
+    notForEvent: "Not ordering for the Institute ceremony?",
+    otherDate: "Book for another date",
     deadline: (deadline) => `Please reserve by ${deadline}.`,
   },
 
@@ -528,6 +531,8 @@ export const en: Messages = {
     closeRule: `After ${ORDER_CLOSE_HOUR - 12} PM, times up to ${ORDER_OPEN_HOUR} AM the next day can't be booked (Sat·Sun: up to 12 PM).`,
     errorDate: "Please choose a date.",
     errorTime: "Please choose a time.",
+    forEventFirst: "Answer the question above first, then choose a time.",
+    errorForEvent: "Please choose whether this is for the ceremony or a regular order.",
     eventQuick: "Special days",
     pickDateFirst: "Choose a date first to see available times.",
     eventSlots: (shortTitle) => `${shortTitle} times`,
@@ -678,6 +683,8 @@ export const en: Messages = {
   topper: {
     forEventQuestion: (title) => `Are these flowers for the ${title}?`,
     forEventNo: "No, a regular order",
+    forEventYesSub: (time) => `Receive at ${time}`,
+    forEventNoSub: (from, to) => `Any time ${from}–${to}`,
     senderAria: "Sender name or team name for the topper",
     senderPlaceholder: "Sender's name or team (e.g. General Affairs Team)",
     senderWarning: "⚠️ Not the recipient's name or job title!",

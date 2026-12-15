@@ -412,6 +412,9 @@ export const zh: Messages = {
     book: (categoryName) => `预约${categoryName}`,
     later: "之后的日程",
     bookShort: "预约",
+    dateNote: (date) => `点击下方按钮，收花日期将设为${date}。`,
+    notForEvent: "不是研修院典礼用的花吗？",
+    otherDate: "预约其他日期",
     deadline: (deadline) => `请在${deadline}之前预约。`,
   },
 
@@ -482,6 +485,8 @@ export const zh: Messages = {
     closeRule: `下午${ORDER_CLOSE_HOUR - 12}点以后，无法预约次日上午${ORDER_OPEN_HOUR}点（含）之前的时间（周六、周日至中午12点）。`,
     errorDate: "请选择取花日期。",
     errorTime: "请选择取花时间。",
+    forEventFirst: "请先回答上面的问题，然后选择收花时间。",
+    errorForEvent: "请选择是典礼用花还是普通预约。",
     eventQuick: "快速选择特别日子",
     pickDateFirst: "先选择日期，才能选择时间。",
     eventSlots: (shortTitle) => `${shortTitle}时间`,
@@ -630,6 +635,8 @@ export const zh: Messages = {
   topper: {
     forEventQuestion: (title) => `是${title}用的花吗？`,
     forEventNo: "不是，普通预约",
+    forEventYesSub: (time) => `${time}收花`,
+    forEventNoSub: (from, to) => `照常在${from}～${to}之间选择`,
     senderAria: "插牌上送花人的姓名或团队名称",
     senderPlaceholder: "送花人姓名或团队名称（例：총무과 일동）",
     senderWarning: "⚠️ 不是收花人的姓名·职级！",

@@ -452,6 +452,9 @@ export const ja: Messages = {
     book: (categoryName) => `${categoryName}を予約`,
     later: "今後の予定",
     bookShort: "予約する",
+    dateNote: (date) => `下のボタンを押すと、受け取り日が${date}に設定されます。`,
+    notForEvent: "研修院の式典用のお花ではありませんか？",
+    otherDate: "別の日付で予約する",
     deadline: (deadline) => `${deadline}までにご予約ください。`,
   },
 
@@ -522,6 +525,8 @@ export const ja: Messages = {
     closeRule: `午後${ORDER_CLOSE_HOUR - 12}時を過ぎると、翌日午前${ORDER_OPEN_HOUR}時までの時間は予約できません（土・日は正午12時まで）。`,
     errorDate: "受け取り日をお選びください。",
     errorTime: "受け取り時間をお選びください。",
+    forEventFirst: "上の質問に先にお答えいただくと、受け取り時間を選べます。",
+    errorForEvent: "式典用のお花か通常のご予約かをお選びください。",
     eventQuick: "特別な日をすぐ選ぶ",
     pickDateFirst: "先に日付を選ぶと時間を選べます。",
     eventSlots: (shortTitle) => `${shortTitle}の時間`,
@@ -670,6 +675,8 @@ export const ja: Messages = {
   topper: {
     forEventQuestion: (title) => `${title}用のお花ですか？`,
     forEventNo: "いいえ、通常のご予約です",
+    forEventYesSub: (time) => `${time}に受け取り`,
+    forEventNoSub: (from, to) => `通常どおり${from}〜${to}から選択`,
     senderAria: "トッパーに入れる贈り主のお名前またはチーム名",
     senderPlaceholder: "贈り主のお名前またはチーム名（例: 총무과 일동）",
     senderWarning: "⚠️ 贈られる方のお名前・役職ではありません！",
