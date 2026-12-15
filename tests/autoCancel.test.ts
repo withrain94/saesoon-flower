@@ -151,3 +151,34 @@ describe("관리자 입금 요청 문자 문구 (paymentRequestSmsText)", () => 
     assert.match(store, /접수번호 5D7BBC7E/);
   });
 });
+
+describe("접수 1시간 뒤 입금 요청 문자 (2026-12-15 사용자 요청)", () => {
+  it("접수 1시간 뒤 입금 전이면 입금 요청, 기한 3시간 전에 기한 안내 한 번 더", () => {
+    const r = reservation({ date: "2026-12-20", time: "14:00", createdAt: "2026-12-16T15:00:00+09:00" });
+    assert.deepEqual(getDueAutoSms(r, kst("2026-12-16T15:50:00")).map((sms) => sms.kind), []);
+    const due = getDueAutoSms(r, kst("2026-12-16T16:00:00"));
+    assert.deepEqual(due.map((sms) => sms.kind), ["paymentRequest"]);
+    assert.match(due[0].text, /입금이 아직 확인되지 않았어요\. 12\/17 오후 3시까지/);
+    assert.match(due[0].text, /입금 계좌: 농협 302-0690-4409-61 김래인/);
+    assert.deepEqual(getDueAutoSms(r, kst("2026-12-17T12:00:00")).map((sms) => sms.kind), ["paymentReminder"]);
+  });
+
+  it("입금 확인·카드 결제면 안 보냄", () => {
+    const base = { date: "2026-12-20", time: "14:00", createdAt: "2026-12-16T15:00:00+09:00" };
+    const at = kst("2026-12-16T16:10:00");
+    assert.ok(!getDueAutoSms(reservation({ ...base, status: "confirmed" }), at).some((sms) => sms.kind === "paymentRequest"));
+    assert.deepEqual(getDueAutoSms(reservation({ ...base, paymentMethod: "card" }), at), []);
+  });
+
+  it("기한이 짧아 기한 안내가 먼저 나가는 예약은 입금 요청을 따로 안 보냄", () => {
+    // 오늘 오후 6시 예약을 낮 12시에 — 기한 오후 3시, 기한 안내는 접수하자마자
+    const r = reservation({ date: "2026-12-16", time: "18:00", createdAt: "2026-12-16T12:00:00+09:00" });
+    const kinds = [kst("2026-12-16T12:00:00"), kst("2026-12-16T13:00:00")].flatMap((now) => getDueAutoSms(r, now).map((sms) => sms.kind));
+    assert.ok(!kinds.includes("paymentRequest"));
+  });
+
+  it("기능 전에 접수된 예약은 안 보냄", () => {
+    const r = reservation({ date: "2026-12-20", time: "14:00", createdAt: "2026-12-15T10:00:00+09:00" });
+    assert.deepEqual(getDueAutoSms(r, kst("2026-12-15T14:30:00")), []);
+  });
+});

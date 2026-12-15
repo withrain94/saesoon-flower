@@ -79,6 +79,17 @@ export function paymentReminderWindow(reservation: AutoCancelReservation) {
   return { from: new Date(from), until: deadline };
 }
 
+/**
+ * 접수 1시간 뒤 입금 요청 문자를 보낼 때 — 접수 1시간 뒤부터 기한 안내 문자 때까지.
+ * 기한이 짧아 기한 안내 문자가 그보다 먼저 나가는 예약(당일·다음날 이른 예약)은 null (문자가 겹치지 않게)
+ */
+export function paymentRequestWindow(reservation: AutoCancelReservation) {
+  if (new Date(reservation.createdAt) < new Date(PAYMENT_REQUEST_START)) return null;
+  const from = new Date(reservation.createdAt).getTime() + PAYMENT_REQUEST_AFTER_HOURS * HOUR;
+  const until = paymentReminderWindow(reservation).from.getTime();
+  return from < until ? { from: new Date(from), until: new Date(until) } : null;
+}
+
 /** 지금 자동 취소할 예약인가 */
 export function shouldAutoCancel(reservation: AutoCancelReservation, now: Date) {
   return isAutoCancelTarget(reservation) && now >= paymentDeadline(reservation);

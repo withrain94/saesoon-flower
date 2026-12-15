@@ -2,7 +2,7 @@ import { getEventOn } from "@/data/events";
 import { bankAccount, businessInfo, storeContact } from "@/data/shop";
 import { BOOKING_SITE_URL } from "@/data/siteAddress";
 import { ko } from "@/i18n/ko";
-import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWindow, wasAutoCanceled } from "@/lib/autoCancel";
+import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWindow, paymentRequestWindow, wasAutoCanceled } from "@/lib/autoCancel";
 import { addDaysToKey } from "@/lib/date";
 import { completionPhotoPageUrl, toSmsPhoneNumber } from "@/lib/ordererSms";
 import { getSlotHour, toNowInTimeZone } from "@/lib/time";
@@ -36,7 +36,9 @@ export type AutoSmsKind =
   /** 입금·결제 확인 — 예약자에게 (2026-11-26 사용자 요청, 예약 조회 링크 포함) */
   | "paymentConfirmed"
   /** 입금 전 계좌이체 — 입금 기한 3시간 전, 예약자에게 (2026-11-30 사용자 요청, 기한은 lib/autoCancel) */
-  | "paymentReminder";
+  | "paymentReminder"
+  /** 입금 전 계좌이체 — 접수 1시간 뒤, 예약자에게 입금 요청 (2026-12-15 사용자 요청, 문구는 기한 안내와 같음) */
+  | "paymentRequest";
 
 export type AutoSms = {
   kind: AutoSmsKind;
@@ -276,20 +278,18 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
 
   // 입금 전 계좌이체 예약 — 입금 기한 3시간 전 안내 (기한이 지나면 server/autoCancel이 취소, 2026-11-30 사용자 요청)
   if (orderer && isAutoCancelTarget(reservation)) {
-    plans.push({
-      kind: "paymentReminder",
-      phoneNumber: orderer,
-      text: autoSmsText.paymentReminder(
-        request.ordererName,
-        request.date,
-        request.time,
-        reservation.id.slice(0, 8).toUpperCase(),
-        request.totalPrice,
-        formatDeadline(paymentDeadline(reservation)),
-      ),
-      withPhoto: false,
-      window: paymentReminderWindow(reservation),
-    });
+    const text = autoSmsText.paymentReminder(
+      request.ordererName,
+      request.date,
+      request.time,
+      reservation.id.slice(0, 8).toUpperCase(),
+      request.totalPrice,
+      formatDeadline(paymentDeadline(reservation)),
+    );
+    // 접수 1시간 뒤에도 입금 전이면 입금 요청 (2026-12-15 사용자 요청)
+    const requestWindow = paymentRequestWindow(reservation);
+    if (requestWindow) plans.push({ kind: "paymentRequest", phoneNumber: orderer, text, withPhoto: false, window: requestWindow });
+    plans.push({ kind: "paymentReminder", phoneNumber: orderer, text, withPhoto: false, window: paymentReminderWindow(reservation) });
   }
   if (!PAID_STATUSES.includes(reservation.status)) return plans;
 
@@ -439,6 +439,7 @@ export const autoSmsKindLabel: Record<AutoSmsKind, string> = {
   canceled: "취소·환불 완료 안내(예약자)",
   paymentConfirmed: "입금·결제 확인 안내(예약자)",
   paymentReminder: "입금 기한 안내 — 아직 입금 확인 전(예약자)",
+  paymentRequest: "입금 요청 — 접수 1시간 뒤 입금 전(예약자)",
 };
 
 /**
