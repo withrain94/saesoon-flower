@@ -58,7 +58,7 @@ export function reorderTableRows(header: string[], rows: string[][]): string[][]
 
 /**
  * 표 줄 정렬 (2026-12-02 사용자 요청) — 꽃바구니 → 꽃다발(치이카와·초콜릿 꽃다발 포함) → 그 밖(호접난·트리 등).
- * 같은 묶음 안은 원래 순서(올린 순서) 그대로. 머리글은 빼고 넘김
+ * 같은 묶음 안은 금액 비싼 것부터(2026-12-17 사용자 요청), 금액이 같으면 원래 순서(받는 시간 순) 그대로. 머리글은 빼고 넘김
  */
 export function sortNotionRows(rows: string[][]): string[][] {
   const rank = (cells: string[]) => {
@@ -67,9 +67,11 @@ export function sortNotionRows(rows: string[][]): string[][] {
     if (kind.endsWith(ko.categories.bouquet.name)) return 1;
     return 2;
   };
+  // 금액 칸 "60,000원" · "60,000원 (총 63,000원)" → 앞 금액(상품 하나 금액)
+  const price = (cells: string[]) => Number(/[\d,]+/.exec(cells[PRICE_COLUMN] ?? "")?.[0].replace(/,/g, "") ?? 0);
   return rows
-    .map((cells, index) => ({ cells, index, rank: rank(cells) }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map((cells, index) => ({ cells, index, rank: rank(cells), price: price(cells) }))
+    .sort((a, b) => a.rank - b.rank || b.price - a.price || a.index - b.index)
     .map((row) => row.cells);
 }
 

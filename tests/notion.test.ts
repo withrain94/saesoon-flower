@@ -233,6 +233,26 @@ describe("노션 표 정렬 — 꽃바구니 → 꽃다발 → 그 밖 (2026-12-
     const order = sortNotionRows(rows).map((cells) => cells[NOTION_TABLE_HEADERS.indexOf("접수번호")]);
     assert.deepEqual(order, ["3", "5", "1", "4", "6", "2"]);
   });
+
+  it("같은 묶음 안은 금액 비싼 것부터, 같은 금액은 원래 순서 (2026-12-17)", () => {
+    const row = (kind: string, price: string, id: string) => {
+      const cells: string[] = NOTION_TABLE_HEADERS.map(() => "");
+      cells[NOTION_TABLE_HEADERS.indexOf("예약종류")] = kind;
+      cells[NOTION_TABLE_HEADERS.indexOf("금액")] = price;
+      cells[NOTION_TABLE_HEADERS.indexOf("접수번호")] = id;
+      return cells;
+    };
+    const rows = [
+      row("꽃다발", "60,000원", "1"),
+      row("꽃바구니", "80,000원", "2"),
+      row("꽃다발", "100,000원 (총 103,000원)", "3"),
+      row("꽃바구니", "150,000원", "4"),
+      row("꽃다발", "60,000원", "5"),
+      row("호접난", "120,000원", "6"),
+    ];
+    const order = sortNotionRows(rows).map((cells) => cells[NOTION_TABLE_HEADERS.indexOf("접수번호")]);
+    assert.deepEqual(order, ["4", "2", "3", "1", "5", "6"]);
+  });
 });
 
 describe("입금 전 주문 모음 (2026-12-02)", () => {
