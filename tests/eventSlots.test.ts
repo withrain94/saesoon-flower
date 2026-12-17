@@ -87,7 +87,7 @@ describe("인재개발원 행사 날 시간 — 행사 꽃 / 일반 예약", () 
   });
 
   it("행사 마감(전날 오후 5시)이 지나도 일반 예약은 그날 오전 10시부터 가능, 배너는 사라짐", () => {
-    const late = toNowInTimeZone(new Date("2026-12-17T18:00+09:00"));
+    const late = toNowInTimeZone(new Date("2026-12-17T19:30+09:00"));
     assert.equal(hasBookableSlot(EVENT_DAY, late, "event"), false);
     assert.equal(isSlotBookable("09:00", EVENT_DAY, late, "regular"), false);
     assert.equal(isSlotBookable("10:00", EVENT_DAY, late, "regular"), true);
@@ -106,5 +106,22 @@ describe("인재개발원 행사 날 시간 — 행사 꽃 / 일반 예약", () 
     assert.equal(validateReservationRequest(request("15:00", false), now, submittedAt).ok, true);
     assert.equal(validateReservationRequest(request("15:00", true), now, submittedAt).ok, false);
     assert.equal(validateReservationRequest(request("08:00", true), now, submittedAt).ok, true);
+  });
+});
+
+describe("그날만 마감 시각 늦추기 (2026-12-17 사용자 요청 — 12/17은 오후 7시)", () => {
+  it("12/17 오후 6시엔 12/18 아침 8시(행사)·9시(일반) 예약 가능, 오후 7시부터 마감", () => {
+    const six = toNowInTimeZone(new Date("2026-12-17T18:30+09:00"));
+    const seven = toNowInTimeZone(new Date("2026-12-17T19:00+09:00"));
+    assert.equal(isSlotBookable("08:00", "2026-12-18", six, "event"), true);
+    assert.equal(isSlotBookable("09:00", "2026-12-18", six, "regular"), true);
+    assert.equal(isSlotBookable("08:00", "2026-12-18", seven, "event"), false);
+    assert.equal(isSlotBookable("09:00", "2026-12-18", seven, "regular"), false);
+    assert.equal(isSlotBookable("10:00", "2026-12-18", seven, "regular"), true);
+    assert.equal(getOpenEvents(six).some((event) => event.date === "2026-12-18"), true);
+  });
+  it("다른 날은 그대로 오후 5시", () => {
+    const fiveThirty = toNowInTimeZone(new Date("2026-12-21T17:30+09:00"));
+    assert.equal(isSlotBookable("09:00", "2026-12-22", fiveThirty), false);
   });
 });

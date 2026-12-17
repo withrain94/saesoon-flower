@@ -3,6 +3,7 @@ import {
   allSlots,
   MAX_DAYS_AHEAD,
   ORDER_CLOSE_HOUR,
+  orderCloseHourOverrides,
   ORDER_OPEN_HOUR,
   SAME_DAY_LEAD_HOURS,
   WEEKEND_ORDER_OPEN_HOUR,
@@ -74,8 +75,13 @@ export function getOrderOpenHour(dateKey: string) {
  * 예약 마감 중(오후 ORDER_CLOSE_HOUR시 ~ 다음날 오전 ORDER_OPEN_HOUR시, 토·일은 낮 12시)이면 막히는 마지막 시각.
  * 이 시각까지(포함)의 시간대는 고를 수 없음. 마감 중이 아니면 null.
  */
+/** 그날 다음날 아침 예약을 마감하는 시각(시) — 평소 ORDER_CLOSE_HOUR(오후 5시), 바꾼 날은 orderCloseHourOverrides */
+export function getOrderCloseHour(dateKey: string) {
+  return orderCloseHourOverrides[dateKey] ?? ORDER_CLOSE_HOUR;
+}
+
 export function getBlockedUntil(now: Now): Moment | null {
-  if (now.minutes >= ORDER_CLOSE_HOUR * 60) {
+  if (now.minutes >= getOrderCloseHour(now.dateKey) * 60) {
     const tomorrow = addDaysToKey(now.dateKey, 1);
     return { dateKey: tomorrow, minutes: getOrderOpenHour(tomorrow) * 60 };
   }
@@ -139,7 +145,8 @@ export function isSlotBookable(slot: string, dateKey: string, now: Now, audience
 
   // 하루 전체 마감하는 날(fullCloseDates)은 전날 오후 5시부터 전부 불가
   if (fullCloseDates.includes(dateKey)) {
-    const closeAt: Moment = { dateKey: addDaysToKey(dateKey, -1), minutes: ORDER_CLOSE_HOUR * 60 };
+    const closeDay = addDaysToKey(dateKey, -1);
+    const closeAt: Moment = { dateKey: closeDay, minutes: getOrderCloseHour(closeDay) * 60 };
     if (!isAfter(closeAt, { dateKey: now.dateKey, minutes: now.minutes })) return false;
   }
 

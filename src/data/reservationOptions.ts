@@ -158,6 +158,11 @@ export const SAME_DAY_LEAD_HOURS = 2;
  * (예: 오후 8시에 보면 오늘 남은 시간·내일 9시까지는 막히고, 내일 10시부터 선택 가능)
  */
 export const ORDER_CLOSE_HOUR = 17;
+/**
+ * 그날만 마감 시각을 바꿈 — 키 = 마감하는 날(한국 날짜), 값 = 시(예: 19 = 오후 7시에 다음날 아침 예약 마감).
+ * 2026-12-17 사용자 요청: 12/18(승진식) 아침 예약을 오후 7시까지 받음
+ */
+export const orderCloseHourOverrides: Record<string, number> = { "2026-12-17": 19 };
 export const ORDER_OPEN_HOUR = 9;
 /** 토·일은 낮 12시까지(포함) 막힘 — 금·토 오후 5시가 되면 다음날 12시 이전 예약 마감 (2026-11-28 사용자 요청) */
 export const WEEKEND_ORDER_OPEN_HOUR = 12;
