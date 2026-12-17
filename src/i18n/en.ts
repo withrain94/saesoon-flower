@@ -654,6 +654,12 @@ export const en: Messages = {
   },
 
   recipient: {
+    topperMessagePrompt: {
+      title: "The topper already carries a congratulations message!",
+      body: "Would you still like to add another message? Too many messages can make the flower design look busy.",
+      keepNone: "No message, thanks",
+      addAnyway: "Add a message anyway",
+    },
     title: "Recipient & message",
     guide: "Bouquets come with a printed message card, baskets with ribbon lettering or a small blackboard, and orchids with a blackboard.",
     empty: "Add items to enter recipients and messages.",

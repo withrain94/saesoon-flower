@@ -126,7 +126,12 @@ export default function OrdererForm({
         hasAddressItems={hasAddressItems}
       />
 
-      <RecipientMessageField units={units} actions={unitActions} receiveMethod={receiveMethod} />
+      <RecipientMessageField
+        units={units}
+        actions={unitActions}
+        receiveMethod={receiveMethod}
+        graduationTopper={graduationTopper && isGraduationTopperDate(date)}
+      />
 
       <div className="h-px bg-line" />
 

@@ -1,6 +1,9 @@
+import { useState } from "react";
 import { useT } from "@/hooks/useLocale";
+import { isGraduationTopperCategory } from "@/lib/graduationTopper";
 import { needsDeliveryAddress, type ResolvedUnit } from "@/lib/units";
-import type { ReceiveMethod } from "@/types/reservation";
+import type { ReceiveMethod, UnitMessage } from "@/types/reservation";
+import TopperMessagePrompt from "./TopperMessagePrompt";
 import UnitDetailCard from "./UnitDetailCard";
 import type { UnitActions } from "./useReservation";
 
@@ -9,12 +12,34 @@ export default function RecipientMessageField({
   units,
   actions,
   receiveMethod,
+  graduationTopper,
 }: {
   units: ResolvedUnit[];
   actions: UnitActions;
   receiveMethod: ReceiveMethod;
+  /** 졸업토퍼를 받는 예약인지 (체크 + 졸업 기간 날짜) — 토퍼 꽂는 종류의 꽃에 토퍼가 들어감 */
+  graduationTopper: boolean;
 }) {
   const t = useT();
+  /**
+   * 토퍼가 들어가는 꽃에 메시지를 고르면 먼저 묻는 창 (2026-12-17 사용자 요청) — 고르려던 메시지를 들고 있음.
+   * "그래도 추가"를 한 번 고르면 이 신청서에선 다시 묻지 않음
+   */
+  const [pending, setPending] = useState<{ target: ResolvedUnit; patch: Partial<UnitMessage> } | null>(null);
+  const [messageConfirmed, setMessageConfirmed] = useState(false);
+  const hasTopper = (target: ResolvedUnit) =>
+    target.topperEvent !== null || (graduationTopper && isGraduationTopperCategory(target.unit.product.category));
+  const guardedActions: UnitActions = {
+    ...actions,
+    setMessage: (target, patch) => {
+      const addsMessage = patch.type !== undefined && patch.type !== "none" && target.own.message.type === "none";
+      if (addsMessage && !messageConfirmed && hasTopper(target)) {
+        setPending({ target, patch });
+        return;
+      }
+      actions.setMessage(target, patch);
+    },
+  };
   const multiple = units.length > 1;
   /** 배송지까지 꼭 적어야 하는 상품이 있으면 "(선택)" 대신 필수 안내 */
   const required = units.some((target) => needsDeliveryAddress(receiveMethod, target.unit.product.category));
@@ -46,13 +71,22 @@ export default function RecipientMessageField({
                 target={target}
                 order={index + 1}
                 showOrder={multiple}
-                actions={actions}
+                actions={guardedActions}
                 receiveMethod={receiveMethod}
               />
             ))}
           </div>
         </>
       )}
+      <TopperMessagePrompt
+        open={pending !== null}
+        onKeepNone={() => setPending(null)}
+        onAddAnyway={() => {
+          if (pending) actions.setMessage(pending.target, pending.patch);
+          setMessageConfirmed(true);
+          setPending(null);
+        }}
+      />
     </div>
   );
 }

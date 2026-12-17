@@ -351,13 +351,21 @@ export function notionPageTitle(dateKey: string) {
   return `${event ? eventPagePrefix[event.kind] : "예약"} ${year.slice(2)}/${month}/${day}`;
 }
 
-/** "2026. 10. 30.(금) 오전 9:00 인재개발원" */
+/**
+ * "2026. 10. 30.(금) 오전 9:00 인재개발원" — 인재개발원 행사 날이라도 행사 꽃이 아니면(일반 배송·픽업) "일반 예약"
+ * (2026-12-17 사용자 요청: 행사 날 일반 배송이 인재개발원 꽃으로 보여 헷갈림)
+ */
 function formatSchedule(request: ReservationRequest) {
   const date = parseDateKey(request.date);
   const event = getEventOn(request.date);
   const text = `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.(${ko.format.weekdays[date.getDay()]}) ${ko.format.time(getSlotHour(request.time))}`;
-  return event ? `${text} ${eventPagePrefix[event.kind]}` : text;
+  if (!event) return text;
+  if (event.topperCategories.length > 0 && !request.forEvent) return `${text} ${NOT_EVENT_LABEL}`;
+  return `${text} ${eventPagePrefix[event.kind]}`;
 }
+
+/** 인재개발원 행사 날의 일반 예약 표시 */
+export const NOT_EVENT_LABEL = "일반 예약(행사 꽃 아님)";
 
 /** 메시지 칸 — 꽃다발 메모지는 문구만, 리본·블랙보드는 앞에 방식 표시 */
 function formatMessage(delivery: ReservationDelivery) {

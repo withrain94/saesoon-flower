@@ -606,6 +606,12 @@ export const zh: Messages = {
   },
 
   recipient: {
+    topperMessagePrompt: {
+      title: "插牌上已经有祝贺语了！",
+      body: "还要再添加留言吗？留言太多会让花束设计显得杂乱。",
+      keepNone: "不加留言了",
+      addAnyway: "仍然添加留言",
+    },
     title: "收花人·留言",
     guide: "花束附印刷留言卡，花篮可选缎带字或小黑板，蝴蝶兰使用小黑板。",
     empty: "加入商品后即可填写收花人和留言。",

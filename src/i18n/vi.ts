@@ -645,6 +645,12 @@ export const vi: Messages = {
   },
 
   recipient: {
+    topperMessagePrompt: {
+      title: "Thẻ cắm (topper) đã có lời chúc mừng!",
+      body: "Bạn vẫn muốn thêm lời nhắn nữa chứ? Quá nhiều lời nhắn sẽ làm thiết kế hoa trông rối mắt.",
+      keepNone: "Không cần lời nhắn",
+      addAnyway: "Vẫn thêm lời nhắn",
+    },
     title: "Người nhận · lời nhắn",
     guide: "Bó hoa kèm thẻ lời nhắn in sẵn, giỏ hoa có chữ trên ruy băng hoặc bảng đen nhỏ, lan hồ điệp dùng bảng đen nhỏ.",
     empty: "Chọn sản phẩm để nhập người nhận và lời nhắn.",
