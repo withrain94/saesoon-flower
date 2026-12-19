@@ -9,12 +9,13 @@ import {
   PAYMENT_NOTICE_HOURS,
   toKoreanMobile,
   getDueAutoSms,
+  withMorePhotosNote,
   type AutoSms,
   type AutoSmsReservation,
 } from "@/lib/autoSms";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { gatewayFailure, parseSentMarker, sentMarker } from "@/lib/smsGateHealth";
-import { downloadMmsPhoto, getLatestCompletionPhotoName } from "./completionPhotos";
+import { downloadMmsPhoto, getLatestCompletionPhoto } from "./completionPhotos";
 import { getSiteOrigin, getSmsGateEnv } from "./env";
 import { sendTelegramMessage } from "./notify";
 import { listAutoSmsReservations, listPaidOnDates, updateReservation } from "./reservations";
@@ -245,9 +246,12 @@ ${describeLogRow(row)}`);
       }
 
       let photo: ArrayBuffer | null = null;
+      let text = sms.text;
       if (sms.withPhoto) {
-        const name = await getLatestCompletionPhotoName(reservation.id);
-        photo = name ? await downloadMmsPhoto(reservation.id, name) : null;
+        const latest = await getLatestCompletionPhoto(reservation.id);
+        photo = latest ? await downloadMmsPhoto(reservation.id, latest.name) : null;
+        // 문자엔 대표 사진 1장만 붙으니, 여러 장이면 나머지는 링크에서 보라고 (2026-12-19 사용자 요청)
+        if (latest) text = withMorePhotosNote(text, latest.count);
         if (!photo) {
           // 사진이 아직 없음 → 처음 한 번만 매장에 알리고, 사진이 올라오면 다음 실행 때 보냄
           if (previous !== "nophoto") {
@@ -261,7 +265,7 @@ ${describeLogRow(row)}`);
       if (!(await claim(reservation.id, sms, previous))) continue;
       const result = await sendSms({
         phoneNumber: sms.phoneNumber,
-        text: sms.text,
+        text,
         photo,
         waitForResult: false,
         ttlSeconds: AUTO_TTL_SECONDS,

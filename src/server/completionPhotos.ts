@@ -66,13 +66,14 @@ export async function listCompletionPhotos(reservationId: string): Promise<Compl
   });
 }
 
-/** 가장 최근에 올린 완성 사진 이름 (없으면 null) — 자동 사진 문자용 */
-export async function getLatestCompletionPhotoName(reservationId: string): Promise<string | null> {
+/** 가장 최근에 올린 완성 사진 이름 + 전체 장수 (없으면 null) — 자동 사진 문자용 (여러 장이면 문자에 "나머지는 링크에서" 안내) */
+export async function getLatestCompletionPhoto(reservationId: string): Promise<{ name: string; count: number } | null> {
   const { data, error } = await createDatabaseClient()
     .storage.from(BUCKET)
     .list(`${reservationId}/mms`, { limit: 100, sortBy: { column: "name", order: "desc" } });
   if (error || !data) return null;
-  return data.map((file) => file.name).find(isPhotoName) ?? null;
+  const names = data.map((file) => file.name).filter(isPhotoName);
+  return names.length > 0 ? { name: names[0], count: names.length } : null;
 }
 
 /** 사진 올리기 — 화면용·문자용 두 크기를 같은 이름으로 저장 */

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { getDueAutoSms, type AutoSmsReservation } from "@/lib/autoSms";
+import { autoSmsText, getDueAutoSms, withMorePhotosNote, type AutoSmsReservation } from "@/lib/autoSms";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -234,5 +234,22 @@ describe("자동 문자 (lib/autoSms)", () => {
     const r = reservation({ date: "2026-12-04", time: "08:00", receiveMethod: "delivery", forEvent: true });
     const photo = dueOf(r, at("2026-12-03T20:00+09:00")).find((sms) => sms.kind === "instituteOrdererPhoto")!;
     assert.match(photo.text, /사진 크게 보기: https:\/\/.+\/photo\//);
+  });
+});
+
+describe("완성 사진 여러 장 안내 (2026-12-19 사용자 요청)", () => {
+  const rid = "5d7bbc7e-1111-2222-3333-444455556666";
+  it("1장이면 그대로", () => {
+    const text = autoSmsText.deliveryPhoto(rid, "2026-12-19");
+    assert.equal(withMorePhotosNote(text, 1), text);
+  });
+  it("여러 장이면 링크 앞에 나머지는 링크에서 안내", () => {
+    const text = withMorePhotosNote(autoSmsText.pickupPhoto(rid, "2026-12-19", "18:00"), 3);
+    assert.ok(text.includes("완성 사진 3장 중 대표 사진 1장만 문자로 보내드려요. 나머지 사진은 아래 링크에서 확인하실 수 있어요.\n사진 전체 보기: "));
+    assert.ok(text.includes(`/photo/${rid}`));
+    assert.ok(!text.includes("사진 크게 보기"));
+  });
+  it("링크 줄 없는 문자는 그대로", () => {
+    assert.equal(withMorePhotosNote("안녕하세요", 3), "안녕하세요");
   });
 });

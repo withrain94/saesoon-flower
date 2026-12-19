@@ -53,7 +53,7 @@ describe("예약자 안내 문자 (lib/ordererSms)", () => {
   });
 
   it("픽업 + 완성 사진 → 준비됐어요·매장 주소·사진 링크", () => {
-    const text = buildOrdererSmsText(id, request("pickup"), { hasPhotos: true });
+    const text = buildOrdererSmsText(id, request("pickup"), { photoCount: 1 });
     assert.ok(text.startsWith("[새순 꽃집] 홍길동님, 예약하신 꽃이 예쁘게 준비됐어요."));
     assert.ok(text.includes("- 픽업 일시: 11월 27일(금)"));
     assert.ok(text.includes("- 매장: "));
@@ -62,7 +62,7 @@ describe("예약자 안내 문자 (lib/ordererSms)", () => {
   });
 
   it("배송 + 사진 없음 → 주소·링크 없음", () => {
-    const text = buildOrdererSmsText(id, request("delivery"), { hasPhotos: false });
+    const text = buildOrdererSmsText(id, request("delivery"), { photoCount: 0 });
     assert.ok(text.includes("- 배송 일시:"));
     assert.ok(!text.includes("- 매장:"));
     assert.ok(!text.includes("무인 픽업"));

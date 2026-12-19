@@ -149,6 +149,21 @@ function monthDay(dateKey: string) {
   return `${month}/${day}`;
 }
 
+/** 사진 문자의 "사진 크게 보기" 줄 */
+const PHOTO_LINK_LABEL = "사진 크게 보기: ";
+
+/**
+ * 완성 사진이 여러 장이면 — 문자엔 대표 사진 1장만 붙으니 나머지는 링크에서 보라고 링크 앞에 한 줄 (2026-12-19 사용자 요청).
+ * 1장 이하이거나 링크 줄이 없으면 그대로
+ */
+export function withMorePhotosNote(text: string, photoCount: number) {
+  if (photoCount <= 1 || !text.includes(PHOTO_LINK_LABEL)) return text;
+  return text.replace(
+    PHOTO_LINK_LABEL,
+    `완성 사진 ${photoCount}장 중 대표 사진 1장만 문자로 보내드려요. 나머지 사진은 아래 링크에서 확인하실 수 있어요.\n사진 전체 보기: `,
+  );
+}
+
 export const autoSmsText = {
   // 통신사가 문자 속 사진을 줄이므로 선명한 사진 보기 링크를 같이 (2026-11-26 사용자 요청)
   // 픽업 방법을 자세히 — 사진 받은 뒤 편한 시간에, 매장 안 유리창 쪽(카운터 쪽) 무인 픽업 장소 (2026-12-06 사용자 요청)

@@ -15,12 +15,13 @@ export function completionPhotoPageUrl(reservationId: string) {
   return `${bookingSiteUrl}/photo/${reservationId}`;
 }
 
-/** 기본 안내 문구 — 완성 사진이 있으면 "준비됐어요" + 사진 보기 링크 */
+/** 기본 안내 문구 — 완성 사진이 있으면 "준비됐어요" + 사진 보기 링크 (여러 장이면 나머지는 링크에서 보라고) */
 export function buildOrdererSmsText(
   reservationId: string,
   request: ReservationRequest,
-  { hasPhotos }: { hasPhotos: boolean },
+  { photoCount }: { photoCount: number },
 ) {
+  const hasPhotos = photoCount > 0;
   const pickup = request.receiveMethod !== "delivery";
   const lines = [
     `[새순 꽃집] ${request.ordererName}님, ${hasPhotos ? "예약하신 꽃이 예쁘게 준비됐어요." : "예약하신 꽃 안내드려요."}`,
@@ -37,7 +38,12 @@ export function buildOrdererSmsText(
       "매장 안 유리창 쪽(카운터 쪽)에 있는 무인 픽업 장소에서 찾아가 주세요.",
     );
   }
-  if (hasPhotos) lines.push("", `완성 사진 보기: ${completionPhotoPageUrl(reservationId)}`);
+  if (hasPhotos) {
+    lines.push("");
+    // 문자엔 사진 1장만 붙으니 나머지는 링크에서 (2026-12-19 사용자 요청)
+    if (photoCount > 1) lines.push(`완성 사진 ${photoCount}장 중 대표 사진 1장만 문자로 보내드려요. 나머지 사진은 아래 링크에서 확인하실 수 있어요.`);
+    lines.push(`완성 사진 ${photoCount > 1 ? "전체 " : ""}보기: ${completionPhotoPageUrl(reservationId)}`);
+  }
   lines.push("", `문의: ${businessInfo.phone}`);
   return lines.join("\n");
 }

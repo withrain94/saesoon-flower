@@ -41,7 +41,7 @@ export default function OrdererSmsSender({
   function start() {
     // 문자 앱 링크 모양이 아이폰·안드로이드가 달라서, 미리보기를 열 때 이 기기를 확인
     setIos(isAppleMobile(navigator.userAgent, navigator.maxTouchPoints));
-    setText(defaultText ?? buildOrdererSmsText(id, request, { hasPhotos: photos.length > 0 }));
+    setText(defaultText ?? buildOrdererSmsText(id, request, { photoCount: photos.length }));
     // 기본: 가장 최근에 올린 완성 사진을 붙임
     setPhotoName(payment ? null : (photos.at(-1)?.name ?? null));
     setError(null);
