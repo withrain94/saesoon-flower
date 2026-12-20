@@ -1,3 +1,4 @@
+import { SAME_DAY_LEAD_HOURS } from "@/data/reservationOptions";
 import type { ProductCategoryId } from "@/types/reservation";
 
 /**
@@ -86,7 +87,7 @@ export const guidePages: GuidePage[] = [
         title: "받는 방법",
         items: [
           "예약한 시간에 맞춰 매장에서 픽업 (예약 시간은 오전 8시~오후 7시)",
-          "당일 예약은 받는 시간 2시간 전까지 가능해요",
+          `당일 예약은 받는 시간 ${SAME_DAY_LEAD_HOURS}시간 전까지 가능해요`,
           "받는 분께 배송도 가능해요 (아래 무료배송 기준)",
         ],
       },

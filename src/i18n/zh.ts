@@ -483,6 +483,7 @@ export const zh: Messages = {
     headingTime: "请选择时间",
     sameDayRule: `当天预约需在取花时间前${SAME_DAY_LEAD_HOURS}小时完成。`,
     closeRule: `下午${ORDER_CLOSE_HOUR - 12}点以后，无法预约次日上午${ORDER_OPEN_HOUR}点（含）之前的时间（周六、周日至中午12点）。`,
+    noSameDay: (m1: number, d1: number, m2: number, d2: number) => `${m1}月${d1}日至${m2}月${d2}日取花不接受当天预约，请最晚在前一天预约。`,
     errorDate: "请选择取花日期。",
     errorTime: "请选择取花时间。",
     forEventFirst: "请先回答上面的问题，然后选择收花时间。",

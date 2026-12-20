@@ -7,9 +7,17 @@ import { isSlotBookable, toNowInTimeZone } from "@/lib/time";
 const at = (iso: string) => toNowInTimeZone(new Date(`${iso}+09:00`));
 
 describe("예약 가능한 시간 (lib/time)", () => {
-  it("같은 날은 받는 시간 2시간 전까지만", () => {
-    assert.equal(isSlotBookable("15:00", "2026-11-10", at("2026-11-10T12:59")), true);
-    assert.equal(isSlotBookable("15:00", "2026-11-10", at("2026-11-10T13:01")), false);
+  it("같은 날은 받는 시간 3시간 전까지만 (2026-12-20 사용자 요청, 그전 2시간)", () => {
+    assert.equal(isSlotBookable("15:00", "2026-11-10", at("2026-11-10T11:59")), true);
+    assert.equal(isSlotBookable("15:00", "2026-11-10", at("2026-11-10T12:01")), false);
+  });
+
+  it("12/24~2/20은 당일 예약 불가, 전날엔 가능 (2026-12-20 사용자 요청)", () => {
+    assert.equal(isSlotBookable("19:00", "2026-12-23", at("2026-12-23T09:30")), true);
+    assert.equal(isSlotBookable("19:00", "2026-12-24", at("2026-12-24T09:30")), false);
+    assert.equal(isSlotBookable("19:00", "2026-12-24", at("2026-12-23T16:00")), true);
+    assert.equal(isSlotBookable("19:00", "2027-02-20", at("2027-02-20T09:30")), false);
+    assert.equal(isSlotBookable("19:00", "2027-02-21", at("2027-02-21T12:30")), true);
   });
 
   it("오늘부터 6주(42일) 뒤까지만 고를 수 있음 (토스페이먼츠 정책)", () => {

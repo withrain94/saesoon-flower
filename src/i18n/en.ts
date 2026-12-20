@@ -529,6 +529,7 @@ export const en: Messages = {
     headingTime: "Choose a time",
     sameDayRule: `Same-day orders must be placed at least ${SAME_DAY_LEAD_HOURS} hours before pickup.`,
     closeRule: `After ${ORDER_CLOSE_HOUR - 12} PM, times up to ${ORDER_OPEN_HOUR} AM the next day can't be booked (Sat·Sun: up to 12 PM).`,
+    noSameDay: (m1: number, d1: number, m2: number, d2: number) => `Same-day orders aren't available for ${m1}/${d1} – ${m2}/${d2}. Please book by the day before.`,
     errorDate: "Please choose a date.",
     errorTime: "Please choose a time.",
     forEventFirst: "Answer the question above first, then choose a time.",

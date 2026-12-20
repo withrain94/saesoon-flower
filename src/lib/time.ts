@@ -6,6 +6,7 @@ import {
   orderCloseHourOverrides,
   ORDER_OPEN_HOUR,
   SAME_DAY_LEAD_HOURS,
+  noSameDayPeriods,
   WEEKEND_ORDER_OPEN_HOUR,
   fullCloseDates,
   closedDates,
@@ -90,6 +91,16 @@ export function getBlockedUntil(now: Now): Moment | null {
   return null;
 }
 
+/** 그 날짜가 당일 예약을 받지 않는 기간(noSameDayPeriods)인지 */
+export function isNoSameDayDate(dateKey: string) {
+  return noSameDayPeriods.some((period) => period.start <= dateKey && dateKey <= period.end);
+}
+
+/** 지금 안내할 "당일 예약 불가" 기간 — 아직 안 끝난 첫 기간 (없으면 null) */
+export function getUpcomingNoSameDayPeriod(todayKey: string) {
+  return noSameDayPeriods.find((period) => todayKey <= period.end) ?? null;
+}
+
 /** 예약할 수 있는 마지막 날짜 — 오늘(한국 날짜)부터 MAX_DAYS_AHEAD일 뒤 */
 export function getLastBookableDate(now: Now) {
   return addDaysToKey(now.dateKey, MAX_DAYS_AHEAD);
@@ -128,7 +139,7 @@ export function getSlotsForDate(dateKey: string, audience: SlotAudience = "event
  * 예약 가능한 시간대인지.
  * - 그 날짜의 시간대(getSlotsForDate)가 아니면: 불가
  * - 지난 날짜·MAX_DAYS_AHEAD일(6주)보다 먼 날짜: 불가
- * - 당일: 현재 시각 + SAME_DAY_LEAD_HOURS 이후 시간대만 가능
+ * - 당일: 현재 시각 + SAME_DAY_LEAD_HOURS 이후 시간대만 가능, 당일 예약 불가 기간(noSameDayPeriods)이면 당일은 전부 불가
  * - 예약 마감 중: 막히는 마지막 시각(getBlockedUntil)까지의 시간대 불가
  */
 export function isSlotBookable(slot: string, dateKey: string, now: Now, audience: SlotAudience = "event") {
@@ -136,6 +147,7 @@ export function isSlotBookable(slot: string, dateKey: string, now: Now, audience
   if (dateKey < now.dateKey || dateKey > getLastBookableDate(now)) return false;
 
   const slotMoment: Moment = { dateKey, minutes: getSlotHour(slot) * 60 };
+  if (dateKey === now.dateKey && isNoSameDayDate(dateKey)) return false;
   if (dateKey === now.dateKey && slotMoment.minutes < now.minutes + SAME_DAY_LEAD_HOURS * 60) {
     return false;
   }

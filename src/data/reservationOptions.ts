@@ -150,8 +150,16 @@ export const afternoonSlots = [
 
 export const allSlots = [...morningSlots, ...afternoonSlots];
 
-/** 당일 예약은 받는 시간 기준 몇 시간 전까지 가능한지 */
-export const SAME_DAY_LEAD_HOURS = 2;
+/** 당일 예약은 받는 시간 기준 몇 시간 전까지 가능한지 (2026-12-20 사용자 요청으로 2 → 3) */
+export const SAME_DAY_LEAD_HOURS = 3;
+
+/**
+ * 당일 예약을 아예 받지 않는 기간 — 받는 날짜가 이 기간이면 그날(한국 날짜) 당일에는 예약 불가, 전날까지만.
+ * 2026-12-20 사용자 요청: 크리스마스~졸업 시즌(12/24~2/20). 새 기간은 한 줄 추가
+ */
+export const noSameDayPeriods: readonly { start: string; end: string }[] = [
+  { start: "2026-12-24", end: "2027-02-20" },
+];
 
 /**
  * 예약 마감 — 매일 ORDER_CLOSE_HOUR시가 되면 다음날 ORDER_OPEN_HOUR시까지(포함) 시간대는 고를 수 없음.

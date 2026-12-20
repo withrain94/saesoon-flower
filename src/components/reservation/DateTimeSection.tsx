@@ -12,6 +12,7 @@ import {
   asksForEventOn,
   formatTimeLabel,
   getLastBookableDate,
+  getUpcomingNoSameDayPeriod,
   hasBookableSlot,
   isSlotBookable,
   slotAudienceOf,
@@ -55,6 +56,8 @@ export default function DateTimeSection({
   const isSlotDisabled = (slot: string) =>
     date === null || now === null || !isSlotBookable(slot, date, now, audienceFor(date));
   const openEvents = now ? getOpenEvents(now) : [];
+  const noSameDay = now ? getUpcomingNoSameDayPeriod(now.dateKey) : null;
+  const md = (dateKey: string) => dateKey.slice(5).split("-").map(Number) as [number, number];
 
   /** 날짜를 바꿨을 때 그 날짜에 안 되는 시간이 선택돼 있으면 시간 선택을 해제 */
   function handleDateSelect(nextDate: string) {
@@ -73,6 +76,14 @@ export default function DateTimeSection({
         {t.dateTime.sameDayRule}
         <br />
         {t.dateTime.closeRule}
+        {noSameDay && (
+          <>
+            <br />
+            <span className="font-semibold text-brand-dark">
+              {t.dateTime.noSameDay(...md(noSameDay.start), ...md(noSameDay.end))}
+            </span>
+          </>
+        )}
       </p>
       {issue === "date" && <ErrorText>{t.dateTime.errorDate}</ErrorText>}
       {issue === "time" && <ErrorText>{t.dateTime.errorTime}</ErrorText>}
