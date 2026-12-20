@@ -70,19 +70,19 @@ const can = (date: string, time: string, now: { dateKey: string; minutes: number
   canEditRecipients({ status, cancelRequested: false, date, time }, now);
 
 describe("받는 분 정보 고치기 (lib/recipientEdit)", () => {
-  it("기한 — 토·일은 금요일 17시, 9시 이전(9시 포함)은 전날 17시, 그 외는 2시간 전", () => {
+  it("기한 — 토·일은 금요일 17시, 9시 이전(9시 포함)은 전날 17시, 그 외는 3시간 전", () => {
     assert.deepEqual(getRecipientEditDeadline("2026-11-28", "15:00"), { dateKey: "2026-11-27", hour: 17 }); // 토
     assert.deepEqual(getRecipientEditDeadline("2026-11-29", "08:00"), { dateKey: "2026-11-27", hour: 17 }); // 일
     assert.deepEqual(getRecipientEditDeadline("2026-11-30", "09:00"), { dateKey: "2026-11-29", hour: 17 }); // 월 9시
-    assert.deepEqual(getRecipientEditDeadline("2026-11-30", "10:00"), { dateKey: "2026-11-30", hour: 8 });
-    assert.deepEqual(getRecipientEditDeadline("2026-11-30", "15:00"), { dateKey: "2026-11-30", hour: 13 });
+    assert.deepEqual(getRecipientEditDeadline("2026-11-30", "10:00"), { dateKey: "2026-11-30", hour: 7 });
+    assert.deepEqual(getRecipientEditDeadline("2026-11-30", "15:00"), { dateKey: "2026-11-30", hour: 12 });
   });
 
   it("기한 전에는 되고, 기한이 되면·취소·전달 완료면 안 됨", () => {
     assert.equal(can("2026-11-28", "15:00", at("2026-11-27", 16, 59)), true);
     assert.equal(can("2026-11-28", "15:00", at("2026-11-27", 17)), false);
-    assert.equal(can("2026-11-30", "15:00", at("2026-11-30", 12, 59)), true);
-    assert.equal(can("2026-11-30", "15:00", at("2026-11-30", 13)), false);
+    assert.equal(can("2026-11-30", "15:00", at("2026-11-30", 11, 59)), true);
+    assert.equal(can("2026-11-30", "15:00", at("2026-11-30", 12)), false);
     assert.equal(can("2026-11-30", "15:00", at("2026-11-29", 10), "canceled"), false);
     assert.equal(can("2026-11-30", "15:00", at("2026-11-29", 10), "delivered"), false);
     assert.equal(canEditRecipients({ status: "received", cancelRequested: true, date: "2026-11-30", time: "15:00" }, at("2026-11-29", 10)), false);

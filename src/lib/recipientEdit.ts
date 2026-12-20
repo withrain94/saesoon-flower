@@ -22,13 +22,13 @@ import type { MessageType, OrchidDelivery, ReservationDelivery, ReservationReque
  * 고칠 수 있는 기한 (사용자 결정):
  * - 토·일 예약 → 그 전 금요일 오후 5시 전까지
  * - 오전 9시 이전(9시 포함) 예약 → 전날 오후 5시 전까지
- * - 그 외 → 예약 시간 2시간 전까지
+ * - 그 외 → 예약 시간 3시간 전까지 (2026-12-20 사용자 요청으로 2 → 3, 당일 예약 기한과 같게)
  */
 
 /** 9시 예약도 "9시 이전"에 넣음 (예약 마감 규칙이 다음날 9시까지 막는 것과 같게) */
 const EARLY_LAST_HOUR = 9;
 const CLOSE_HOUR = 17;
-const LEAD_HOURS = 2;
+const LEAD_HOURS = 3;
 
 /** 고칠 수 있는 마지막 시각 (한국 시각) — 이 시각 "전"까지 */
 export function getRecipientEditDeadline(dateKey: string, slot: string): { dateKey: string; hour: number } {
