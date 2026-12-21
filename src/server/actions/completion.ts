@@ -58,7 +58,7 @@ export async function addCompletionPhoto(id: string, formData: FormData): Promis
     }
     await uploadCompletionPhoto(id, full, mms);
     photos = await listCompletionPhotos(id);
-    nextStatus = statusAfterCompletionPhoto(reservation.status, photos.length, flowerCount(reservation.request));
+    nextStatus = statusAfterCompletionPhoto(reservation.status, flowerCount(reservation.request));
   } catch {
     return { error: "사진을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }

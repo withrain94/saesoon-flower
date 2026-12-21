@@ -126,7 +126,7 @@ export default function ReservationDetail({
           initialPhotos={completionPhotos}
           maxPhotos={maxCompletionPhotos}
           smsConfigured={smsConfigured}
-          canceled={status === "canceled"}
+          status={status}
         />
       </section>
 

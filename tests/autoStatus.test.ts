@@ -9,14 +9,14 @@ function reservation(status: ReservationStatus, date: string, cancelRequest: Can
 
 describe("완성 사진 올리면 제작 완료", () => {
   it("입금·결제 확인 → 제작 완료", () => {
-    assert.equal(statusAfterCompletionPhoto("confirmed", 1, 1), "made");
-    // 꽃 4개 예약에 사진 2장이면 그대로, 4장이 되면 제작 완료 (2026-12-04)
-    assert.equal(statusAfterCompletionPhoto("confirmed", 2, 4), null);
-    assert.equal(statusAfterCompletionPhoto("confirmed", 4, 4), "made");
+    assert.equal(statusAfterCompletionPhoto("confirmed", 1), "made");
+    // 꽃이 여러 개면 사진 장수와 상관없이 그대로 — 관리자가 [전부 완성] 버튼으로 (2026-12-21)
+    assert.equal(statusAfterCompletionPhoto("confirmed", 4), null);
+    assert.equal(statusAfterCompletionPhoto("confirmed", 13), null);
   });
   it("접수(입금 전)·제작 완료·전달 완료·취소는 그대로", () => {
     for (const status of ["received", "made", "delivered", "canceled"] as const) {
-      assert.equal(statusAfterCompletionPhoto(status, 1, 1), null, status);
+      assert.equal(statusAfterCompletionPhoto(status, 1), null, status);
     }
   });
 });

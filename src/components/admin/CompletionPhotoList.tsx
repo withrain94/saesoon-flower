@@ -4,8 +4,10 @@ import { useRef, useState, useTransition, type ChangeEvent } from "react";
 import ErrorText from "@/components/ui/ErrorText";
 import { formatReceiptNumber } from "@/lib/format";
 import { makeCompletionPhotoFiles } from "@/lib/resizeImage";
+import { changeReservationStatus } from "@/server/actions/admin";
 import { addCompletionPhoto, removeCompletionPhoto, type CompletionPhotoResult } from "@/server/actions/completion";
 import type { CompletionPhoto } from "@/server/completionPhotos";
+import type { ReservationStatus } from "@/types/reservation";
 
 /** 완성 사진 — [사진 찍기](휴대폰 카메라 바로 열림) · [사진첩에서 고르기](여러 장) + 지우기 */
 export default function CompletionPhotoList({
@@ -14,13 +16,15 @@ export default function CompletionPhotoList({
   onChange,
   max,
   flowers,
+  status,
 }: {
   id: string;
   photos: CompletionPhoto[];
   onChange: (photos: CompletionPhoto[]) => void;
   max: number;
-  /** 꽃 상품 개수 — 사진이 이만큼 모여야 "제작 완료"로 자동 변경 */
+  /** 꽃 상품 개수 — 1개면 사진을 올릴 때 "제작 완료"로 자동, 여러 개면 [전부 완성] 버튼 */
   flowers: number;
+  status: ReservationStatus;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -28,6 +32,17 @@ export default function CompletionPhotoList({
   const cameraInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const full = photos.length >= max;
+  const [madeNotice, setMadeNotice] = useState<string | null>(null);
+
+  /** 꽃이 여러 개인 예약 — 사진 장수와 상관없이 전부 만들었으면 관리자가 직접 제작 완료로 (2026-12-21 사용자 요청) */
+  function markAllMade() {
+    setError(null);
+    startTransition(async () => {
+      const result = await changeReservationStatus(id, "made").catch(() => ({ error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." }));
+      if (result.error) setError(result.error);
+      else setMadeNotice("✅ 제작 완료로 바꿨어요.");
+    });
+  }
 
   function upload(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.target.files ?? [])];
@@ -125,11 +140,23 @@ export default function CompletionPhotoList({
       <p className="mt-1.5 text-[12px] text-sub">
         {progress ?? `${photos.length}장 / 최대 ${max}장 · 손님은 문자 속 링크로만 볼 수 있어요`}
       </p>
-      {flowers > 1 && (
-        <p className={`mt-0.5 text-[12px] font-semibold ${photos.length < flowers ? "text-brand-dark" : "text-sub"}`}>
-          🌷 꽃 {flowers}개 예약 — 사진 {flowers}장을 다 올려야 “제작 완료”로 바뀌어요 (지금 {photos.length}장)
-        </p>
+      {flowers > 1 && status === "confirmed" && !madeNotice && (
+        <div className="mt-2 rounded-xl bg-brand-tint p-3">
+          <p className="text-[12px] font-semibold text-brand-dark">
+            🌷 꽃 {flowers}개 예약 — 사진을 올려도 자동으로 “제작 완료”가 되지 않아요. 사진은 몇 장이든 괜찮아요.
+            꽃 {flowers}개를 전부 다 만들었을 때 아래 버튼을 눌러 주세요.
+          </p>
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={markAllMade}
+            className="mt-2 w-full rounded-xl bg-brand px-3 py-2.5 text-[14px] font-bold text-white transition hover:bg-brand-dark disabled:opacity-40"
+          >
+            ✅ 꽃 {flowers}개 전부 완성 — 제작 완료로 바꾸기
+          </button>
+        </div>
       )}
+      {madeNotice && <p className="mt-1 text-[12px] font-semibold text-brand-dark">{madeNotice}</p>}
       <p className="mt-0.5 text-[12px] text-sub">📥 [사진 찍기]로 찍은 사진은 휴대폰에도 저장돼요 (갤러리 → 다운로드 앨범)</p>
       {error && <ErrorText>{error}</ErrorText>}
 

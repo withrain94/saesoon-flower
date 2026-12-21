@@ -4,8 +4,9 @@ import type { ReservationRequest, ReservationStatus, StoredReservation } from "@
 /**
  * 진행 상태 자동으로 바꾸기 (2026-11-24 사용자 요청)
  * ① 완성 사진을 올리면 "입금·결제 확인" → "제작 완료" (접수·입금 전이면 그대로 — 입금 확인을 놓치지 않게, 사용자 선택)
- *    꽃이 여러 개인 예약은 사진이 꽃 개수만큼 모였을 때만 (2026-12-04 사용자 요청 — 4개 예약에 사진 2장을 먼저 올렸더니
- *    전부 제작 완료가 되어 노션 이름표·토퍼 목록에서 빠져 2개가 누락됨)
+ *    꽃이 1개인 예약만 자동. 꽃이 여러 개면 사진으로는 안 바꾸고 관리자가 [전부 완성] 버튼으로 바꿈
+ *    (2026-12-04: 4개 예약에 사진 2장을 먼저 올렸더니 전부 제작 완료가 되어 노션 이름표·토퍼 목록에서 2개가 누락됨 →
+ *     사진 수 = 꽃 수 규칙을 넣었다가, 2026-12-21 사용자 요청으로 없앰 — 꽃마다 사진을 찍지 않는 단체 예약이 있음)
  * ② 받는 날로부터 2일이 지나면(2026-11-28 사용자 요청, 그전엔 7일) "입금·결제 확인"·"제작 완료" → "전달 완료" (접수·입금 전, 취소 요청 중인 예약은 그대로)
  */
 
@@ -17,9 +18,9 @@ export function flowerCount(request: Pick<ReservationRequest, "items">) {
   return request.items.reduce((sum, item) => sum + item.quantity, 0);
 }
 
-/** 완성 사진을 올렸을 때 바꿀 상태 — 바꾸지 않으면 null. 사진 수가 꽃 개수보다 적으면 그대로 */
-export function statusAfterCompletionPhoto(status: ReservationStatus, photoCount: number, flowers: number): ReservationStatus | null {
-  if (photoCount < flowers) return null;
+/** 완성 사진을 올렸을 때 바꿀 상태 — 바꾸지 않으면 null. 꽃이 여러 개면 그대로(관리자가 [전부 완성]으로) */
+export function statusAfterCompletionPhoto(status: ReservationStatus, flowers: number): ReservationStatus | null {
+  if (flowers > 1) return null;
   return status === "confirmed" ? "made" : null;
 }
 

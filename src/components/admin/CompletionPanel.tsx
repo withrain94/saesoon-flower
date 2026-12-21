@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { CompletionPhoto } from "@/server/completionPhotos";
 import { flowerCount } from "@/lib/autoStatus";
-import type { ReservationRequest } from "@/types/reservation";
+import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 import CompletionPhotoList from "./CompletionPhotoList";
 import OrdererSmsSender from "./OrdererSmsSender";
 
@@ -14,21 +14,21 @@ export default function CompletionPanel({
   initialPhotos,
   maxPhotos,
   smsConfigured,
-  canceled,
+  status,
 }: {
   id: string;
   request: ReservationRequest;
   initialPhotos: CompletionPhoto[];
   maxPhotos: number;
   smsConfigured: boolean;
-  canceled: boolean;
+  status: ReservationStatus;
 }) {
   const [photos, setPhotos] = useState(initialPhotos);
 
   return (
     <div className="space-y-4">
-      <CompletionPhotoList id={id} photos={photos} onChange={setPhotos} max={maxPhotos} flowers={flowerCount(request)} />
-      {!canceled && (
+      <CompletionPhotoList id={id} photos={photos} onChange={setPhotos} max={maxPhotos} flowers={flowerCount(request)} status={status} />
+      {status !== "canceled" && (
         <div className="border-t border-line pt-3">
           <OrdererSmsSender id={id} request={request} photos={photos} configured={smsConfigured} />
         </div>
