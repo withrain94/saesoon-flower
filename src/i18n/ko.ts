@@ -827,7 +827,7 @@ export const ko = {
     /** 입금 기한 (2026-11-30 — 지나면 자동 취소, lib/autoCancel) */
     deadline: (deadline: string) => `⏰ ${deadline}까지 입금해 주세요. 기한이 지나면 예약이 자동 취소돼요.`,
     bank: "농협",
-    holderNote: (holder: string) => `${holder} · 입금 후 입금자명을 알려주세요`,
+    holderNote: (holder: string) => `${holder} · 입금자명과 예약자명이 다를 경우 반드시 알려주세요`,
     copy: "계좌 복사",
     copied: "복사됨 ✓",
   },

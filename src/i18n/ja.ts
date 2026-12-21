@@ -783,7 +783,7 @@ export const ja: Messages = {
     title: "振込口座",
     deadline: (deadline) => `⏰ ${deadline}までにお振込みください。期限を過ぎると予約は自動的にキャンセルされます。`,
     bank: "農協銀行（농협）",
-    holderNote: (holder) => `${holder}・お振込後、振込名義をお知らせください`,
+    holderNote: (holder) => `${holder}・振込名義が予約者名と異なる場合は、必ずお知らせください`,
     copy: "口座をコピー",
     copied: "コピーしました ✓",
   },

@@ -791,7 +791,7 @@ export const en: Messages = {
     title: "Bank account",
     deadline: (deadline) => `⏰ Please transfer by ${deadline}. Reservations not paid by then are canceled automatically.`,
     bank: "NongHyup Bank (농협)",
-    holderNote: (holder) => `${holder} · Please tell us the depositor's name after transferring`,
+    holderNote: (holder) => `${holder} · If the depositor's name differs from the booking name, please be sure to tell us`,
     copy: "Copy",
     copied: "Copied ✓",
   },
