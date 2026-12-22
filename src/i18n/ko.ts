@@ -251,7 +251,7 @@ const products: Record<ProductId, ProductCopy> = {
     ],
   },
   "doll-trio-graduation": {
-    title: "[크림·옐로] 졸업 축하하러 셋이 왔어!",
+    title: "[크림,옐로] 졸업 축하하러 셋이 왔어",
     name: "먼작귀 3총사 졸업 꽃다발",
     points: [
       "치이카와·하치와레·우사기 세 친구가 졸업을 축하하러 함께 왔어요.",
