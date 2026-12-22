@@ -167,7 +167,9 @@ describe("자동 문자 (lib/autoSms)", () => {
     assert.deepEqual(kinds(r, "2026-11-20T11:00+09:00"), [`deliveryPhoto:${ORDERER}`]);
     const photo = dueOf(r, at("2026-11-20T11:00+09:00"))[0];
     assert.equal(photo.withPhoto, true);
-    assert.match(photo.text, /사진 보내드립니다\. 11\/20 잘 배송하겠습니다\.\n사진 크게 보기: /);
+    // 꽃다발 예약이라 사진 링크 앞에 주의사항 (2026-12-23)
+    assert.ok(photo.text.startsWith("안녕하세요 새순입니다. 사진 보내드립니다. 11/20 잘 배송하겠습니다."));
+    assert.ok(photo.text.indexOf("[꽃다발 주의사항]") < photo.text.indexOf("사진 크게 보기: "));
     const due = dueOf(r, at("2026-11-20T14:00+09:00")).filter((sms) => sms.kind !== "deliveryPhoto");
     assert.deepEqual(due.map((sms) => `${sms.kind}:${sms.phoneNumber}`), [`deliveryRecipient:${RECIPIENT}`]);
     assert.match(due[0].text, /김받음님 앞으로 꽃배달/);

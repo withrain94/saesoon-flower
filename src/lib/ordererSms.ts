@@ -16,6 +16,28 @@ export function completionPhotoPageUrl(reservationId: string) {
 }
 
 /** 기본 안내 문구 — 완성 사진이 있으면 "준비됐어요" + 사진 보기 링크 (여러 장이면 나머지는 링크에서 보라고) */
+/**
+ * 꽃다발 주의사항 — 완성 사진 문자에 같이 (2026-12-23 사용자 요청).
+ * 꽃다발(초콜릿·치이카와 꽃다발 포함)이 든 예약만
+ */
+export const BOUQUET_CARE_LINES = [
+  "[꽃다발 주의사항]",
+  "- 물처리가 되어 있으니 거꾸로 뒤집거나 눕히지 마세요. 기울이는 건 괜찮아요.",
+  "- 보관하실 때는 난방을 안 하는 서늘한 곳에 보관해 주세요.",
+];
+
+export function hasBouquet(request: Pick<ReservationRequest, "items">) {
+  return request.items.some((item) => item.category === "bouquet" || item.category === "doll");
+}
+
+/** 사진 문자 글에 꽃다발 주의사항 넣기 — "사진 크게 보기" 줄 바로 앞 (그 줄이 없으면 끝에) */
+export function withBouquetCare(text: string, request: Pick<ReservationRequest, "items">) {
+  if (!hasBouquet(request)) return text;
+  const care = BOUQUET_CARE_LINES.join("\n");
+  const at = text.lastIndexOf("\n사진 크게 보기: ");
+  return at < 0 ? `${text}\n\n${care}` : `${text.slice(0, at)}\n\n${care}${text.slice(at)}`;
+}
+
 export function buildOrdererSmsText(
   reservationId: string,
   request: ReservationRequest,
@@ -38,6 +60,7 @@ export function buildOrdererSmsText(
       "매장 안 유리창 쪽(카운터 쪽)에 있는 무인 픽업 장소에서 찾아가 주세요.",
     );
   }
+  if (hasPhotos && hasBouquet(request)) lines.push("", ...BOUQUET_CARE_LINES);
   if (hasPhotos) {
     lines.push("");
     // 문자엔 사진 1장만 붙으니 나머지는 링크에서 (2026-12-19 사용자 요청)

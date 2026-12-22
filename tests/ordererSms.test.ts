@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { buildOrdererSmsText, completionPhotoPageUrl, isAppleMobile, smsAppLink, toSmsPhoneNumber } from "@/lib/ordererSms";
+import { autoSmsText } from "@/lib/autoSms";
+import { buildOrdererSmsText, completionPhotoPageUrl, isAppleMobile, smsAppLink, toSmsPhoneNumber, withBouquetCare } from "@/lib/ordererSms";
 import type { ReservationRequest } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -69,6 +70,18 @@ describe("예약자 안내 문자 (lib/ordererSms)", () => {
     assert.ok(!text.includes("/photo/"));
   });
 
+  it("꽃다발 예약 완성 사진 문자엔 주의사항, 사진 링크 줄 바로 앞 (2026-12-23)", () => {
+    const text = withBouquetCare(autoSmsText.pickupPhoto(id, "2026-11-27", "15:00"), request("pickup"));
+    const care = text.indexOf("[꽃다발 주의사항]");
+    assert.ok(care > 0 && care < text.indexOf("사진 크게 보기: "));
+    assert.match(text, /거꾸로 뒤집거나 눕히지 마세요/);
+    assert.match(text, /난방을 안 하는 서늘한 곳/);
+    assert.match(buildOrdererSmsText(id, request("pickup"), { photoCount: 1 }), /[꽃다발 주의사항]/);
+    assert.doesNotMatch(buildOrdererSmsText(id, request("pickup"), { photoCount: 0 }), /주의사항/);
+    const basket = allProducts.find((product) => product.category === "basket")!;
+    const basketOnly = { ...request("pickup"), items: [{ productId: basket.id, category: basket.category, price: basket.price, quantity: 1 }] };
+    assert.doesNotMatch(withBouquetCare(autoSmsText.deliveryPhoto(id, "2026-11-27"), basketOnly), /주의사항/);
+  });
   it("문자 앱 링크 — 안드로이드 ?body= / 아이폰 &body=", () => {
     const body = encodeURIComponent("안녕 a&b");
     assert.equal(smsAppLink("010-1234-5678", "안녕 a&b", { ios: false }), `sms:01012345678?body=${body}`);

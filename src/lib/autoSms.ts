@@ -5,7 +5,7 @@ import { ko } from "@/i18n/ko";
 import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWindow, paymentRequestWindow, wasAutoCanceled } from "@/lib/autoCancel";
 import { isSamePhone } from "@/lib/customerLookup";
 import { addDaysToKey } from "@/lib/date";
-import { completionPhotoPageUrl, toSmsPhoneNumber } from "@/lib/ordererSms";
+import { completionPhotoPageUrl, toSmsPhoneNumber, withBouquetCare } from "@/lib/ordererSms";
 import { getSlotHour, toNowInTimeZone } from "@/lib/time";
 import type { ReservationStatus, StoredReservation } from "@/types/reservation";
 
@@ -461,7 +461,13 @@ export function skipsForDuplicate(reservation: AutoSmsReservation, sms: Pick<Aut
 export function getDueAutoSms(reservation: AutoSmsReservation, now: Date): AutoSms[] {
   return planAutoSms(reservation)
     .filter((plan) => inWindow(now, plan.window))
-    .map((plan): AutoSms => ({ kind: plan.kind, phoneNumber: plan.phoneNumber, text: plan.text, withPhoto: plan.withPhoto }));
+    .map((plan): AutoSms => ({
+      kind: plan.kind,
+      phoneNumber: plan.phoneNumber,
+      // 완성 사진 문자엔 꽃다발 주의사항 (2026-12-23 사용자 요청)
+      text: plan.withPhoto ? withBouquetCare(plan.text, reservation.request) : plan.text,
+      withPhoto: plan.withPhoto,
+    }));
 }
 
 /** 자동 문자를 살펴볼 받는 날짜 — 오늘·내일 (전날 저녁 문자 때문에 내일까지) */
