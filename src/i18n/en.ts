@@ -285,9 +285,10 @@ export const en: Messages = {
       ],
     },
     "doll-trio-celebrate": {
-      title: "[Cream · Yellow] All Three Came to Celebrate!",
+      title: "[Fuller, Cream · Yellow] All Three Came to Celebrate",
       name: "Chiikawa trio celebration bouquet",
       points: [
+        "Made fuller, with more flowers than the 90,000 won trio bouquet.",
         "Chiikawa, Hachiware and Usagi celebrate together among yellow and cream flowers.",
         "Recommended: cream wrapping with yellow and white flowers — bright and warm.",
         "Perfect for big celebrations like graduations, birthdays or passing an exam.",
