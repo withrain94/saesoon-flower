@@ -69,6 +69,11 @@ export default function ProductOption({
               sizes="120px"
               className="object-cover"
             />
+            {product.soldOut && (
+              <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[16px] font-extrabold text-white">
+                {t.salePeriod.soldOutBadge}
+              </span>
+            )}
             <span className="absolute bottom-1.5 right-1.5 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-medium text-white">
               {photosOpen ? t.common.close : t.productOption.photoCount(images.length)}
             </span>

@@ -82,6 +82,8 @@ export default function ProductSection({
   function productDateNotice(product: (typeof products)[number]) {
     // 판매가 끝났으면 날짜와 상관없이 수량을 못 늘림
     if (saleEndedText) return { kind: "blocked" as const, text: saleEndedText };
+    // 품절 상품 (2026-12-23 사용자 요청)
+    if (product.soldOut) return { kind: "blocked" as const, text: t.salePeriod.soldOut };
     const periodText = getSalePeriodNoticeText(product.category, date, t);
     if (periodText) return { kind: "blocked" as const, text: periodText };
     return category.minPriceExempt ? null : getMinPriceNoticeText(product.price, date, now, t);

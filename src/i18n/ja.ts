@@ -1003,6 +1003,9 @@ export const ja: Messages = {
   salePeriod: {
     ended: (month: number, day: number) => `販売は終了しました。（${month}月${day}日お受け取り分まで）`,
     endedBadge: "販売終了",
+    soldOutBadge: "品切れ",
+    soldOut: "品切れになりました。",
+    soldOutServer: (item) => `${item}は品切れです。外してからもう一度ご予約ください。`,
     blocked: (month: number, day: number) => `${month}月${day}日までのお受け取りのみご予約いただけます。`,
     conflict: (items: string, month: number, day: number) =>
       `${items}は${month}月${day}日までのお受け取りのみ可能です。外すか、それより前の日付をお選びください。`,

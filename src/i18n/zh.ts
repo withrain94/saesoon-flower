@@ -963,6 +963,9 @@ export const zh: Messages = {
   salePeriod: {
     ended: (month: number, day: number) => `已停止销售。（仅限${month}月${day}日前取花/送达的预约）`,
     endedBadge: "已停售",
+    soldOutBadge: "已售罄",
+    soldOut: "该商品已售罄。",
+    soldOutServer: (item) => `${item}已售罄，请删除后重新预约。`,
     blocked: (month: number, day: number) => `仅限${month}月${day}日前取花/送达的预约。`,
     conflict: (items: string, month: number, day: number) =>
       `${items}仅限${month}月${day}日前取花/送达。请移除或选择更早的日期。`,

@@ -19,6 +19,8 @@ export type Product = {
    * 없으면 0 (전부 면세). 단품 금액 기준: 해피히포 1,500 · 페레로로쉐 3,000 · 치이카와 인형 8,000
    */
   taxableAmount?: number;
+  /** 품절 — 목록엔 그대로 보이고 "품절" 표시, 수량을 못 늘림, 서버도 거절 (2026-12-23 사용자 요청: 포인세티아) */
+  soldOut?: boolean;
 };
 
 export type ProductCategory = {
@@ -377,8 +379,9 @@ const xmastree = defineKeyedCategory(
   [
     { key: "araucaria", price: 35000, cover: 0, images: photos(["xmastree-araucaria-01.jpg"]) },
     { key: "cypress", price: 35000, cover: 0, images: photos(["xmastree-cypress-01.jpg"]) },
-    { key: "poinsettia-mini", price: 12000, cover: 0, images: photos(["xmastree-poinsettia-mini-01.jpg"]) },
-    { key: "poinsettia-gift", price: 25000, cover: 0, images: photos(["xmastree-poinsettia-gift-01.jpg"]) },
+    // 포인세티아 2개 품절 (2026-12-23 사용자 요청 — 카드사 심사 중이라 상품은 지우지 않고 품절 표시만)
+    { key: "poinsettia-mini", price: 12000, cover: 0, images: photos(["xmastree-poinsettia-mini-01.jpg"]), soldOut: true },
+    { key: "poinsettia-gift", price: 25000, cover: 0, images: photos(["xmastree-poinsettia-gift-01.jpg"]), soldOut: true },
   ],
 );
 

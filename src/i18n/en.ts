@@ -1011,6 +1011,9 @@ export const en: Messages = {
   salePeriod: {
     ended: (month: number, day: number) => `Sales have ended. (Available for dates up to ${month}/${day})`,
     endedBadge: "Sold out",
+    soldOutBadge: "Sold out",
+    soldOut: "This item is sold out.",
+    soldOutServer: (item) => `${item} is sold out. Please remove it and try again.`,
     blocked: (month: number, day: number) => `Only for pickup/delivery dates up to ${month}/${day}.`,
     conflict: (items: string, month: number, day: number) =>
       `${items}: only for dates up to ${month}/${day}. Please remove it or choose an earlier date.`,

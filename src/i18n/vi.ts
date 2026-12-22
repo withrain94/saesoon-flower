@@ -1002,6 +1002,9 @@ export const vi: Messages = {
   salePeriod: {
     ended: (month: number, day: number) => `Đã ngừng bán. (Chỉ nhận đơn đến ngày ${day}/${month})`,
     endedBadge: "Ngừng bán",
+    soldOutBadge: "Hết hàng",
+    soldOut: "Sản phẩm này đã hết hàng.",
+    soldOutServer: (item) => `${item} đã hết hàng. Vui lòng bỏ ra và đặt lại.`,
     blocked: (month: number, day: number) => `Chỉ nhận đơn có ngày nhận đến ${day}/${month}.`,
     conflict: (items: string, month: number, day: number) =>
       `${items} chỉ nhận đến ngày ${day}/${month}. Vui lòng bỏ ra hoặc chọn ngày sớm hơn.`,

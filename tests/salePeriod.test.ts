@@ -8,6 +8,7 @@ import { toNowInTimeZone } from "@/lib/time";
 import type { ReservationRequest, Selection } from "@/types/reservation";
 
 const mini = allProducts.find((product) => product.id === "xmastree-poinsettia-mini")!;
+const araucaria = allProducts.find((product) => product.id === "xmastree-araucaria")!;
 const b50 = allProducts.find((product) => product.id === "bouquet-50000")!;
 const submittedAt = new Date("2026-11-20T10:00+09:00");
 const now = toNowInTimeZone(submittedAt);
@@ -109,9 +110,16 @@ describe("크리스마스 식물트리 기간 한정 (lib/salePeriod)", () => {
   });
 
   it("서버 검사: 12/24 통과, 12/29 거절", () => {
-    assert.equal(validateReservationRequest(request(mini, "2026-12-24"), now, submittedAt).ok, true);
-    const late = validateReservationRequest(request(mini, "2026-12-29"), now, submittedAt);
+    assert.equal(validateReservationRequest(request(araucaria, "2026-12-24"), now, submittedAt).ok, true);
+    const late = validateReservationRequest(request(araucaria, "2026-12-29"), now, submittedAt);
     assert.equal(late.ok, false);
     if (!late.ok) assert.match(late.message, /크리스마스 식물트리.*12월 28일/);
+  });
+
+  it("품절 상품(포인세티아)은 서버에서 거절 (2026-12-23)", () => {
+    assert.equal(mini.soldOut, true);
+    const result = validateReservationRequest(request(mini, "2026-12-24"), now, submittedAt);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.message, /품절/);
   });
 });

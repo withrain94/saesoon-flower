@@ -1063,6 +1063,10 @@ export const ko = {
     ended: (month: number, day: number) => `판매가 종료되었어요. (${month}월 ${day}일 받는 예약까지 판매)`,
     /** 탭·입구 카드의 작은 표시 */
     endedBadge: "판매 종료",
+    /** 품절 상품 (data/products의 soldOut) — 사진 위 표시 / 상품 칸 안내 / 서버 */
+    soldOutBadge: "품절",
+    soldOut: "품절되었어요.",
+    soldOutServer: (item: string) => `${item}은(는) 품절되었어요. 빼고 다시 예약해 주세요.`,
     /** 고른 날짜가 판매 기간 밖일 때 상품 칸 안내 */
     blocked: (month: number, day: number) => `${month}월 ${day}일까지 받는 예약만 가능해요.`,
     /** 담은 상품이 고른 날짜에 안 될 때 (상품·날짜 칸) */

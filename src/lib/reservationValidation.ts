@@ -23,6 +23,7 @@ import { countGraduationToppers, isGraduationTopperDate } from "@/lib/graduation
 import { getPaypalAmount } from "@/lib/payment";
 import { describeMinPricePeriod, getBlockedByMinPrice, getMinPricePeriodOn } from "@/lib/minPrice";
 import { getOutOfSalePeriod, monthDayOf } from "@/lib/salePeriod";
+import { getSavedItemName } from "@/lib/selection";
 import { isSlotBookable, slotAudienceOf, type Now } from "@/lib/time";
 import { needsDeliveryAddress } from "@/lib/units";
 import type {
@@ -87,6 +88,8 @@ export function validateReservationRequest(
     const quantity = Number((rawItem as Record<string, unknown>)?.quantity);
     const product = allProducts.find((candidate) => candidate.id === productId);
     if (!product) return fail(validation.unknownProduct);
+    // 품절 상품 (2026-12-23 사용자 요청)
+    if (product.soldOut) return fail(messages[locale].salePeriod.soldOutServer(getSavedItemName({ productId: product.id, category: product.category, price: product.price }, messages[locale])));
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
       return fail(validation.quantity);
     }
