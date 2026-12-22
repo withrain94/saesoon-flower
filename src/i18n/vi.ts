@@ -277,9 +277,10 @@ export const vi: Messages = {
       ],
     },
     "doll-trio-celebrate": {
-      title: "[Kem · Vàng] Cả ba cùng đến chúc mừng!",
+      title: "[Đầy đặn, Kem · Vàng] Cả ba cùng đến chúc mừng",
       name: "Bó hoa chúc mừng bộ ba Chiikawa",
       points: [
+        "Nhiều hoa hơn và đầy đặn hơn bó hoa bộ ba 90.000 won.",
         "Chiikawa, Hachiware và Usagi cùng chúc mừng giữa những bông hoa vàng và màu kem.",
         "Gợi ý: giấy gói màu kem với hoa vàng và trắng — tươi sáng, ấm áp.",
         "Hợp cho những ngày muốn chúc mừng thật lớn như tốt nghiệp, sinh nhật hay thi đỗ.",
