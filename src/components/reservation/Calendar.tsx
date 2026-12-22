@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronIcon } from "@/components/ui/icons";
 import { useT } from "@/hooks/useLocale";
 import { getMonthGrid, monthsBetween, toDateKey } from "@/lib/date";
+import { isPublicHoliday } from "@/lib/time";
 
 export default function Calendar({
   todayKey,
@@ -100,7 +101,8 @@ function DayButton({
   const key = toDateKey(day);
   const isSelected = key === selected;
   const isToday = key === todayKey;
-  const isSunday = day.getDay() === 0;
+  /** 일요일·공휴일은 빨간 글씨 (2026-12-23 사용자 요청) */
+  const isSunday = day.getDay() === 0 || isPublicHoliday(key);
   const isSpecial = label !== undefined;
 
   const tone = isSelected

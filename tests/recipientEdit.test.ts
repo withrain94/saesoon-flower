@@ -76,6 +76,11 @@ describe("받는 분 정보 고치기 (lib/recipientEdit)", () => {
     assert.deepEqual(getRecipientEditDeadline("2026-11-30", "09:00"), { dateKey: "2026-11-29", hour: 17 }); // 월 9시
     assert.deepEqual(getRecipientEditDeadline("2026-11-30", "10:00"), { dateKey: "2026-11-30", hour: 7 });
     assert.deepEqual(getRecipientEditDeadline("2026-11-30", "15:00"), { dateKey: "2026-11-30", hour: 12 });
+    // 공휴일도 토·일처럼 그 전 마지막 평일 오후 5시 (2026-12-23 사용자 요청)
+    assert.deepEqual(getRecipientEditDeadline("2026-12-25", "15:00"), { dateKey: "2026-12-23", hour: 17 }); // 금 성탄절 (12/24도 토·일 규칙)
+    assert.deepEqual(getRecipientEditDeadline("2027-02-09", "15:00"), { dateKey: "2027-02-05", hour: 17 }); // 설 연휴 끝(화)
+    assert.deepEqual(getRecipientEditDeadline("2026-12-27", "15:00"), { dateKey: "2026-12-23", hour: 17 }); // 일, 금·목이 빨간날 규칙
+    assert.deepEqual(getRecipientEditDeadline("2027-01-01", "15:00"), { dateKey: "2026-12-31", hour: 17 }); // 신정
   });
 
   it("기한 전에는 되고, 기한이 되면·취소·전달 완료면 안 됨", () => {

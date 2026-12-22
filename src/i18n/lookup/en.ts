@@ -55,7 +55,7 @@ export const lookupEn: LookupMessages = {
     title: "Edit reservation details",
     open: "Edit reservation details",
     scope: "You can change the sender's (booker's) name and phone, and the recipient's name, phone and delivery address. For date, time, items or messages, please call us.",
-    rule: "Weekend (Sat·Sun) reservations can be edited until 5 PM Friday, reservations at 9 AM or earlier until 5 PM the day before, and all others until 3 hours before the time.",
+    rule: "Weekend (Sat·Sun) and holiday reservations can be edited until 5 PM on the last weekday before, reservations at 9 AM or earlier until 5 PM the day before, and all others until 3 hours before the time.",
     deadline: (when: string) => `You can edit until ${when}`,
     closedInfo: "The editing deadline has passed. Please call us if anything needs to change.",
     submit: "Save changes",

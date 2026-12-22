@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { specialEvents } from "@/data/events";
+import { noSameDayDates } from "@/data/reservationOptions";
+import { addDaysToKey } from "@/lib/date";
 import { isSlotBookable, toNowInTimeZone } from "@/lib/time";
 
 /** 한국 시각으로 "지금" 만들기 */
@@ -12,12 +14,30 @@ describe("예약 가능한 시간 (lib/time)", () => {
     assert.equal(isSlotBookable("15:00", "2026-11-10", at("2026-11-10T12:01")), false);
   });
 
-  it("12/24~2/20은 당일 예약 불가, 전날엔 가능 (2026-12-20 사용자 요청)", () => {
-    assert.equal(isSlotBookable("19:00", "2026-12-23", at("2026-12-23T09:30")), true);
-    assert.equal(isSlotBookable("19:00", "2026-12-24", at("2026-12-24T09:30")), false);
-    assert.equal(isSlotBookable("19:00", "2026-12-24", at("2026-12-23T16:00")), true);
-    assert.equal(isSlotBookable("19:00", "2027-02-20", at("2027-02-20T09:30")), false);
-    assert.equal(isSlotBookable("19:00", "2027-02-21", at("2027-02-21T12:30")), true);
+  it("당일 예약 불가 날짜(noSameDayDates)만 당일에 막힘, 전날엔 가능 (2026-12-23 사용자 요청)", () => {
+    for (const dateKey of noSameDayDates) {
+      assert.equal(isSlotBookable("19:00", dateKey, at(`${dateKey}T09:30`)), false, dateKey);
+      assert.equal(isSlotBookable("19:00", dateKey, at(`${addDaysToKey(dateKey, -1)}T16:00`)), true, dateKey);
+    }
+    assert.ok(noSameDayDates.includes("2026-12-30") && noSameDayDates.includes("2027-01-07"));
+    // 목록에 없는 날은 당일도 3시간 전까지 가능 (예전 기간 12/24~2/20 풀림)
+    assert.equal(isSlotBookable("19:00", "2026-12-29", at("2026-12-29T09:30")), true);
+    assert.equal(isSlotBookable("19:00", "2027-01-08", at("2027-01-08T09:30")), true);
+    assert.equal(isSlotBookable("19:00", "2027-01-07", at("2027-01-07T09:30")), false);
+  });
+
+  it("공휴일(빨간날)은 토·일처럼 낮 12시까지 막힘 (2026-12-23 사용자 요청)", () => {
+    // 12/31(목) 오후 5시 넘으면 1/1(금, 신정)은 12시까지 막히고 13시부터
+    const evening = at("2026-12-31T17:30");
+    assert.equal(isSlotBookable("12:00", "2027-01-01", evening), false);
+    assert.equal(isSlotBookable("13:00", "2027-01-01", evening), true);
+    // 공휴일 아침(9시~12시 전)에도 그날 12시까지는 막힘
+    assert.equal(isSlotBookable("12:00", "2027-01-01", at("2027-01-01T08:00")), false);
+    // 12/24(목)는 공휴일이 아니어도 토·일 규칙 (사용자 요청) — 12/23 오후 5시 넘으면 12시까지 막힘
+    assert.equal(isSlotBookable("12:00", "2026-12-24", at("2026-12-23T17:30")), false);
+    assert.equal(isSlotBookable("13:00", "2026-12-24", at("2026-12-23T17:30")), true);
+    // 평일은 그대로 9시까지만
+    assert.equal(isSlotBookable("10:00", "2027-01-05", at("2027-01-04T17:30")), true);
   });
 
   it("오늘부터 6주(42일) 뒤까지만 고를 수 있음 (토스페이먼츠 정책)", () => {

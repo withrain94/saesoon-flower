@@ -55,7 +55,7 @@ export const lookupVi: LookupMessages = {
     title: "Sửa thông tin đặt hoa",
     open: "Sửa thông tin đặt hoa",
     scope: "Có thể sửa tên, số điện thoại của người gửi (người đặt) và tên, số điện thoại, địa chỉ giao của người nhận. Ngày, giờ, sản phẩm và lời nhắn vui lòng gọi điện.",
-    rule: "Đặt hoa thứ Bảy·Chủ nhật được sửa đến trước 5 giờ chiều thứ Sáu, đặt hoa lúc 9 giờ sáng hoặc sớm hơn được sửa đến trước 5 giờ chiều hôm trước, còn lại được sửa đến 3 tiếng trước giờ nhận.",
+    rule: "Đặt hoa thứ Bảy·Chủ nhật·ngày lễ được sửa đến trước 5 giờ chiều ngày làm việc liền trước, đặt hoa lúc 9 giờ sáng hoặc sớm hơn được sửa đến trước 5 giờ chiều hôm trước, còn lại được sửa đến 3 tiếng trước giờ nhận.",
     deadline: (when: string) => `Có thể sửa đến trước ${when}`,
     closedInfo: "Đã quá hạn sửa. Nếu cần thay đổi, vui lòng gọi điện.",
     submit: "Lưu thay đổi",

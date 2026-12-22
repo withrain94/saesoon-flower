@@ -546,9 +546,9 @@ export const ko = {
     headingDate: "날짜",
     headingTime: "시간을 선택해 주세요",
     sameDayRule: `당일 예약은 받으실 시간 ${SAME_DAY_LEAD_HOURS}시간 전까지 가능해요.`,
-    closeRule: `오후 ${ORDER_CLOSE_HOUR - 12}시가 되면 다음날 오전 ${ORDER_OPEN_HOUR}시까지는 예약할 수 없어요 (토·일은 낮 12시까지).`,
+    closeRule: `오후 ${ORDER_CLOSE_HOUR - 12}시가 되면 다음날 오전 ${ORDER_OPEN_HOUR}시까지는 예약할 수 없어요 (토·일·공휴일은 낮 12시까지).`,
     /** 당일 예약 불가 기간 안내 (2026-12-20 사용자 요청) — 월·일 숫자 */
-    noSameDay: (m1: number, d1: number, m2: number, d2: number) => `${m1}월 ${d1}일 ~ ${m2}월 ${d2}일에 받으시는 꽃은 당일 예약이 안 돼요. 전날까지 예약해 주세요.`,
+    noSameDay: (dates: string) => `${dates}에 받으시는 꽃은 당일 예약이 안 돼요. 전날까지 예약해 주세요.`,
     errorDate: "받으실 날짜를 선택해 주세요.",
     errorTime: "받으실 시간을 선택해 주세요.",
     /** 인재개발원 행사 날 — "행사 꽃인가요?"에 답하기 전 (2026-12-15 사용자 요청: 일반 손님이 8시만 보여 헤맴) */

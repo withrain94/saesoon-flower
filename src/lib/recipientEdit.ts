@@ -8,9 +8,9 @@ import {
 } from "@/data/reservationOptions";
 import { ko } from "@/i18n/ko";
 import { describeDeliveryMessage, describeDeliveryName, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
-import { addDaysToKey, parseDateKey } from "@/lib/date";
+import { addDaysToKey } from "@/lib/date";
 import { formatReceiptNumber } from "@/lib/format";
-import { getSlotHour, type Now } from "@/lib/time";
+import { getSlotHour, isRedDay, type Now } from "@/lib/time";
 import { needsDeliveryAddress } from "@/lib/units";
 import type { MessageType, OrchidDelivery, ReservationDelivery, ReservationRequest, ReservationStatus } from "@/types/reservation";
 
@@ -20,7 +20,7 @@ import type { MessageType, OrchidDelivery, ReservationDelivery, ReservationReque
  * 화면(components/lookup)과 서버 함수(server/actions/lookup)가 같이 씀. 날짜·시간·상품·금액·메시지는 고칠 수 없음.
  *
  * 고칠 수 있는 기한 (사용자 결정):
- * - 토·일 예약 → 그 전 금요일 오후 5시 전까지
+ * - 토·일·공휴일 예약 → 그 전 마지막 평일 오후 5시 전까지 (토·일은 금요일, 2026-12-23 사용자 요청으로 공휴일도)
  * - 오전 9시 이전(9시 포함) 예약 → 전날 오후 5시 전까지
  * - 그 외 → 예약 시간 3시간 전까지 (2026-12-20 사용자 요청으로 2 → 3, 당일 예약 기한과 같게)
  */
@@ -32,8 +32,11 @@ const LEAD_HOURS = 3;
 
 /** 고칠 수 있는 마지막 시각 (한국 시각) — 이 시각 "전"까지 */
 export function getRecipientEditDeadline(dateKey: string, slot: string): { dateKey: string; hour: number } {
-  const day = parseDateKey(dateKey).getDay();
-  if (day === 6 || day === 0) return { dateKey: addDaysToKey(dateKey, day === 6 ? -1 : -2), hour: CLOSE_HOUR };
+  if (isRedDay(dateKey)) {
+    let before = addDaysToKey(dateKey, -1);
+    while (isRedDay(before)) before = addDaysToKey(before, -1);
+    return { dateKey: before, hour: CLOSE_HOUR };
+  }
   const hour = getSlotHour(slot);
   if (hour <= EARLY_LAST_HOUR) return { dateKey: addDaysToKey(dateKey, -1), hour: CLOSE_HOUR };
   return { dateKey, hour: hour - LEAD_HOURS };
