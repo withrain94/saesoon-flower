@@ -552,6 +552,15 @@ export const en: Messages = {
     ordererPhone: "Your phone number",
     phonePlaceholder: "010-0000-0000 or +1 000 000 0000",
     phoneTitle: "Please check the phone number. (e.g. 010-1234-5678 or +1 415 555 0100)",
+    prefilled: "Filled in from your last booking. Please edit if it's different.",
+    prefilledForget: "Clear",
+  },
+
+  draft: {
+    title: "You have an unfinished booking",
+    body: "You can pick up right where you left off.",
+    resume: "Continue",
+    discard: "Start over",
   },
 
   chocolate: {

@@ -1,6 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useT } from "@/hooks/useLocale";
 import { useNow } from "@/hooks/useNow";
+import { removeStoredText, useStoredText, writeStoredText } from "@/hooks/useStoredText";
+import {
+  DRAFT_STORAGE_KEY,
+  ORDERER_STORAGE_KEY,
+  parseDraft,
+  parseOrdererMemory,
+  withBookableSchedule,
+  type ReservationDraft,
+} from "@/lib/reservationDraft";
 import { buildReservationRequest } from "@/lib/reservationRequest";
 import {
   emptySelection,
@@ -71,7 +80,15 @@ export function useReservation(tossReview = false) {
   /** 상품 1개 단위(OrderUnit.key)별 받는 분·메시지 */
   const [unitDetails, setUnitDetails] = useState<Record<string, UnitDetail>>({});
   /** 예약자 성함·연락처 — 받는 분 "예약자와 같음"에 바로 반영되도록 상태로 둠 */
-  const [orderer, setOrdererState] = useState<OrdererContact>({ name: "", phone: "" });
+  const [ordererState, setOrdererState] = useState<OrdererContact>({ name: "", phone: "" });
+  /** 손님이 예약자 칸을 직접 고쳤거나 작성하던 예약을 불러왔으면 true — 그 전엔 지난 예약 정보로 미리 채움 */
+  const [ordererTouched, setOrdererTouched] = useState(false);
+  /** 지난 예약 때 적은 성함·연락처 (이 휴대폰에만 저장, 2026-12-23 천안 새순 사이트 장점) */
+  const savedOrderer = parseOrdererMemory(useStoredText(ORDERER_STORAGE_KEY));
+  const orderer = ordererTouched ? ordererState : (savedOrderer ?? ordererState);
+  /** 작성하던 예약 이어서 하기 — 이어서 하기·새로 시작을 고르거나 새로 담기 시작하면 true (더 안 물어봄) */
+  const [draftDecided, setDraftDecided] = useState(false);
+  const storedDraft = useStoredText(DRAFT_STORAGE_KEY);
   /** 받는 방법 — 매장 픽업 / 배송 */
   const [receiveMethod, setReceiveMethod] = useState<ReceiveMethod>(receiveMethods[0]);
   /** 특별한 날 고른 경우 "승진식 꽃인가요?" 답 (null = 아직 안 고름) — true일 때만 토퍼 칸 */
@@ -97,10 +114,60 @@ export function useReservation(tossReview = false) {
   const units = resolveUnits(getOrderUnits(selection), unitDetails, forEvent ? selection.date : null, orderer);
 
   function setOrderer(patch: Partial<OrdererContact>) {
-    setOrdererState((current) => ({ ...current, ...patch }));
+    if (ordererTouched) {
+      setOrdererState((current) => ({ ...current, ...patch }));
+    } else {
+      setOrdererState({ ...orderer, ...patch });
+      setOrdererTouched(true);
+    }
   }
 
+  /** 미리 채운 지난 예약 정보 지우기 (다른 사람 이름으로 예약할 때) */
+  function forgetSavedOrderer() {
+    removeStoredText(ORDERER_STORAGE_KEY);
+    setOrdererState({ name: "", phone: "" });
+    setOrdererTouched(true);
+  }
+
+  const isSelectionEmpty =
+    Object.keys(selection.quantities).length === 0 && Object.keys(selection.chocolates).length === 0;
+  /** 첫 화면 "작성하던 예약이 있어요" — 아직 아무것도 안 담았을 때만 */
+  const draftOffer = !draftDecided && isSelectionEmpty && now !== null ? parseDraft(storedDraft, now) : null;
+
+  function resumeDraft(draft: ReservationDraft) {
+    setDraftDecided(true);
+    setSelection(now ? withBookableSchedule(draft, now) : { ...draft.selection, date: null, time: null });
+    setUnitDetails(draft.unitDetails);
+    setOrdererState(draft.orderer.name || draft.orderer.phone ? draft.orderer : orderer);
+    setOrdererTouched(true);
+    setReceiveMethod(draft.receiveMethod);
+    setForEvent(draft.forEvent);
+    setGraduationTopper(draft.graduationTopper);
+  }
+
+  function discardDraft() {
+    setDraftDecided(true);
+    removeStoredText(DRAFT_STORAGE_KEY);
+  }
+
+  // 담은 꽃이 있으면 작성 중인 내용을 이 휴대폰에 저장 — 창을 닫았다가 다시 와도 이어서 (예약이 끝나면 지움)
+  useEffect(() => {
+    if (reservation !== null || Object.keys(selection.quantities).length === 0) return;
+    const draft: ReservationDraft = {
+      v: 1,
+      savedOn: toNowInTimeZone(new Date()).dateKey,
+      selection,
+      unitDetails,
+      orderer: ordererTouched ? ordererState : { name: "", phone: "" },
+      receiveMethod,
+      forEvent,
+      graduationTopper,
+    };
+    writeStoredText(DRAFT_STORAGE_KEY, JSON.stringify(draft), { notify: false });
+  }, [reservation, selection, unitDetails, ordererTouched, ordererState, receiveMethod, forEvent, graduationTopper]);
+
   function setQuantity(productId: string, quantity: number) {
+    setDraftDecided(true);
     setSelection((current) => ({
       ...current,
       quantities: withQuantity(current.quantities, productId, quantity),
@@ -109,6 +176,7 @@ export function useReservation(tossReview = false) {
 
   /** 초콜릿 수량 — 꽃과 달리 받는 분·메시지 칸을 만들지 않음 */
   function setChocolateQuantity(chocolateId: string, quantity: number) {
+    setDraftDecided(true);
     setSelection((current) => ({
       ...current,
       chocolates: withChocolateQuantity(current.chocolates, chocolateId, quantity),
@@ -218,6 +286,13 @@ export function useReservation(tossReview = false) {
         return;
       }
       setReservation({ id: result.id, request: result.request, paymentDeadline: result.paymentDeadline });
+      // 예약 끝 — 작성하던 내용은 지우고, 다음 예약 때 성함·연락처를 미리 채우도록 기억
+      removeStoredText(DRAFT_STORAGE_KEY);
+      writeStoredText(
+        ORDERER_STORAGE_KEY,
+        JSON.stringify({ name: result.request.ordererName, phone: result.request.ordererPhone }),
+        { notify: false },
+      );
       scrollToSection(SECTION.reserve);
       if (result.toss) {
         rememberPendingPayment({ reservationId: result.id, phone: result.request.ordererPhone });
@@ -285,5 +360,11 @@ export function useReservation(tossReview = false) {
     submitError,
     submit,
     checkSelectionFirst,
+    /** 지난 예약 정보로 미리 채운 상태인지 (예약자 칸 아래 안내 + 지우기) */
+    ordererPrefilled: !ordererTouched && savedOrderer !== null,
+    forgetSavedOrderer,
+    draftOffer,
+    resumeDraft,
+    discardDraft,
   };
 }

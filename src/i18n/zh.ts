@@ -506,6 +506,15 @@ export const zh: Messages = {
     ordererPhone: "预约人电话",
     phonePlaceholder: "010-0000-0000 或 +86 000 0000 0000",
     phoneTitle: "请确认电话号码。（例：010-1234-5678 / +86 138 0000 0000）",
+    prefilled: "已用上次预约的信息填写，如有不同请修改。",
+    prefilledForget: "清除",
+  },
+
+  draft: {
+    title: "您有未完成的预约",
+    body: "可以按原来填写的内容继续。",
+    resume: "继续填写",
+    discard: "重新开始",
   },
 
   chocolate: {

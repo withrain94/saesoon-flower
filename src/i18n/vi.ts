@@ -544,6 +544,15 @@ export const vi: Messages = {
     ordererPhone: "Số điện thoại người đặt",
     phonePlaceholder: "010-0000-0000 hoặc +84 00 000 0000",
     phoneTitle: "Vui lòng kiểm tra số điện thoại. (VD: 010-1234-5678 / +84 90 123 4567)",
+    prefilled: "Đã điền sẵn theo lần đặt trước. Vui lòng sửa nếu khác.",
+    prefilledForget: "Xóa",
+  },
+
+  draft: {
+    title: "Bạn có đơn đặt đang làm dở",
+    body: "Bạn có thể tiếp tục với nội dung đã chọn.",
+    resume: "Tiếp tục",
+    discard: "Làm lại từ đầu",
   },
 
   chocolate: {

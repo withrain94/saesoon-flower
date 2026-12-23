@@ -546,6 +546,15 @@ export const ja: Messages = {
     ordererPhone: "予約者の電話番号",
     phonePlaceholder: "010-0000-0000 または +81 00 0000 0000",
     phoneTitle: "電話番号をご確認ください。（例: 010-1234-5678 / +81 90 1234 5678）",
+    prefilled: "前回のご予約情報を入力しました。違う場合は修正してください。",
+    prefilledForget: "消す",
+  },
+
+  draft: {
+    title: "入力途中のご予約があります",
+    body: "入力した内容のまま続けられます。",
+    resume: "続ける",
+    discard: "最初から",
   },
 
   chocolate: {

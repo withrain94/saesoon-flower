@@ -572,6 +572,17 @@ export const ko = {
     ordererPhone: "예약자 연락처",
     phonePlaceholder: "010-0000-0000",
     phoneTitle: "연락처를 다시 확인해 주세요. (예: 010-1234-5678)",
+    /** 지난 예약 정보로 미리 채움 (이 휴대폰에만 저장) */
+    prefilled: "지난 예약 정보로 미리 채웠어요. 다르면 고쳐 주세요.",
+    prefilledForget: "지우기",
+  },
+
+  /** 작성하던 예약 이어서 하기 (이 휴대폰에만 저장, 3일 보관) */
+  draft: {
+    title: "작성하던 예약이 있어요",
+    body: "담아 두신 내용 그대로 이어서 할 수 있어요.",
+    resume: "이어서 하기",
+    discard: "새로 시작",
   },
 
   /** 신청서 "초콜릿 추가" — 종류·금액은 data/chocolates.ts */

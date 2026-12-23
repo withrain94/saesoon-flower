@@ -11,6 +11,7 @@ import CategoryEntry from "./CategoryEntry";
 import ChocolateField from "./ChocolateField";
 import ChocolatePrompt from "./ChocolatePrompt";
 import DateTimeSection from "./DateTimeSection";
+import DraftResumeCard from "./DraftResumeCard";
 import NaverBookingBanner from "./NaverBookingBanner";
 import NaverOnlyBookingLinks from "./NaverOnlyBookingLinks";
 import ProductSection from "./ProductSection";
@@ -57,6 +58,11 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
     submitError,
     submit,
     checkSelectionFirst,
+    ordererPrefilled,
+    forgetSavedOrderer,
+    draftOffer,
+    resumeDraft,
+    discardDraft,
   } = useReservation(tossReview);
   const [categoryId, setCategoryId] = useState<ProductCategoryId>(productCategories[0].id);
 
@@ -86,6 +92,16 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
 
   return (
     <>
+      {reservation === null && draftOffer && (
+        <DraftResumeCard
+          draft={draftOffer}
+          onResume={() => {
+            resumeDraft(draftOffer);
+            scrollToSection(SECTION.reserve);
+          }}
+          onDiscard={discardDraft}
+        />
+      )}
       <SpecialEventBanner now={now} onBook={bookEvent} onOtherDate={bookOtherDate} />
       {reservation === null && <BookingSteps />}
       <CategoryEntry countByCategory={summary.countByCategory} onSelect={openCategory} now={now} />
@@ -134,6 +150,8 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
         unitActions={unitActions}
         orderer={orderer}
         onOrdererChange={setOrderer}
+        ordererPrefilled={ordererPrefilled}
+        onForgetOrderer={forgetSavedOrderer}
         receiveMethod={receiveMethod}
         onReceiveMethodChange={setReceiveMethod}
         event={selection.date ? (getEventOn(selection.date) ?? null) : null}

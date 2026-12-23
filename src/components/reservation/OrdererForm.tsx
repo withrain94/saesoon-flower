@@ -31,6 +31,8 @@ export default function OrdererForm({
   unitActions,
   orderer,
   onOrdererChange,
+  ordererPrefilled = false,
+  onForgetOrderer,
   receiveMethod,
   onReceiveMethodChange,
   event,
@@ -46,6 +48,9 @@ export default function OrdererForm({
   unitActions: UnitActions;
   orderer: OrdererContact;
   onOrdererChange: (patch: Partial<OrdererContact>) => void;
+  /** 지난 예약 정보로 미리 채웠는지 — 연락처 칸 아래 안내 + [지우기] */
+  ordererPrefilled?: boolean;
+  onForgetOrderer?: () => void;
   receiveMethod: ReceiveMethod;
   onReceiveMethodChange: (value: ReceiveMethod) => void;
   /** 받는 날이 특별한 날이면 그 행사 (아니면 null) */
@@ -106,6 +111,16 @@ export default function OrdererForm({
           placeholder={t.reserve.phonePlaceholder}
           className={inputClassName}
         />
+        {ordererPrefilled && (
+          <p className="mt-1.5 flex items-center gap-2 text-[12.5px] text-sub">
+            <span>{t.reserve.prefilled}</span>
+            {onForgetOrderer && (
+              <button type="button" onClick={onForgetOrderer} className="shrink-0 font-semibold text-brand-dark underline">
+                {t.reserve.prefilledForget}
+              </button>
+            )}
+          </p>
+        )}
       </Field>
 
       {needsColorChoice(summary.items) && <ColorField />}

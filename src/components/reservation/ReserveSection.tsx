@@ -17,6 +17,8 @@ export default function ReserveSection({
   unitActions,
   orderer,
   onOrdererChange,
+  ordererPrefilled = false,
+  onForgetOrderer,
   receiveMethod,
   onReceiveMethodChange,
   event,
@@ -34,6 +36,9 @@ export default function ReserveSection({
   unitActions: UnitActions;
   orderer: OrdererContact;
   onOrdererChange: (patch: Partial<OrdererContact>) => void;
+  /** 지난 예약 정보로 미리 채웠는지 */
+  ordererPrefilled?: boolean;
+  onForgetOrderer?: () => void;
   receiveMethod: ReceiveMethod;
   onReceiveMethodChange: (value: ReceiveMethod) => void;
   event: SpecialEvent | null;
@@ -62,6 +67,8 @@ export default function ReserveSection({
           unitActions={unitActions}
           orderer={orderer}
           onOrdererChange={onOrdererChange}
+          ordererPrefilled={ordererPrefilled}
+          onForgetOrderer={onForgetOrderer}
           receiveMethod={receiveMethod}
           onReceiveMethodChange={onReceiveMethodChange}
           event={event}
