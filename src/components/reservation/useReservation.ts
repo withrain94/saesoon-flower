@@ -168,6 +168,30 @@ export function useReservation(tossReview = false) {
       }),
   };
 
+  /** 상품·날짜·시간에 빠진 게 있으면 그 칸으로 보내고 true */
+  function stopForSelectionIssue(submitNow: ReturnType<typeof toNowInTimeZone>) {
+    const issue = getSelectionIssue(selection, submitNow, forEvent);
+    if (!issue) return false;
+    if (selection.date && !isScheduleBookable(selection, submitNow, forEvent)) {
+      const dateStillOpen = hasBookableSlot(selection.date, submitNow, "any");
+      setSchedule({ date: dateStillOpen ? selection.date : null, time: null });
+    }
+    setShowErrors(true);
+    scrollToSection(issueSection[issue]);
+    return true;
+  }
+
+  /**
+   * [예약하기]를 누른 순간, 브라우저의 신청서 검사(성함 칸 "입력란을 작성하세요")보다 먼저
+   * 상품·날짜·시간을 확인 — 날짜를 안 골랐는데 맨 아래 성함 칸으로 가 버리던 문제 (2026-12-23)
+   * true면 신청서 제출을 멈춤
+   */
+  function checkSelectionFirst() {
+    if (submitting) return false;
+    setSubmitError(null);
+    return stopForSelectionIssue(toNowInTimeZone(new Date()));
+  }
+
   /** 신청서 기본 검증(필수 입력·형식) 통과 후 호출 → 서버에서 다시 검사하고 저장 */
   async function submit(formData: FormData) {
     if (submitting) return;
@@ -176,17 +200,7 @@ export function useReservation(tossReview = false) {
     // 제출 순간의 시각으로 다시 확인 (페이지를 오래 열어둔 경우 대비)
     const submittedAt = new Date();
     const submitNow = toNowInTimeZone(submittedAt);
-    const issue = getSelectionIssue(selection, submitNow, forEvent);
-
-    if (issue) {
-      if (selection.date && !isScheduleBookable(selection, submitNow, forEvent)) {
-        const dateStillOpen = hasBookableSlot(selection.date, submitNow, "any");
-        setSchedule({ date: dateStillOpen ? selection.date : null, time: null });
-      }
-      setShowErrors(true);
-      scrollToSection(issueSection[issue]);
-      return;
-    }
+    if (stopForSelectionIssue(submitNow)) return;
 
     // 초콜릿을 하나도 안 담았으면 한 번만 물어보고 멈춤 ("이대로 예약"을 누르면 다시 이 함수로 돌아옴)
     if (!chocolateAsked && !hasChocolate(selection)) {
@@ -270,5 +284,6 @@ export function useReservation(tossReview = false) {
     submitting,
     submitError,
     submit,
+    checkSelectionFirst,
   };
 }

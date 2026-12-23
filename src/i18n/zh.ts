@@ -638,6 +638,7 @@ export const zh: Messages = {
     messageTitle: "留言",
     sameMessage: (categoryName) => `与上一个${categoryName}留言相同`,
     describeEmpty: "未填写（预约人自取）",
+    copiedEmptyDelivery: "请先填写上一件商品的收花人",
   },
 
   topper: {

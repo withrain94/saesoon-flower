@@ -389,7 +389,7 @@ const events: Record<EventKind, EventCopy> = {
     ],
   },
   christmasEve: {
-    calendarLabel: "크리스마스이브",
+    calendarLabel: "이브",
     shortTitle: () => "크리스마스이브",
     title: () => "12월 24일 크리스마스이브",
     highlights: [
@@ -399,7 +399,7 @@ const events: Record<EventKind, EventCopy> = {
     ],
   },
   christmas: {
-    calendarLabel: "크리스마스",
+    calendarLabel: "성탄절",
     shortTitle: () => "크리스마스",
     title: () => "12월 25일 크리스마스",
     highlights: [
@@ -712,6 +712,8 @@ export const ko = {
     messageTitle: "메시지",
     sameMessage: (categoryName: string) => `앞 ${categoryName} 메시지와 같음`,
     describeEmpty: "입력 안 함 (예약자가 픽업)",
+    /** 배송 + "앞 상품과 같음"인데 앞 칸이 비었을 때 (예전엔 "예약자가 픽업"으로 보여 헷갈림) */
+    copiedEmptyDelivery: "앞 상품 받는 분 칸을 먼저 적어주세요",
   },
 
   /** 특별한 날 무료 토퍼 — 제목·안내·예 버튼은 행사 종류마다 events[kind] */

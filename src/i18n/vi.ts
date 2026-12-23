@@ -425,7 +425,7 @@ export const vi: Messages = {
       ],
     },
     christmasEve: {
-      calendarLabel: "Đêm Giáng sinh",
+      calendarLabel: "Đêm Noel",
       shortTitle: () => "Đêm Giáng sinh",
       title: () => "Đêm Giáng sinh 24 tháng 12",
       highlights: [
@@ -435,7 +435,7 @@ export const vi: Messages = {
       ],
     },
     christmas: {
-      calendarLabel: "Giáng sinh",
+      calendarLabel: "Noel",
       shortTitle: () => "Giáng sinh",
       title: () => "Giáng sinh 25 tháng 12",
       highlights: [
@@ -677,6 +677,7 @@ export const vi: Messages = {
     messageTitle: "Lời nhắn",
     sameMessage: (categoryName) => `Giống lời nhắn ${categoryName.toLowerCase()} trước`,
     describeEmpty: "Chưa nhập (người đặt tự nhận)",
+    copiedEmptyDelivery: "Vui lòng điền người nhận ở sản phẩm phía trên trước",
   },
 
   topper: {

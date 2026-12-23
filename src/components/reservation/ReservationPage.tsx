@@ -56,6 +56,7 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
     submitting,
     submitError,
     submit,
+    checkSelectionFirst,
   } = useReservation(tossReview);
   const [categoryId, setCategoryId] = useState<ProductCategoryId>(productCategories[0].id);
 
@@ -143,7 +144,7 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
         tossEnabled={tossEnabled}
         tossTestMode={tossReview}
       />
-      {reservation === null && <SubmitBar summary={summary} submitting={submitting} error={submitError} />}
+      {reservation === null && <SubmitBar summary={summary} submitting={submitting} error={submitError} onBeforeSubmit={checkSelectionFirst} />}
       <ChocolatePrompt
         open={chocolatePromptOpen}
         summary={summary}

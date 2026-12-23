@@ -55,6 +55,12 @@ const range = (prefix: string, count: number, ext = "jpg") =>
 
 type ProductSeed<P extends number> = Omit<Product, "id" | "category" | "price"> & { price: P };
 
+/** "○○원부터" 금액 — 품절 상품은 빼고 (전부 품절이면 전체에서) */
+function lowestPrice(seeds: { price: number; soldOut?: boolean }[]) {
+  const onSale = seeds.filter((seed) => !seed.soldOut);
+  return Math.min(...(onSale.length > 0 ? onSale : seeds).map((seed) => seed.price));
+}
+
 /** id를 "종류-금액" 글자 그대로의 타입으로 만들어, 언어 파일에서 빠진 상품 문구를 타입 오류로 잡음 */
 function defineCategory<const C extends ProductCategoryId, const P extends number>(
   info: CategoryInfo<C>,
@@ -62,7 +68,7 @@ function defineCategory<const C extends ProductCategoryId, const P extends numbe
 ) {
   return {
     ...info,
-    startingPrice: Math.min(...seeds.map((seed) => seed.price)),
+    startingPrice: lowestPrice(seeds),
     products: seeds.map((seed) => ({
       ...seed,
       id: `${info.id}-${seed.price}` as `${C}-${P}`,
@@ -320,7 +326,7 @@ function defineKeyedCategory<const C extends ProductCategoryId, const K extends 
 ) {
   return {
     ...info,
-    startingPrice: Math.min(...seeds.map((seed) => seed.price)),
+    startingPrice: lowestPrice(seeds),
     products: seeds.map(({ key, ...seed }) => ({
       ...seed,
       id: `${info.id}-${key}` as `${C}-${K}`,

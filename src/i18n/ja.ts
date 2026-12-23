@@ -427,7 +427,7 @@ export const ja: Messages = {
       ],
     },
     christmasEve: {
-      calendarLabel: "クリスマスイブ",
+      calendarLabel: "イブ",
       shortTitle: () => "クリスマスイブ",
       title: () => "12月24日 クリスマスイブ",
       highlights: [
@@ -437,7 +437,7 @@ export const ja: Messages = {
       ],
     },
     christmas: {
-      calendarLabel: "クリスマス",
+      calendarLabel: "X'mas",
       shortTitle: () => "クリスマス",
       title: () => "12月25日 クリスマス",
       highlights: [
@@ -678,6 +678,7 @@ export const ja: Messages = {
     messageTitle: "メッセージ",
     sameMessage: (categoryName) => `前の${categoryName}と同じメッセージ`,
     describeEmpty: "未入力（予約者が受け取り）",
+    copiedEmptyDelivery: "先に前の商品の受取人を入力してください",
   },
 
   topper: {

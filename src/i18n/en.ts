@@ -433,7 +433,7 @@ export const en: Messages = {
       ],
     },
     christmasEve: {
-      calendarLabel: "Christmas Eve",
+      calendarLabel: "Xmas Eve",
       shortTitle: () => "Christmas Eve",
       title: () => "Christmas Eve, December 24",
       highlights: [
@@ -443,7 +443,7 @@ export const en: Messages = {
       ],
     },
     christmas: {
-      calendarLabel: "Christmas",
+      calendarLabel: "Xmas",
       shortTitle: () => "Christmas",
       title: () => "Christmas Day, December 25",
       highlights: [
@@ -686,6 +686,7 @@ export const en: Messages = {
     messageTitle: "Message",
     sameMessage: (categoryName) => `Same message as previous ${categoryName.toLowerCase()}`,
     describeEmpty: "Not entered (you'll pick it up)",
+    copiedEmptyDelivery: "Please fill in the recipient above first",
   },
 
   topper: {

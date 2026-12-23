@@ -52,5 +52,7 @@ export function getEventDeadline(event: SpecialEvent): Date | null {
 
 /** Date → "10월 7일(수) 오후 5시" (언어별) */
 export function formatDeadline(date: Date, t: Messages = ko) {
-  return t.format.deadline(formatDateLong(toDateKey(date), t), date.getHours(), date.getMinutes());
+  // 마감 = 마지막 예약 가능한 순간 다음 분이라 "오후 4시 1분 전까지"처럼 어색함 → 1분은 떼고 "오후 4시 전까지"
+  const minute = date.getMinutes() === 1 ? 0 : date.getMinutes();
+  return t.format.deadline(formatDateLong(toDateKey(date), t), date.getHours(), minute);
 }

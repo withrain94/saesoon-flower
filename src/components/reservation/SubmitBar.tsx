@@ -8,12 +8,15 @@ export default function SubmitBar({
   summary,
   submitting,
   error,
+  onBeforeSubmit,
 }: {
   summary: SelectionSummary;
   /** 저장 중 — 버튼을 막고 안내 */
   submitting: boolean;
   /** 저장 실패 안내 */
   error: string | null;
+  /** 누른 순간 상품·날짜·시간부터 확인 — true면 신청서 제출(브라우저 입력 검사 포함)을 멈춤 */
+  onBeforeSubmit?: () => boolean;
 }) {
   const t = useT();
   const { countByCategory, totalQuantity, totalPrice, scheduleLabel } = summary;
@@ -46,6 +49,9 @@ export default function SubmitBar({
           type="submit"
           form={RESERVATION_FORM_ID}
           disabled={submitting}
+          onClick={(event) => {
+            if (onBeforeSubmit?.()) event.preventDefault();
+          }}
           aria-busy={submitting}
           className="h-[52px] w-full rounded-xl bg-brand text-[17px] font-bold text-white transition hover:bg-brand-dark active:scale-[0.99] disabled:cursor-wait disabled:opacity-70"
         >

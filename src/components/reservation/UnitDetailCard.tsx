@@ -81,7 +81,11 @@ export default function UnitDetailCard({
           </div>
         </div>
         {recipientCopied ? (
-          <CopiedValue>{describeRecipient(recipient, t, withAddress)}</CopiedValue>
+          <CopiedValue>
+            {withAddress && !recipient.name && !recipient.phone && !recipient.address.trim()
+              ? t.recipient.copiedEmptyDelivery
+              : describeRecipient(recipient, t, withAddress)}
+          </CopiedValue>
         ) : (
           <div className="mt-2 grid gap-2">
             {recipientFromOrderer ? (

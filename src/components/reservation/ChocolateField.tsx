@@ -110,15 +110,17 @@ function AddOnList({
             <div className="min-w-0 flex-1">
               <p className="text-[14.5px] font-bold leading-snug text-ink">{copy.name}</p>
               {copy.note && <p className="mt-0.5 text-[12.5px] leading-snug text-sub">{copy.note}</p>}
-              <p className="mt-1 text-[14px] font-bold text-ink">{t.format.price(chocolate.price)}</p>
+              {/* 휴대폰에서 이름이 한 글자씩 줄바꿈되지 않게 금액·수량은 글 아래 한 줄로 (2026-12-23) */}
+              <div className="mt-1.5 flex items-center justify-between gap-2">
+                <p className="text-[14px] font-bold text-ink">{t.format.price(chocolate.price)}</p>
+                <QuantityStepper
+                  value={quantity}
+                  max={MAX_CHOCOLATE_QUANTITY}
+                  label={copy.name}
+                  onChange={(next) => onChange(chocolate.id, next)}
+                />
+              </div>
             </div>
-
-            <QuantityStepper
-              value={quantity}
-              max={MAX_CHOCOLATE_QUANTITY}
-              label={copy.name}
-              onChange={(next) => onChange(chocolate.id, next)}
-            />
           </li>
         );
       })}
