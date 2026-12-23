@@ -29,7 +29,7 @@ export default function Hero({ bookHref, storeHref }: { bookHref: string; storeH
       <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/25 to-hero-shade/95" />
       <div className="relative px-6 pb-12 pt-24 text-white">
         <p className="text-[13.5px] font-semibold text-white/90">{s.hero.eyebrow}</p>
-        <h1 className="mt-1.5 text-[28px] font-extrabold leading-tight">{t.hero.title(getCategoryNames(t))}</h1>
+        <h1 className="mt-1.5 text-[22px] font-extrabold leading-snug sm:text-[26px]">{t.hero.title(getCategoryNames(t))}</h1>
         <p className="mt-2 text-[14.5px] text-white/90">{t.shop.tagline}</p>
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {s.hero.badges.map((badge) => (
