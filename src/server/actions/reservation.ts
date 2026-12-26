@@ -36,8 +36,10 @@ export async function submitReservation(input: unknown): Promise<SubmitReservati
   const toss = getTossEnv();
   const result = validateReservationRequest(input, toNowInTimeZone(submittedAt), submittedAt, {
     // 시험 키(토스 심사 중)는 심사용 주소에서 보낸 신청에만 켬 — 일반 손님이 돈이 안 나가는 시험 결제를 하지 않게
-    // TOSS_CHECKOUT_PAUSED면 새 예약은 예전 방식 (2026-12-26 가상계좌 오류로 잠시 끔)
-    tossEnabled: !TOSS_CHECKOUT_PAUSED && toss !== null && (!toss.testMode || (input as { tossReview?: unknown } | null)?.tossReview === true),
+    // TOSS_CHECKOUT_PAUSED면 일반 손님은 예전 방식, ?toss=test 주소에서만 켬 (2026-12-26 라이브 키 확인용 — 사장님 소액 시험)
+    tossEnabled:
+      toss !== null &&
+      ((!toss.testMode && !TOSS_CHECKOUT_PAUSED) || (input as { tossReview?: unknown } | null)?.tossReview === true),
   });
   if (!result.ok) return result;
 

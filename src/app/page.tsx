@@ -69,7 +69,7 @@ export default async function Home() {
           <Hero bookHref={bookHref} storeHref={`#${STORE_INFO_ID}`} />
           <div className="relative -mt-6 rounded-t-[28px] bg-white pt-3">
             <StoreQuickInfo />
-            <ReservationPage tossMode={!toss || TOSS_CHECKOUT_PAUSED ? "off" : toss.testMode ? "test" : "live"} />
+            <ReservationPage tossMode={!toss ? "off" : toss.testMode || TOSS_CHECKOUT_PAUSED ? "test" : "live"} />
           </div>
           <StoreInfoSections bookHref={bookHref} />
         </main>
