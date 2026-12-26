@@ -3,6 +3,7 @@
 import { after } from "next/server";
 import { DEFAULT_LOCALE, isLocale, messages } from "@/i18n";
 import { isAutoCancelTarget, paymentDeadline } from "@/lib/autoCancel";
+import { TOSS_CHECKOUT_PAUSED } from "@/data/reservationOptions";
 import { validateReservationRequest } from "@/lib/reservationValidation";
 import { toNowInTimeZone } from "@/lib/time";
 import { buildTossCheckout, readyPaymentRecord, toTossOrderId, type TossCheckout } from "@/lib/tossPayment";
@@ -35,7 +36,8 @@ export async function submitReservation(input: unknown): Promise<SubmitReservati
   const toss = getTossEnv();
   const result = validateReservationRequest(input, toNowInTimeZone(submittedAt), submittedAt, {
     // 시험 키(토스 심사 중)는 심사용 주소에서 보낸 신청에만 켬 — 일반 손님이 돈이 안 나가는 시험 결제를 하지 않게
-    tossEnabled: toss !== null && (!toss.testMode || (input as { tossReview?: unknown } | null)?.tossReview === true),
+    // TOSS_CHECKOUT_PAUSED면 새 예약은 예전 방식 (2026-12-26 가상계좌 오류로 잠시 끔)
+    tossEnabled: !TOSS_CHECKOUT_PAUSED && toss !== null && (!toss.testMode || (input as { tossReview?: unknown } | null)?.tossReview === true),
   });
   if (!result.ok) return result;
 

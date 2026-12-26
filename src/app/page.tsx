@@ -9,6 +9,7 @@ import { SECTION } from "@/components/reservation/sections";
 import { PhotoOverridesProvider } from "@/hooks/usePhotos";
 import type { Metadata } from "next";
 import { bookingSiteUrl, searchInfo, shop, storeContact } from "@/data/shop";
+import { TOSS_CHECKOUT_PAUSED } from "@/data/reservationOptions";
 import { getTossEnv } from "@/server/env";
 import { getPhotoOverrides } from "@/server/sitePhotos";
 
@@ -68,7 +69,7 @@ export default async function Home() {
           <Hero bookHref={bookHref} storeHref={`#${STORE_INFO_ID}`} />
           <div className="relative -mt-6 rounded-t-[28px] bg-white pt-3">
             <StoreQuickInfo />
-            <ReservationPage tossMode={!toss ? "off" : toss.testMode ? "test" : "live"} />
+            <ReservationPage tossMode={!toss || TOSS_CHECKOUT_PAUSED ? "off" : toss.testMode ? "test" : "live"} />
           </div>
           <StoreInfoSections bookHref={bookHref} />
         </main>

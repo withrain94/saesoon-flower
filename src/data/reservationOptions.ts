@@ -89,6 +89,13 @@ export const cardKinds: CardKind[] = ["online", "keyin"];
  */
 export const VIRTUAL_ACCOUNT_MAX_HOURS = 72;
 
+/**
+ * 토스 온라인 결제 잠시 끔 — true면 키가 있어도 새 예약은 예전 방식(매장 계좌 안내·카드는 매장 연락).
+ * 2026-12-26 라이브 키를 켠 날 가상계좌 결제창이 '처리 중 오류'(COMMON_ERROR)로 실패해 사용자 요청으로 끔.
+ * 토스에서 원인을 고치고 소액 시험이 성공하면 false로 바꿔 다시 켬. 이미 만든 토스 결제의 웹훅·환불은 그대로 동작
+ */
+export const TOSS_CHECKOUT_PAUSED = true;
+
 /** 카드 결제하실 분 연락처 — 첫 번째가 기본값 */
 export const cardPayerTypes: CardPayerType[] = ["same", "other"];
 
