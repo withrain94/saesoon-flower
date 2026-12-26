@@ -406,7 +406,15 @@ export const allProducts: Product[] = productCategories.flatMap((category) => ca
 export const storeOnlyProducts: Product[] = [
   { id: "bouquet-30000", category: "bouquet", price: 30000, cover: 0, images: [] },
   { id: "bouquet-40000", category: "bouquet", price: 40000, cover: 0, images: [] },
+  // 난 화분 10만원 (2026-12-26 사용자 요청 — 경조사 난 화분 매장 주문). 리본 문구가 들어가서 리본을 고를 수 있는 꽃바구니 종류로 둠
+  // (호접난 종류는 블랙보드만 되고 식당 칸이 붙음). 이름은 아래 storeOnlyItemNames로 "난 화분"
+  { id: "orchidpot-100000", category: "basket", price: 100000, cover: 0, images: [] },
 ];
+
+/** 매장 전용 상품 중 종류 이름 대신 따로 부르는 이름 (관리자·노션·텔레그램·서류 — 한국어만) */
+export const storeOnlyItemNames: Readonly<Record<string, string>> = {
+  "orchidpot-100000": "난 화분",
+};
 
 /** 매장 예약 넣기에서 고를 수 있는 전체 상품 */
 export const storeProducts: Product[] = [...allProducts, ...storeOnlyProducts];

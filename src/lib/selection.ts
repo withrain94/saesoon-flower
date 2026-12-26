@@ -5,6 +5,7 @@ import {
   getCategory,
   productCategories,
   sortProductsByRank,
+  storeOnlyItemNames,
   type Product,
   type ProductCategory,
   type ProductId,
@@ -127,7 +128,7 @@ export function getSavedItemName(
 ) {
   const product = allProducts.find((candidate) => candidate.id === item.productId);
   if (product) return t.format.itemName(getProductCopy(product, t).name ?? t.categories[item.category].name, t.format.priceShort(item.price));
-  return t.format.itemName(t.categories[item.category].name, t.format.priceShort(item.price));
+  return t.format.itemName(storeOnlyItemNames[item.productId] ?? t.categories[item.category].name, t.format.priceShort(item.price));
 }
 
 /** 목록 위 한 줄 안내 — 문구가 따로 없으면 인기 순위대로 "인기 금액: 6만원 · 10만원 … 순" */
