@@ -95,7 +95,7 @@ export const VIRTUAL_ACCOUNT_MAX_HOURS = 72;
  * 꺼져 있어도 ?toss=test 주소에서는 켜짐(사장님 소액 시험용 — 라이브 키면 실제 결제). 원인: 처음 넣은 키가 vsaeso95jk가 아닌 MID 키였던 것으로 봄.
  * 소액 시험이 성공하면 false로 바꿔 다시 켬. 이미 만든 토스 결제의 웹훅·환불은 그대로 동작
  */
-export const TOSS_CHECKOUT_PAUSED = true;
+export const TOSS_CHECKOUT_PAUSED = false;
 
 /** 카드 결제하실 분 연락처 — 첫 번째가 기본값 */
 export const cardPayerTypes: CardPayerType[] = ["same", "other"];
