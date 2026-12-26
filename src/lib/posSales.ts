@@ -20,6 +20,8 @@ export type PosDay = {
   methods: Record<string, number>;
   /** 시간대(0~23시)별 실매출 */
   hours: number[];
+  /** 시간대(0~23시)별 결제 건수(환불 제외) = 매장에 온 손님 수 — 2026-12-26 추가, 그 전에 올린 날은 없음(엑셀을 다시 올리면 생김) */
+  hourCounts?: number[];
   /** 상품 카테고리별 주문 금액 (할인 전) — 생화·식물·프리저브드플라워·자재 */
   categories: Record<string, number>;
   /** 상품별 [수량, 주문 금액] */
@@ -58,6 +60,7 @@ const emptyDay = (): PosDay => ({
   channels: {},
   methods: {},
   hours: Array.from({ length: 24 }, () => 0),
+  hourCounts: Array.from({ length: 24 }, () => 0),
   categories: {},
   items: {},
 });
@@ -142,7 +145,10 @@ export function parsePayhereWorkbook(sheets: Table[]): ParsedPosFile {
         add(day.channels, row[c.channel] ?? "", paid);
         add(day.methods, row[c.method] ?? "", paid);
         const hour = Number((row[c.time] ?? "").slice(0, 2));
-        if (Number.isInteger(hour) && hour >= 0 && hour < 24) day.hours[hour] += paid;
+        if (Number.isInteger(hour) && hour >= 0 && hour < 24) {
+          day.hours[hour] += paid;
+          if (!refundRow && day.hourCounts) day.hourCounts[hour] += 1;
+        }
         current = day;
       }
       // 상품 칸 — 결제 줄 첫 상품 + 아래 빈 "구분" 줄들
@@ -178,6 +184,8 @@ function cleanDay(value: unknown): PosDay | null {
   const n = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? Math.round(x) : 0);
   const hours = Array.isArray(v.hours) ? v.hours.slice(0, 24).map(n) : [];
   while (hours.length < 24) hours.push(0);
+  const hourCounts = Array.isArray(v.hourCounts) ? v.hourCounts.slice(0, 24).map(n) : null;
+  while (hourCounts && hourCounts.length < 24) hourCounts.push(0);
   const items: Record<string, [number, number]> = {};
   if (v.items && typeof v.items === "object") {
     for (const [name, pair] of Object.entries(v.items as Record<string, unknown>).slice(0, 500)) {
@@ -191,6 +199,7 @@ function cleanDay(value: unknown): PosDay | null {
     channels: cleanRecord(v.channels),
     methods: cleanRecord(v.methods),
     hours,
+    ...(hourCounts ? { hourCounts } : {}),
     categories: cleanRecord(v.categories),
     items,
   };

@@ -14,6 +14,12 @@ const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 /** 축 글자 — 만원 단위 */
 const man = (n: number) => (n === 0 ? "0" : `${Math.round(n / 10_000).toLocaleString("ko-KR")}만`);
 
+/** 그래프 단위 — 원(매출) / 명(손님 수, 평균이라 소수 한 자리) */
+export type ChartUnit = "won" | "count";
+const people = (n: number) => `${n >= 10 ? Math.round(n).toLocaleString("ko-KR") : (Math.round(n * 10) / 10).toString()}명`;
+const valueText = (n: number, unit: ChartUnit) => (unit === "count" ? people(n) : won(n));
+const axisText = (n: number, unit: ChartUnit) => (unit === "count" ? (n >= 10 ? Math.round(n).toString() : (Math.round(n * 10) / 10).toString()) : man(n));
+
 /** 축 눈금 — 보기 좋은 간격 */
 function niceTicks(max: number, count = 4) {
   if (max <= 0) return [0, 1];
@@ -29,14 +35,26 @@ function niceTicks(max: number, count = 4) {
 const W = 640;
 const PAD = { top: 14, right: 44, bottom: 26, left: 44 };
 
-function Frame({ height, ticks, yOf, children }: { height: number; ticks: number[]; yOf: (v: number) => number; children: ReactNode }) {
+function Frame({
+  height,
+  ticks,
+  yOf,
+  unit = "won",
+  children,
+}: {
+  height: number;
+  ticks: number[];
+  yOf: (v: number) => number;
+  unit?: ChartUnit;
+  children: ReactNode;
+}) {
   return (
     <>
       {ticks.map((t) => (
         <g key={t}>
           <line x1={PAD.left} x2={W - PAD.right} y1={yOf(t)} y2={yOf(t)} stroke="var(--color-line)" strokeWidth={1} />
           <text x={PAD.left - 6} y={yOf(t) + 4} textAnchor="end" fontSize={11} fill="var(--color-sub)">
-            {man(t)}
+            {axisText(t, unit)}
           </text>
         </g>
       ))}
@@ -270,7 +288,20 @@ function roundedTop(x: number, y: number, w: number, h: number, r = 4) {
 }
 
 /** 쌓은 막대 — 달마다 경로별 */
-export function StackedBars({ bars, seriesLabels }: { bars: { label: string; values: number[] }[]; seriesLabels: string[] }) {
+export function StackedBars({
+  bars,
+  seriesLabels,
+  unit = "won",
+  ariaLabel = "달마다 매출 경로",
+  labelStep = 1,
+}: {
+  bars: { label: string; values: number[] }[];
+  seriesLabels: string[];
+  unit?: ChartUnit;
+  ariaLabel?: string;
+  /** 칸이 많을 때 아래 글자를 몇 칸마다 쓸지 */
+  labelStep?: number;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const H = 240;
   const max = Math.max(1, ...bars.map((b) => b.values.reduce((s, v) => s + Math.max(0, v), 0)));
@@ -287,8 +318,8 @@ export function StackedBars({ bars, seriesLabels }: { bars: { label: string; val
     <div>
       <Legend items={seriesLabels.map((label, i) => ({ label, color: seriesColor(i) }))} />
       <div className="relative mt-1.5">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="달마다 매출 경로" onMouseLeave={() => setHover(null)}>
-          <Frame height={H} ticks={ticks} yOf={yOf}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={ariaLabel} onMouseLeave={() => setHover(null)}>
+          <Frame height={H} ticks={ticks} yOf={yOf} unit={unit}>
             {bars.map((bar, bi) => {
               const center = PAD.left + slot * bi + slot / 2;
               const x = center - barW / 2;
@@ -309,9 +340,11 @@ export function StackedBars({ bars, seriesLabels }: { bars: { label: string; val
                       <rect key={si} x={x} y={y + 2} width={barW} height={h} fill={seriesColor(si)} />
                     );
                   })}
-                  <text x={center} y={H - 8} textAnchor="middle" fontSize={10.5} fill="var(--color-sub)">
-                    {bar.label}
-                  </text>
+                  {bi % labelStep === 0 && (
+                    <text x={center} y={H - 8} textAnchor="middle" fontSize={10.5} fill="var(--color-sub)">
+                      {bar.label}
+                    </text>
+                  )}
                   <rect x={center - slot / 2} y={PAD.top} width={slot} height={base - PAD.top} fill="transparent" onMouseEnter={() => setHover(bi)} onClick={() => setHover(bi)} />
                 </g>
               );
@@ -322,10 +355,10 @@ export function StackedBars({ bars, seriesLabels }: { bars: { label: string; val
           <Tooltip leftPercent={((PAD.left + slot * hover + slot / 2) / W) * 100}>
             <p className="mb-0.5 font-bold text-ink">{bars[hover].label}</p>
             {[...bars[hover].values.keys()].reverse().map((si) => (
-              <TipRow key={si} color={seriesColor(si)} label={seriesLabels[si]} value={won(bars[hover].values[si])} />
+              <TipRow key={si} color={seriesColor(si)} label={seriesLabels[si]} value={valueText(bars[hover].values[si], unit)} />
             ))}
             <div className="mt-0.5 border-t border-line pt-0.5">
-              <TipRow label="합계" value={won(bars[hover].values.reduce((s, v) => s + v, 0))} bold />
+              <TipRow label="합계" value={valueText(bars[hover].values.reduce((s, v) => s + v, 0), unit)} bold />
             </div>
           </Tooltip>
         )}
@@ -335,7 +368,15 @@ export function StackedBars({ bars, seriesLabels }: { bars: { label: string; val
 }
 
 /** 막대 한 줄 (요일별·시간대별) */
-export function SimpleBars({ bars, ariaLabel }: { bars: { label: string; value: number; note?: string }[]; ariaLabel: string }) {
+export function SimpleBars({
+  bars,
+  ariaLabel,
+  unit = "won",
+}: {
+  bars: { label: string; value: number; note?: string }[];
+  ariaLabel: string;
+  unit?: ChartUnit;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   const H = 200;
   const max = Math.max(1, ...bars.map((b) => b.value));
@@ -352,7 +393,7 @@ export function SimpleBars({ bars, ariaLabel }: { bars: { label: string; value: 
   return (
     <div className="relative">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={ariaLabel} onMouseLeave={() => setHover(null)}>
-        <Frame height={H} ticks={ticks} yOf={yOf}>
+        <Frame height={H} ticks={ticks} yOf={yOf} unit={unit}>
           {bars.map((bar, i) => {
             const center = PAD.left + slot * i + slot / 2;
             return (
@@ -360,7 +401,7 @@ export function SimpleBars({ bars, ariaLabel }: { bars: { label: string; value: 
                 {bar.value > 0 && <path d={roundedTop(center - barW / 2, yOf(bar.value), barW, base - yOf(bar.value))} fill={seriesColor(0)} />}
                 {i === peak && bar.value > 0 && (
                   <text x={center} y={yOf(bar.value) - 5} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--color-ink)">
-                    {man(bar.value)}
+                    {unit === "count" ? people(bar.value) : man(bar.value)}
                   </text>
                 )}
                 {i % step === 0 && (
@@ -377,7 +418,7 @@ export function SimpleBars({ bars, ariaLabel }: { bars: { label: string; value: 
       {hover !== null && (
         <Tooltip leftPercent={((PAD.left + slot * hover + slot / 2) / W) * 100}>
           <p className="font-bold text-ink">{bars[hover].label}</p>
-          <TipRow label={bars[hover].note ?? "매출"} value={won(bars[hover].value)} bold />
+          <TipRow label={bars[hover].note ?? (unit === "count" ? "손님" : "매출")} value={valueText(bars[hover].value, unit)} bold />
         </Tooltip>
       )}
     </div>

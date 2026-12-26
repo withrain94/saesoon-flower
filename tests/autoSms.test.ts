@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
-import { autoSmsText, getDueAutoSms, withMorePhotosNote, type AutoSmsReservation } from "@/lib/autoSms";
+import { autoSmsText, getDueAutoSms, refundDeadlineKey, withMorePhotosNote, type AutoSmsReservation } from "@/lib/autoSms";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
@@ -187,15 +187,30 @@ describe("자동 문자 (lib/autoSms)", () => {
     assert.deepEqual(due.map((sms) => sms.kind), ["canceled"]);
     assert.match(due[0].text, /11\/20 오후 3시 예약\(접수번호 5D7BBC7E\) 취소가 완료되었습니다\./);
     assert.doesNotMatch(due[0].text, /환불/);
-    // 입금된 뒤 취소(= 매장이 환불하고 취소로 바꿈) → 환불 완료 문구
+    // 입금된 뒤 취소 → 환불 기한 안내 (2026-12-26 사용자 요청) — 11/20(금) 취소 → 영업일 3일 = 11/25(수)
     const paidCancel = [
       { paymentSmsSent: true },
       { cancelRequest: { requestedAt: "", paid: true, refundBank: "", refundAccount: "", refundHolder: "" } },
     ];
     for (const paid of paidCancel) {
       const text = dueOf({ ...r, ...paid }, at("2026-11-20T07:00+09:00"))[0].text;
-      assert.match(text, /취소가 완료되었습니다\. 환불도 완료되었습니다\./);
+      assert.match(text, /취소가 완료되었습니다\.\n\n\[환불 안내\]\n결제 금액은 11\/25\(수\)까지 환불해 드립니다\. \(취소일부터 영업일 3일 이내\)/);
+      assert.match(text, /환불받으실 계좌를 아직 알려주지 않으셨다면/);
+      assert.match(text, /환불이 완료되면 다시 문자로 알려드릴게요\./);
     }
+    // 손님이 적은 환불 은행
+    const withBank = dueOf(
+      { ...r, cancelRequest: { requestedAt: "", paid: true, refundBank: "국민은행", refundAccount: "1", refundHolder: "홍" } },
+      at("2026-11-20T07:00+09:00"),
+    )[0].text;
+    assert.match(withBank, /요청하신 국민은행 계좌로 11\/25\(수\)까지 환불/);
+    assert.doesNotMatch(withBank, /아직 알려주지/);
+    // 카드(매장 단말기) 결제 → 카드 결제 취소
+    const card = dueOf({ ...r, paymentSmsSent: true, request: { ...r.request, paymentMethod: "card" } }, at("2026-11-20T07:00+09:00"))[0].text;
+    assert.match(card, /결제하신 카드는 11\/25\(수\)까지 결제 취소\(환불\)해 드립니다\./);
+    // 이미 환불 완료 표시 → 환불도 완료
+    const refunded = dueOf({ ...r, paymentSmsSent: true, refundCompletedAt: "2026-11-20T00:20+09:00" }, at("2026-11-20T07:00+09:00"))[0].text;
+    assert.match(refunded, /취소가 완료되었습니다\.\n환불도 완료되었습니다\./);
     const old = reservation({ status: "canceled", createdAt: "2026-11-10T10:00+09:00", updatedAt: "2026-11-19T10:00+09:00" });
     assert.deepEqual(kinds(old, "2026-11-19T10:10+09:00"), []);
   });
@@ -253,5 +268,16 @@ describe("완성 사진 여러 장 안내 (2026-12-19 사용자 요청)", () => 
   });
   it("링크 줄 없는 문자는 그대로", () => {
     assert.equal(withMorePhotosNote("안녕하세요", 3), "안녕하세요");
+  });
+});
+
+describe("취소 문자 환불 기한 (영업일 3일)", () => {
+  it("토·일·공휴일은 빼고 셈", () => {
+    // 12/24(목) 취소 → 12/25 성탄절·주말 빼고 12/28·29·30
+    assert.equal(refundDeadlineKey(new Date("2026-12-24T15:00+09:00")), "2026-12-30");
+    // 금요일 밤 취소 → 월·화·수
+    assert.equal(refundDeadlineKey(new Date("2026-11-20T23:30+09:00")), "2026-11-25");
+    // 한국 날짜 기준 (UTC로는 전날)
+    assert.equal(refundDeadlineKey(new Date("2026-11-23T00:30+09:00")), "2026-11-26");
   });
 });

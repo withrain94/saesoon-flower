@@ -7,7 +7,7 @@ import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWin
 import { isSamePhone } from "@/lib/customerLookup";
 import { addDaysToKey } from "@/lib/date";
 import { completionPhotoPageUrl, toSmsPhoneNumber, withBouquetCare } from "@/lib/ordererSms";
-import { getSlotHour, toNowInTimeZone } from "@/lib/time";
+import { getSlotHour, isPublicHoliday, toNowInTimeZone } from "@/lib/time";
 import type { ReservationStatus, StoredReservation } from "@/types/reservation";
 
 /**
@@ -76,7 +76,7 @@ export const CANCEL_NOTICE_HOURS = 24;
 const INSTITUTE_DELIVERY_TIME = "08:00";
 
 export type AutoSmsReservation = Pick<StoredReservation, "id" | "createdAt" | "status" | "request" | "reminderSentAt"> &
-  Partial<Pick<StoredReservation, "cancelRequest" | "payment" | "adminMemo">> & {
+  Partial<Pick<StoredReservation, "cancelRequest" | "payment" | "adminMemo" | "refundCompletedAt">> & {
     /** 마지막으로 바뀐 시각 — 취소 문자용 */
     updatedAt: string;
     /** 취소 전에 입금 확인 문자가 나갔는지 (서버가 auto_sms_log로 채움) — 입금된 예약 = 환불한 예약 */
@@ -86,6 +86,58 @@ export type AutoSmsReservation = Pick<StoredReservation, "id" | "createdAt" | "s
 /** 취소된 예약이 입금(결제)된 뒤 취소된 것인지 — 그렇다면 매장이 환불하고 취소로 바꾼 것 (2026-11-26 사용자 요청: 취소·환불 완료 문자) */
 export function wasPaidBeforeCancel(reservation: AutoSmsReservation) {
   return Boolean(reservation.paymentSmsSent || reservation.cancelRequest?.paid || reservation.payment?.approvedAt);
+}
+
+/** 환불 기한 — 취소된 날부터 영업일(토·일·공휴일 빼고) 며칠 안 (환불 정책 /refund "영업일 기준 3일 이내"와 같음, 2026-12-26 사용자 요청) */
+export const REFUND_BUSINESS_DAYS = 3;
+
+/** 취소된 날(한국 날짜)부터 영업일 REFUND_BUSINESS_DAYS일째 날 */
+export function refundDeadlineKey(canceledAt: Date) {
+  let date = toNowInTimeZone(canceledAt).dateKey;
+  let left = REFUND_BUSINESS_DAYS;
+  while (left > 0) {
+    date = addDaysToKey(date, 1);
+    const weekday = new Date(`${date}T12:00:00+09:00`).getUTCDay();
+    if (weekday !== 0 && weekday !== 6 && !isPublicHoliday(date)) left -= 1;
+  }
+  return date;
+}
+
+/** "12/30(수)" */
+function shortDateLabel(dateKey: string) {
+  const [, month, day] = dateKey.split("-").map(Number);
+  const weekday = "일월화수목금토"[new Date(`${dateKey}T12:00:00+09:00`).getUTCDay()];
+  return `${month}/${day}(${weekday})`;
+}
+
+/** 취소 문자 속 환불 안내 — 입금(결제)된 뒤 취소된 예약만 */
+export type CancelRefundInfo =
+  | { state: "done" }
+  | { state: "pending"; deadline: string; where: "card" | "bank" | "unknown" | "naver" | "paypal"; bank: string };
+
+/** 취소된 예약의 환불 안내 — 입금 전 취소면 null(환불할 돈 없음) */
+export function cancelRefundInfo(reservation: AutoSmsReservation, canceledAt: Date): CancelRefundInfo | null {
+  if (!wasPaidBeforeCancel(reservation)) return null;
+  if (reservation.refundCompletedAt) return { state: "done" };
+  const payment = reservation.payment;
+  // 토스로 카드 결제 → 카드 결제 취소 / 그 밖(계좌이체·토스 가상계좌) → 환불 계좌
+  const tossCard = Boolean(reservation.request.tossPayment && payment?.approvedAt && !payment.virtualAccount);
+  const bank = reservation.cancelRequest?.refundBank?.trim() ?? "";
+  const offlineCard = reservation.request.paymentMethod === "card" && !reservation.request.tossPayment;
+  return {
+    state: "pending",
+    deadline: refundDeadlineKey(canceledAt),
+    where: reservation.request.naver
+      ? "naver"
+      : reservation.request.paymentMethod === "paypal"
+        ? "paypal"
+        : tossCard || offlineCard
+          ? "card"
+          : bank
+            ? "bank"
+            : "unknown",
+    bank,
+  };
 }
 
 /** 한국 시각 "YYYY-MM-DD" + 시·분 → Date */
@@ -219,10 +271,34 @@ ${guide.tail}`;
     const subject = verb === "입금" ? "입금이" : "결제가";
     return `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt})은 ${verb} 기한(${deadline})까지 ${subject} 확인되지 않아 자동 취소되었습니다. 다시 예약하시려면 ${BOOKING_SITE_URL} 문의: ${businessInfo.phone}`;
   },
-  canceled: (ordererName: string, dateKey: string, time: string, receipt: string, refunded: boolean) => {
+  /**
+   * 취소 완료 + (입금된 예약이면) 환불 기한 안내 (2026-12-26 사용자 요청 — 그전엔 입금된 예약이면 "환불도 완료"라고만 했음).
+   * 환불을 아직 안 했으면 "○/○(요일)까지 환불" + "환불이 끝나면 다시 문자" — 매장이 [💸 환불 완료]를 누르면 환불 완료 문자가 따로 나감
+   */
+  canceled: (ordererName: string, dateKey: string, time: string, receipt: string, refund: CancelRefundInfo | null) => {
     const [, month, day] = dateKey.split("-").map(Number);
-    const done = refunded ? "취소가 완료되었습니다. 환불도 완료되었습니다." : "취소가 완료되었습니다.";
-    return `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) ${done}${refunded ? " 환불 금액이 들어오기까지 카드사·은행에 따라 며칠 걸릴 수 있습니다." : ""} 문의: ${businessInfo.phone}`;
+    const head = `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) 취소가 완료되었습니다.`;
+    const tail = `문의: ${businessInfo.phone}`;
+    if (!refund) return `${head} ${tail}`;
+    if (refund.state === "done") {
+      return [head, "환불도 완료되었습니다. 환불 금액이 들어오기까지 카드사·은행에 따라 며칠 걸릴 수 있습니다.", tail].join("\n");
+    }
+    const deadline = shortDateLabel(refund.deadline);
+    const lines =
+      refund.where === "naver"
+        ? ["네이버 예약은 네이버에서 결제하신 수단으로 환불됩니다. 결제 수단에 따라 영업일 3~7일 걸릴 수 있어요."]
+        : refund.where === "paypal"
+          ? [`결제 금액은 PayPal로 ${deadline}까지 환불해 드립니다.`]
+          : refund.where === "card"
+          ? [
+            `결제하신 카드는 ${deadline}까지 결제 취소(환불)해 드립니다.`,
+            "카드사에 따라 취소 내역이 보이기까지 영업일 3~7일 걸릴 수 있어요.",
+          ]
+        : [
+            `결제 금액은 ${refund.bank ? `요청하신 ${refund.bank} 계좌로 ` : ""}${deadline}까지 환불해 드립니다. (취소일부터 영업일 ${REFUND_BUSINESS_DAYS}일 이내)`,
+            ...(refund.where === "unknown" ? ["환불받으실 계좌를 아직 알려주지 않으셨다면 문자로 은행·계좌번호·예금주를 보내 주세요."] : []),
+          ];
+    return [head, "", "[환불 안내]", ...lines, "환불이 완료되면 다시 문자로 알려드릴게요.", "", tail].join("\n");
   },
 };
 
@@ -333,7 +409,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
               request.date,
               request.time,
               reservation.id.slice(0, 8).toUpperCase(),
-              wasPaidBeforeCancel(reservation),
+              cancelRefundInfo(reservation, canceledAt),
             ),
         withPhoto: false,
         window: { from: canceledAt, until: new Date(canceledAt.getTime() + CANCEL_NOTICE_HOURS * HOUR) },
@@ -536,7 +612,7 @@ export const autoSmsKindLabel: Record<AutoSmsKind, string> = {
   instituteOrdererDone: "인재개발원 배송 완료(예약자)",
   deliveryRecipient: "배송 안내(받는 분)",
   recipientPhoneMissing: "받는 분 연락처 요청(예약자)",
-  canceled: "취소·환불 완료 안내(예약자)",
+  canceled: "취소 완료·환불 안내(예약자)",
   paymentConfirmed: "입금·결제 확인 안내(예약자)",
   paymentReminder: "입금 기한 안내 — 아직 입금 확인 전(예약자)",
   paymentRequest: "입금 요청 — 접수 1시간 뒤 입금 전(예약자)",

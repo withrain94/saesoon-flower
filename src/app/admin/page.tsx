@@ -23,6 +23,35 @@ import {
 } from "@/server/reservations";
 import type { StoredReservation } from "@/types/reservation";
 
+/** 도구·분석 메뉴 — 묶음마다 바둑판 칸 */
+const adminMenu = [
+  {
+    title: "예약 넣기",
+    links: [
+      { href: "/admin/store", label: "📞 매장 예약 넣기", note: "전화·문자·카톡 주문 붙여넣기" },
+      { href: "/admin/naver", label: "📗 네이버 예약 넣기", note: "상세 글 붙여넣기 · 엑셀 확인" },
+    ],
+  },
+  {
+    title: "분석",
+    links: [
+      { href: "/admin/traffic", label: "⏰ 시간대 분석", note: "붐비는 때·한가한 때 · 손님 수" },
+      { href: "/admin/sales", label: "📈 통합 매출", note: "포스·사이트·네이버 · 대목 예측" },
+      { href: "/admin/stats", label: "📊 고객 분석", note: "신규·재구매·경로·인기 상품" },
+      { href: "/admin/forecast", label: "🔮 예약 예상", note: "날짜별 최종 몇 건·꽃 몇 개" },
+    ],
+  },
+  {
+    title: "돈·서류·사진",
+    links: [
+      { href: "/admin/cash-receipts", label: "🧾 현금영수증", note: "세금계산서 · 달별 발급 체크" },
+      { href: "/admin/receivables", label: "💼 기업 후불", note: "미수금 · 계산서 발행" },
+      { href: "/admin/purchase-invoices", label: "📥 매입 계산서", note: "보낸 돈 ↔ 홈택스 계산서" },
+      { href: "/admin/photos", label: "🖼 사진 관리", note: "올리기·지우기·순서" },
+    ],
+  },
+];
+
 /** 받는 날짜별로 묶기 (목록 순서 유지) */
 function groupByDate(reservations: StoredReservation[]) {
   const groups = new Map<string, StoredReservation[]>();
@@ -149,106 +178,73 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           )}
         </Link>
 
-        {/* 백업 — 가끔 눌러서 예약 전체를 PC에 저장해 두면 DB에 문제가 생겨도 내용이 남음 */}
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5">
-          <p className="text-[12.5px] text-sub">예약 자료를 PC에 저장해 두세요 (엑셀 파일)</p>
-          <a
-            href="/admin/export"
-            download
-            className="shrink-0 rounded-lg border border-field bg-white px-3 py-1.5 text-[13px] font-semibold text-brand-dark transition hover:border-brand"
-          >
-            ⬇ 예약 전체 내려받기
-          </a>
-        </div>
-        {/* 픽업 목록 인쇄 (2026-11-26 사용자 요청, 12-02 픽업 확인용으로) — 날짜를 고르면 새 창에 PDF */}
-        <form
-          action="/admin/print"
-          method="get"
-          target="_blank"
-          className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5"
-        >
-          <p className="text-[13.5px] font-semibold text-ink">🖨 픽업 목록 인쇄 (PDF · 찾아감 체크)</p>
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              name="date"
-              defaultValue={tomorrow}
-              required
-              aria-label="인쇄할 날짜"
-              className="rounded-lg border border-field bg-white px-2 py-1.5 text-[13px] text-ink"
-            />
-            <button
-              type="submit"
-              className="shrink-0 rounded-lg border border-field bg-white px-3 py-1.5 text-[13px] font-semibold text-brand-dark transition hover:border-brand"
-            >
-              PDF 열기
-            </button>
+        {/* 도구·분석 메뉴 (2026-12-26 사용자 요청 "보기 편하게") — 긴 줄 목록을 바둑판으로 줄여 예약 목록이 빨리 보이게 */}
+        <details className="group mt-3 rounded-xl bg-white" open>
+          <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-[13.5px] font-extrabold text-ink [&::-webkit-details-marker]:hidden">
+            🧰 도구·분석 메뉴
+            <span className="text-[12px] font-semibold text-sub group-open:hidden">펼치기 ▾</span>
+            <span className="hidden text-[12px] font-semibold text-sub group-open:inline">접기 ▴</span>
+          </summary>
+          <div className="space-y-2.5 px-3 pb-3">
+            {adminMenu.map((group) => (
+              <div key={group.title}>
+                <p className="mb-1 text-[11.5px] font-bold text-sub">{group.title}</p>
+                <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {group.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        prefetch={false}
+                        href={link.href}
+                        className="flex h-full flex-col rounded-lg border border-line bg-white px-2.5 py-2 transition hover:border-brand hover:bg-panel"
+                      >
+                        <span className="text-[13px] font-bold text-ink">{link.label}</span>
+                        <span className="mt-0.5 text-[11.5px] leading-snug text-sub">{link.note}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {/* 픽업 목록 인쇄 (2026-11-26 사용자 요청, 12-02 픽업 확인용으로) + 백업 내려받기 */}
+            <div className="grid gap-1.5 sm:grid-cols-2">
+              <form
+                action="/admin/print"
+                method="get"
+                target="_blank"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-2"
+              >
+                <span className="text-[13px] font-bold text-ink">🖨 픽업 목록 인쇄</span>
+                <span className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    name="date"
+                    defaultValue={tomorrow}
+                    required
+                    aria-label="인쇄할 날짜"
+                    className="rounded-lg border border-field bg-white px-2 py-1 text-[13px] text-ink"
+                  />
+                  <button
+                    type="submit"
+                    className="shrink-0 rounded-lg border border-field bg-white px-2.5 py-1 text-[13px] font-semibold text-brand-dark transition hover:border-brand"
+                  >
+                    PDF
+                  </button>
+                </span>
+              </form>
+              <a
+                href="/admin/export"
+                download
+                className="flex items-center justify-between gap-2 rounded-lg border border-line px-2.5 py-2 transition hover:border-brand"
+              >
+                <span>
+                  <span className="block text-[13px] font-bold text-ink">⬇ 예약 전체 내려받기</span>
+                  <span className="block text-[11.5px] text-sub">가끔 PC에 저장해 두세요 (엑셀)</span>
+                </span>
+                <span className="text-sub">›</span>
+              </a>
+            </div>
           </div>
-        </form>
-        <Link
-          prefetch={false}
-          href="/admin/cash-receipts"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          🧾 현금영수증·세금계산서 신청 내역 (달별 · 발급 체크)
-          <span className="text-sub">›</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/admin/receivables"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          💼 기업 후불·미수금 (선입금 없이 진행 · 세금계산서 발행 체크)
-          <span className="text-sub">›</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/admin/stats"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          📊 고객 분석 (신규·재구매·경로·인기 상품)
-          <span className="text-sub">›</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/admin/sales"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          📈 통합 매출 (포스·사이트·네이버 · 전년·지난주 대비)
-          <span className="text-sub">›</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/admin/purchase-invoices"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          📥 매입 계산서 확인 (업체에 보낸 돈 ↔ 홈택스 계산서)
-          <span className="text-sub">›</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/admin/photos"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          🖼 사진 관리 (올리기 · 지우기 · 순서 · 대표 사진)
-          <span className="text-sub">›</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/admin/naver"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          📗 네이버 예약 넣기 (상세 글 붙여넣기)
-          <span className="text-sub">›</span>
-        </Link>
-        <Link
-          prefetch={false}
-          href="/admin/store"
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-semibold text-ink transition hover:text-brand-dark"
-        >
-          📞 매장 예약 넣기 (전화·문자·카톡 주문 붙여넣기)
-          <span className="text-sub">›</span>
-        </Link>
+        </details>
 
         {!result ? (
           <p className="mt-6 rounded-xl bg-white px-4 py-5 text-[14px] text-danger">
