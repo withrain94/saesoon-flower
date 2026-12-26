@@ -70,6 +70,43 @@ describe("네이버 예약 글 읽기", () => {
   });
 });
 
+// 같은 상품 2개면 네이버 결제 줄 이름 끝에 (2)가 붙음 — 천안 새순에서 '12만원 1개'로 읽을 뻔함(2026-12-26 전달).
+// 여기는 옵션 줄("이름 개수")로 개수를 읽고 금액은 사이트 상품 값이라 결제 줄 (2)에 흔들리지 않는지 확인
+const twoBouquetsText = `예약자	박두개
+전화번호	010-7777-8888
+예약번호	1400000003
+상품	꽃다발(5만원~,그 이하:단체꽃은 문의
+이용일시	2026. 12. 30.(수) 오후 2:00
+옵션	
+TOP2)꽃다발다운 꽃다발 2
+꽃다발 쇼핑백 2
+요청사항	
+결제정보
+TOP2)꽃다발다운 꽃다발(2)	120,000원
+꽃다발 쇼핑백(2)	4,000원
+결제수단	신용카드 간편결제
+결제금액	124,000원`;
+
+describe("같은 상품 2개 이상 (결제 줄 끝 (2))", () => {
+  it("60,000원 꽃다발 2개 + 쇼핑백 2개, 합계 = 결제금액", () => {
+    const draft = parseNaverBooking(twoBouquetsText);
+    assert.deepEqual(draft.items, [{ productId: "bouquet-60000", quantity: 2, label: "TOP2)꽃다발다운 꽃다발" }]);
+    assert.equal(draft.shoppingBags, 2);
+    assert.equal(draft.paidAmount, 124000);
+    const built = buildNaverReservationRequest(draft, "2026-12-26T00:00:00.000Z");
+    assert.ok(built.ok);
+    assert.deepEqual(built.request.items, [{ productId: "bouquet-60000", category: "bouquet", price: 60000, quantity: 2 }]);
+    assert.equal(built.request.deliveries.length, 2);
+    assert.equal(built.request.chocolates[0].quantity, 2);
+    assert.equal(built.request.totalPrice, 124000);
+  });
+  it("1개짜리 주문은 그대로", () => {
+    const draft = parseNaverBooking(bouquetText);
+    assert.deepEqual(draft.items.map((item) => item.quantity), [1]);
+    assert.equal(draft.shoppingBags, 1);
+  });
+});
+
 describe("네이버 예약 저장 모양", () => {
   it("상품 1개마다 받는 분·토퍼·요청사항, 결제는 네이버로 표시, 자동 문자도 보냄(2026-11-26 사용자 요청으로 바꿈)", () => {
     const built = buildNaverReservationRequest(parseNaverBooking(basketText), "2026-11-26T00:00:00.000Z");
