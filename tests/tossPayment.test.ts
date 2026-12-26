@@ -134,18 +134,23 @@ describe("토스 결제 규칙 (lib/tossPayment)", () => {
     assert.equal(tossCustomerPhone("+1 415 555 0100"), null);
   });
 
-  it("입금 기한: 받는 시간 1시간 전까지, 1~72시간", () => {
-    // 11/10 10:00 → 11/12 15:00 = 53시간 → 52
-    assert.equal(virtualAccountValidHours({ date: "2026-11-12", time: "15:00" }, submittedAt), 52);
-    assert.equal(virtualAccountValidHours({ date: "2026-11-30", time: "15:00" }, submittedAt), 72);
-    assert.equal(virtualAccountValidHours({ date: "2026-11-10", time: "12:00" }, submittedAt), 1);
+  it("입금 기한: 매장 입금 기한(접수 24시간·받는 시간 3시간 전 등)까지, 최소 1시간", () => {
+    const createdAt = submittedAt.toISOString();
+    // 11/10 10:00 접수 → 기한 11/11 10:00 = 24시간
+    assert.equal(virtualAccountValidHours({ createdAt, request: request({ date: "2026-11-12", time: "15:00" }) }, submittedAt), 24);
+    assert.equal(virtualAccountValidHours({ createdAt, request: request({ date: "2026-11-30", time: "15:00" }) }, submittedAt), 24);
+    // 당일 낮 12시 예약 → 접수 1시간 뒤
+    assert.equal(virtualAccountValidHours({ createdAt, request: request({ date: "2026-11-10", time: "12:00" }) }, submittedAt), 1);
+    // 결제창을 나중에 다시 열면 남은 시간만큼 (20:30 → 11/11 10:00 = 13.5시간 → 13)
+    const later = new Date("2026-11-10T20:30+09:00");
+    assert.equal(virtualAccountValidHours({ createdAt, request: request({ date: "2026-11-12", time: "15:00" }) }, later), 13);
   });
 
   it("결제창 정보: 계좌이체는 가상계좌 + 기한, 카드는 카드", () => {
     const bank = buildTossCheckout(ID, request(), "test_ck_x", toTossOrderId(ID, "a1"), submittedAt);
     assert.equal(bank.method, "VIRTUAL_ACCOUNT");
     assert.equal(bank.amount, bouquet.price);
-    assert.equal(bank.validHours, 52);
+    assert.equal(bank.validHours, 24);
     assert.equal(bank.orderName, "새순 꽃 예약 5D7BBC7E");
     const card = buildTossCheckout(ID, request({ paymentMethod: "card" }), "test_ck_x", "o", submittedAt);
     assert.equal(card.method, "CARD");

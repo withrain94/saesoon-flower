@@ -7,7 +7,9 @@ import type { StoredReservation } from "@/types/reservation";
  * 사용자 결정: 접수 후 24시간 + 받는 시간이 가까우면 받는 시간 3시간 전까지로 당김 / 계좌이체만 / 기능을 켠 뒤 들어온 예약부터.
  * 취소 3시간 전 예약자에게 입금 안내 문자, 취소 뒤 취소 안내 문자(lib/autoSms).
  * 입금 기한이 밤(0~10시)에 걸리면 아침 10시로 미룸 (안내 문자가 밤에 못 가므로) — 10시면 받는 시간에 너무 가까우면 전날 밤 11시로.
- * 빼는 예약: 토스 온라인 결제(토스 입금 기한이 따로 있음)·네이버·매장 예약(📞)·손님 취소 요청 중
+ * 빼는 예약: 네이버·매장 예약(📞)·손님 취소 요청 중
+ * 토스 온라인 결제(예약 전용 가상계좌·개인카드)도 같은 기한 규칙 (2026-12-26 토스 라이브 키를 켜며 사용자 요청 — 그전엔 뺐음).
+ * 가상계좌 입금 기한도 이 기한에 맞춰 만듦(lib/tossPayment의 virtualAccountValidHours)
  */
 
 /** 이때부터 접수된 예약만 자동 취소 (그 전 예약은 매장이 직접 확인 — 사용자 선택) */
@@ -35,19 +37,20 @@ const STORE_MEMO_MARK = "📞 매장 예약";
 const HOUR = 60 * 60 * 1000;
 
 export type AutoCancelReservation = Pick<StoredReservation, "createdAt" | "status" | "request"> &
-  Partial<Pick<StoredReservation, "adminMemo" | "cancelRequest">>;
+  Partial<Pick<StoredReservation, "adminMemo" | "cancelRequest" | "payment">>;
 
 function kst(dateKey: string, hour: number) {
   return new Date(`${dateKey}T${String(hour).padStart(2, "0")}:00:00+09:00`);
 }
 
-/** 자동 취소 대상 — 기능 켠 뒤 접수된, 입금 전, 계좌이체(토스 아님) 손님 신청 */
+/** 자동 취소 대상 — 기능 켠 뒤 접수된, 입금 전, 계좌이체 또는 토스 온라인 결제(카드 포함) 손님 신청 */
 export function isAutoCancelTarget(reservation: AutoCancelReservation) {
   const { request } = reservation;
   return (
     reservation.status === "received" &&
-    request.paymentMethod === "bank" &&
-    !request.tossPayment &&
+    (request.paymentMethod === "bank" || request.tossPayment) &&
+    // 토스 결제는 됐는데 금액이 달라 접수에 머문 예약은 매장이 확인 (자동 취소 안 함)
+    reservation.payment?.status !== "DONE" &&
     !request.naver &&
     // 기업 후불(선입금 없이 진행)은 자동 취소 안 함 (2026-12-04 사용자 요청)
     !request.postpaid &&

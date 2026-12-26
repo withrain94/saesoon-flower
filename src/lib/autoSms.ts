@@ -1,6 +1,7 @@
 import { getEventOn } from "@/data/events";
 import { bankAccount, businessInfo, storeContact } from "@/data/shop";
 import { BOOKING_SITE_URL } from "@/data/siteAddress";
+import { tossBankName } from "@/data/tossBanks";
 import { ko } from "@/i18n/ko";
 import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWindow, paymentRequestWindow, wasAutoCanceled } from "@/lib/autoCancel";
 import { isSamePhone } from "@/lib/customerLookup";
@@ -197,24 +198,26 @@ export const autoSmsText = {
 예약 조회: ${BOOKING_SITE_URL}/check
 감사합니다.`;
   },
-  paymentReminder: (ordererName: string, dateKey: string, time: string, receipt: string, amount: number, deadline: string) => {
+  /** 입금(결제) 기한 안내 — 접수 1시간 뒤·기한 3시간 전. 어떻게 내는지(guide)는 매장 계좌 / 토스 전용 계좌 / 예약 조회에서 결제 (unpaidGuide) */
+  paymentReminder: (ordererName: string, dateKey: string, time: string, receipt: string, deadline: string, guide: UnpaidGuide) => {
     const [, month, day] = dateKey.split("-").map(Number);
-    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) 입금이 아직 확인되지 않았어요. ${deadline}까지 입금이 확인되지 않으면 예약이 자동 취소됩니다.
-입금 계좌: ${ko.bankCard.bank} ${bankAccount.number} ${bankAccount.holder}
-금액: ${amount.toLocaleString("ko-KR")}원
-이미 입금하셨다면 ${businessInfo.phone}으로 알려 주세요.`;
+    const subject = guide.verb === "입금" ? "입금이" : "결제가";
+    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) ${subject} 아직 확인되지 않았어요. ${deadline}까지 ${subject} 확인되지 않으면 예약이 자동 취소됩니다.
+${guide.lines}
+${guide.tail}`;
   },
   /** 관리자 [입금 요청 문자] — 자동 취소 대상이 아닌 예약(매장 예약·카드 등)용, 기한 줄 없음 (2026-12-02 사용자 요청) */
-  paymentRequest: (ordererName: string, dateKey: string, time: string, receipt: string, amount: number) => {
+  paymentRequest: (ordererName: string, dateKey: string, time: string, receipt: string, guide: UnpaidGuide) => {
     const [, month, day] = dateKey.split("-").map(Number);
-    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) 입금이 아직 확인되지 않았어요. 아래 계좌로 입금 부탁드립니다.
-입금 계좌: ${ko.bankCard.bank} ${bankAccount.number} ${bankAccount.holder}
-금액: ${amount.toLocaleString("ko-KR")}원
-이미 입금하셨다면 ${businessInfo.phone}으로 알려 주세요.`;
+    const subject = guide.verb === "입금" ? "입금이" : "결제가";
+    return `안녕하세요 새순입니다. ${ordererName}님 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt}) ${subject} 아직 확인되지 않았어요. 아래 안내대로 ${guide.verb} 부탁드립니다.
+${guide.lines}
+${guide.tail}`;
   },
-  autoCanceled: (ordererName: string, dateKey: string, time: string, receipt: string, deadline: string) => {
+  autoCanceled: (ordererName: string, dateKey: string, time: string, receipt: string, deadline: string, verb: UnpaidGuide["verb"] = "입금") => {
     const [, month, day] = dateKey.split("-").map(Number);
-    return `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt})은 입금 기한(${deadline})까지 입금이 확인되지 않아 자동 취소되었습니다. 다시 예약하시려면 ${BOOKING_SITE_URL} 문의: ${businessInfo.phone}`;
+    const subject = verb === "입금" ? "입금이" : "결제가";
+    return `안녕하세요 새순입니다. ${ordererName}님의 ${month}/${day} ${hourLabel(time)} 예약(접수번호 ${receipt})은 ${verb} 기한(${deadline})까지 ${subject} 확인되지 않아 자동 취소되었습니다. 다시 예약하시려면 ${BOOKING_SITE_URL} 문의: ${businessInfo.phone}`;
   },
   canceled: (ordererName: string, dateKey: string, time: string, receipt: string, refunded: boolean) => {
     const [, month, day] = dateKey.split("-").map(Number);
@@ -223,24 +226,69 @@ export const autoSmsText = {
   },
 };
 
+/** 입금 전 예약에 "어떻게 내면 되는지" — 문자 본문 줄 + 마지막 줄 + "입금"/"결제" */
+export type UnpaidGuide = { verb: "입금" | "결제"; lines: string; tail: string };
+
+/**
+ * 입금 전 예약의 결제 안내 (2026-12-26 토스 라이브 키를 켜며 사용자 요청 — 토스 예약에 매장 계좌를 안내하면 자동 확인이 안 됨):
+ * - 토스 + 전용 계좌 발급됨 → 그 전용 계좌(입금하면 자동 확인)
+ * - 토스 + 결제창을 닫음(계좌·카드 결제 전) → 예약 조회에서 [입금 계좌 받기]/[카드 결제하기]
+ * - 그 밖(예전 방식 계좌이체·매장 예약 등) → 매장 계좌, "이미 입금하셨다면 알려 주세요"
+ */
+export function unpaidGuide(reservation: Pick<StoredReservation, "request"> & Partial<Pick<StoredReservation, "payment">>): UnpaidGuide {
+  const { request } = reservation;
+  const amount = `금액: ${request.totalPrice.toLocaleString("ko-KR")}원`;
+  const ask = `문의: ${businessInfo.phone}`;
+  if (request.tossPayment) {
+    const account = reservation.payment?.status === "WAITING_FOR_DEPOSIT" ? reservation.payment.virtualAccount : null;
+    if (account) {
+      return {
+        verb: "입금",
+        lines: `입금 계좌: ${tossBankName(account.bankCode)} ${account.accountNumber} (이 예약 전용 계좌)\n${amount} (금액이 같아야 입금돼요)\n입금하시면 자동으로 확인돼요.`,
+        tail: ask,
+      };
+    }
+    const bank = request.paymentMethod === "bank";
+    return {
+      verb: bank ? "입금" : "결제",
+      lines: `예약 조회 화면에서 [${bank ? ko.toss.payNowBank : ko.toss.payNow}]를 눌러 ${bank ? "이 예약 전용 입금 계좌를 받아 주세요" : "결제를 마쳐 주세요"}.\n예약 조회: ${BOOKING_SITE_URL}/check (예약자 성함·연락처로 조회)\n${amount}`,
+      tail: ask,
+    };
+  }
+  return {
+    verb: "입금",
+    lines: `입금 계좌: ${ko.bankCard.bank} ${bankAccount.number} ${bankAccount.holder}\n${amount}`,
+    tail: `이미 입금하셨다면 ${businessInfo.phone}으로 알려 주세요.`,
+  };
+}
+
+/** 문자에 적을 입금(결제) 기한 — 토스 전용 계좌가 매장 기한보다 먼저 닫히면(시간 단위 내림) 그 시각 */
+function unpaidDeadline(reservation: Parameters<typeof paymentDeadline>[0]) {
+  const deadline = paymentDeadline(reservation);
+  const due = reservation.payment?.status === "WAITING_FOR_DEPOSIT" ? reservation.payment.virtualAccount?.dueDate : undefined;
+  const dueAt = due ? new Date(`${due.slice(0, 19)}+09:00`) : null;
+  return dueAt && !Number.isNaN(dueAt.getTime()) && dueAt < deadline ? dueAt : deadline;
+}
+
 /**
  * 관리자가 직접 보내는 입금 요청 문자 기본 문구 — 자동 취소 대상이고 기한이 아직이면 기한 안내 문구,
  * 아니면 기한 없는 입금 부탁 문구 (2026-12-02 사용자 요청)
  */
 export function paymentRequestSmsText(
   reservation: Pick<StoredReservation, "id" | "createdAt" | "status" | "request"> &
-    Partial<Pick<StoredReservation, "adminMemo" | "cancelRequest">>,
+    Partial<Pick<StoredReservation, "adminMemo" | "cancelRequest" | "payment">>,
   now: Date,
 ) {
   const { request } = reservation;
   const receipt = reservation.id.slice(0, 8).toUpperCase();
+  const guide = unpaidGuide(reservation);
   if (isAutoCancelTarget(reservation)) {
-    const deadline = paymentDeadline(reservation);
+    const deadline = unpaidDeadline(reservation);
     if (deadline > now) {
-      return autoSmsText.paymentReminder(request.ordererName, request.date, request.time, receipt, request.totalPrice, formatDeadline(deadline));
+      return autoSmsText.paymentReminder(request.ordererName, request.date, request.time, receipt, formatDeadline(deadline), guide);
     }
   }
-  return autoSmsText.paymentRequest(request.ordererName, request.date, request.time, receipt, request.totalPrice);
+  return autoSmsText.paymentRequest(request.ordererName, request.date, request.time, receipt, guide);
 }
 
 /** 언제부터 언제까지 보낼 수 있는지 — 시작 전이거나 마감이 지나면 안 보냄 */
@@ -278,6 +326,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
               request.time,
               reservation.id.slice(0, 8).toUpperCase(),
               formatDeadline(paymentDeadline(reservation)),
+              request.tossPayment && request.paymentMethod !== "bank" ? "결제" : "입금",
             )
           : autoSmsText.canceled(
               request.ordererName,
@@ -293,15 +342,16 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
     return plans;
   }
 
-  // 입금 전 계좌이체 예약 — 입금 기한 3시간 전 안내 (기한이 지나면 server/autoCancel이 취소, 2026-11-30 사용자 요청)
+  // 입금 전 계좌이체·토스 결제 전 예약 — 입금 기한 3시간 전 안내 (기한이 지나면 server/autoCancel이 취소, 2026-11-30 사용자 요청)
+  // 토스 예약은 전용 계좌 또는 예약 조회에서 결제하라고 안내 (2026-12-26, unpaidGuide)
   if (orderer && isAutoCancelTarget(reservation)) {
     const text = autoSmsText.paymentReminder(
       request.ordererName,
       request.date,
       request.time,
       reservation.id.slice(0, 8).toUpperCase(),
-      request.totalPrice,
-      formatDeadline(paymentDeadline(reservation)),
+      formatDeadline(unpaidDeadline(reservation)),
+      unpaidGuide(reservation),
     );
     // 접수 1시간 뒤에도 입금 전이면 입금 요청 (2026-12-15 사용자 요청)
     const requestWindow = paymentRequestWindow(reservation);
@@ -542,14 +592,19 @@ export function buildEditedSmsText(before: StoredReservation["request"], after: 
  * 환불 완료 안내 문자 — 관리자가 "환불 완료"를 표시할 때 예약자에게 (2026-12-02 사용자 요청).
  * 금액은 적지 않음(일부 환불일 수 있어서), 손님이 적어 준 환불 은행이 있으면 "○○은행 계좌로"
  */
-export function buildRefundCompletedSmsText(reservation: Pick<StoredReservation, "id" | "request" | "cancelRequest">) {
+export function buildRefundCompletedSmsText(
+  reservation: Pick<StoredReservation, "id" | "request" | "cancelRequest"> & Partial<Pick<StoredReservation, "payment">>,
+) {
   const { request } = reservation;
   const [, month, day] = request.date.split("-").map(Number);
   const receipt = reservation.id.slice(0, 8).toUpperCase();
   const bank = reservation.cancelRequest?.refundBank?.trim();
-  const where = bank ? `요청하신 ${bank} 계좌로 ` : "";
+  // 토스로 카드 결제한 예약은 계좌가 아니라 카드 결제 취소로 돌려받음 (2026-12-26 토스 라이브)
+  const tossCard = Boolean(request.tossPayment && reservation.payment?.approvedAt && !reservation.payment.virtualAccount);
+  const where = tossCard ? "결제하신 카드로 " : bank ? `요청하신 ${bank} 계좌로 ` : "";
   return [
     `안녕하세요 새순입니다. ${request.ordererName}님 ${month}/${day} ${hourLabel(request.time)} 예약(접수번호 ${receipt}) ${where}환불이 완료되었습니다.`,
+    ...(tossCard ? [`카드사에 따라 취소 내역이 보이기까지 며칠 걸릴 수 있어요.`] : []),
     `확인 부탁드리며, 다음에 다시 찾아주세요. 감사합니다.`,
     `문의: ${businessInfo.phone}`,
   ].join("\n");

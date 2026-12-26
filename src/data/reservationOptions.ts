@@ -84,11 +84,10 @@ export const PAYPAL_FEE_RATE = 0.1;
 export const cardKinds: CardKind[] = ["online", "keyin"];
 
 /**
- * 계좌이체(예약마다 전용 입금 계좌) 입금 기한 — 받는 시간 1시간 전까지, 단 최대 72시간·최소 1시간.
- * 기한이 지나면 그 계좌로는 입금이 안 됨 (매장이 연락해 다시 안내)
+ * 계좌이체(예약마다 전용 입금 계좌) 입금 기한 최대 시간 — 기한은 매장 입금 기한(lib/autoCancel)에 맞춤(lib/tossPayment), 최소 1시간.
+ * 기한이 지나면 그 계좌로는 입금이 안 되고, 예약은 자동 취소됨
  */
 export const VIRTUAL_ACCOUNT_MAX_HOURS = 72;
-export const VIRTUAL_ACCOUNT_BEFORE_SLOT_HOURS = 1;
 
 /** 카드 결제하실 분 연락처 — 첫 번째가 기본값 */
 export const cardPayerTypes: CardPayerType[] = ["same", "other"];

@@ -10,7 +10,7 @@ import {
   shouldAutoCancel,
 } from "@/lib/autoCancel";
 import { findPaidTwin, getDueAutoSms, paymentRequestSmsText, skipsForDuplicate, type AutoSmsReservation } from "@/lib/autoSms";
-import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
+import type { ReservationRequest, ReservationStatus, TossPaymentRecord } from "@/types/reservation";
 
 const bouquet = allProducts.find((product) => product.category === "bouquet")!;
 
@@ -100,12 +100,11 @@ describe("입금 안 된 계좌이체 자동 취소 (lib/autoCancel)", () => {
     assert.equal(deadlineOf(r), "12/7 오후 11시 30분");
   });
 
-  it("대상 아님 — 카드·PayPal·토스·네이버·매장 예약·취소 요청·입금 확인·기능 켜기 전 접수", () => {
+  it("대상 아님 — 카드(키인)·PayPal·네이버·매장 예약·취소 요청·입금 확인·기능 켜기 전 접수", () => {
     const base = { date: "2026-12-09", time: "14:00", createdAt: "2026-12-07T14:00:00+09:00" };
     assert.equal(isAutoCancelTarget(reservation(base)), true);
     assert.equal(isAutoCancelTarget(reservation({ ...base, paymentMethod: "card" })), false);
     assert.equal(isAutoCancelTarget(reservation({ ...base, paymentMethod: "paypal" })), false);
-    assert.equal(isAutoCancelTarget(reservation({ ...base, extra: { tossPayment: true } })), false);
     assert.equal(
       isAutoCancelTarget(reservation({ ...base, extra: { naver: { bookingNumber: "1", paidAmount: 0, paymentLabel: "", requestNote: "" } } })),
       false,
@@ -134,6 +133,52 @@ describe("입금 안 된 계좌이체 자동 취소 (lib/autoCancel)", () => {
     // 매장이 직접 취소한 건 예전 취소 문구
     const manual = { ...canceled, adminMemo: "" };
     assert.match(getDueAutoSms(manual, kst("2026-12-08T14:10:00"))[0].text, /취소가 완료되었습니다/);
+  });
+});
+
+describe("토스 온라인 결제 예약 (2026-12-26 라이브 키를 켜며)", () => {
+  const base = { date: "2026-12-30", time: "14:00", createdAt: "2026-12-26T15:00:00+09:00" };
+  const record = (status: TossPaymentRecord["status"], virtual = true): TossPaymentRecord => ({
+    orderId: "5d7bbc7e-1234-4abc-8def-0123456789ab_a1",
+    paymentKey: status === "READY" ? null : "pk",
+    status,
+    method: virtual ? "가상계좌" : "카드",
+    amount: 62000,
+    approvedAt: status === "DONE" ? "2026-12-26T15:10:00+09:00" : null,
+    virtualAccount: virtual && status !== "READY" ? { bankCode: "11", accountNumber: "79012345678901", dueDate: "2026-12-27T14:00:00" } : null,
+    cashReceipt: null,
+    receiptUrl: null,
+    canceledAt: null,
+    updatedAt: "2026-12-26T15:00:00+09:00",
+  });
+
+  it("가상계좌·개인카드 모두 같은 기한 규칙으로 자동 취소 대상, 결제됐으면(금액 다름 등) 대상 아님", () => {
+    assert.equal(isAutoCancelTarget(reservation({ ...base, extra: { tossPayment: true } })), true);
+    assert.equal(isAutoCancelTarget(reservation({ ...base, paymentMethod: "card", extra: { tossPayment: true, cardKind: "online" } })), true);
+    assert.equal(isAutoCancelTarget({ ...reservation({ ...base, extra: { tossPayment: true } }), payment: record("DONE") }), false);
+  });
+
+  it("전용 계좌가 있으면 그 계좌(매장 계좌 아님), 결제창을 닫았으면 예약 조회에서 결제 안내", () => {
+    const waiting = { ...reservation({ ...base, extra: { tossPayment: true } }), payment: record("WAITING_FOR_DEPOSIT") };
+    const sms = getDueAutoSms(waiting, kst("2026-12-26T16:00:00"));
+    assert.deepEqual(sms.map((item) => item.kind), ["paymentRequest"]);
+    assert.match(sms[0].text, /입금이 아직 확인되지 않았어요\. 12\/27 오후 2시까지/);
+    assert.match(sms[0].text, /79012345678901 \(이 예약 전용 계좌\)/);
+    assert.match(sms[0].text, /자동으로 확인돼요/);
+    assert.doesNotMatch(sms[0].text, /302-0690-4409-61/);
+
+    const closedCard = {
+      ...reservation({ ...base, paymentMethod: "card", extra: { tossPayment: true, cardKind: "online" } }),
+      payment: record("READY", false),
+    };
+    const card = getDueAutoSms(closedCard, kst("2026-12-26T16:00:00"))[0].text;
+    assert.match(card, /결제가 아직 확인되지 않았어요/);
+    assert.match(card, /\[카드 결제하기\]/);
+    assert.match(card, /\/check/);
+    assert.match(paymentRequestSmsText({ ...closedCard, adminMemo: "" }, kst("2026-12-26T16:00:00")), /카드 결제하기/);
+
+    const canceled = { ...closedCard, status: "canceled" as const, adminMemo: autoCancelMemoLine(closedCard), updatedAt: "2026-12-27T15:00:00+09:00" };
+    assert.match(getDueAutoSms(canceled, kst("2026-12-27T15:10:00"))[0].text, /결제 기한\(12\/27 오후 3시\)까지 결제가 확인되지 않아/);
   });
 });
 

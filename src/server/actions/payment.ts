@@ -55,7 +55,7 @@ export async function startTossPayment(
     const now = new Date();
     const orderId = toTossOrderId(reservation.id, now.getTime().toString(36));
     await saveTossPayment(reservation.id, readyPaymentRecord(orderId, reservation.request.totalPrice, now));
-    return { ok: true, checkout: buildTossCheckout(reservation.id, reservation.request, toss.clientKey, orderId, now) };
+    return { ok: true, checkout: buildTossCheckout(reservation.id, reservation.request, toss.clientKey, orderId, now, reservation.createdAt) };
   } catch (error) {
     console.error("[payment] 결제창 다시 열기 실패", error instanceof Error ? error.message : "unknown");
     return { ok: false, code: "failed" };

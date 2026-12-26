@@ -1,7 +1,8 @@
 import { allProducts } from "@/data/products";
-import { VIRTUAL_ACCOUNT_BEFORE_SLOT_HOURS, VIRTUAL_ACCOUNT_MAX_HOURS } from "@/data/reservationOptions";
+import { VIRTUAL_ACCOUNT_MAX_HOURS } from "@/data/reservationOptions";
 import { tossBankName } from "@/data/tossBanks";
 import { ko } from "@/i18n/ko";
+import { paymentDeadline } from "@/lib/autoCancel";
 import { formatReceiptNumber } from "@/lib/format";
 import type {
   CustomerPaymentView,
@@ -70,12 +71,14 @@ export function tossCustomerPhone(phone: string) {
   return /^0\d{9,10}$/.test(digits) ? digits : null;
 }
 
-/** 가상계좌 입금 기한(시간) — 받는 시간 1시간 전까지, 1~72시간 */
-export function virtualAccountValidHours(request: Pick<ReservationRequest, "date" | "time">, now: Date) {
-  const slot = Date.parse(`${request.date}T${request.time}:00+09:00`);
-  const hours = Number.isNaN(slot)
-    ? VIRTUAL_ACCOUNT_MAX_HOURS
-    : Math.floor((slot - now.getTime()) / 3_600_000) - VIRTUAL_ACCOUNT_BEFORE_SLOT_HOURS;
+/**
+ * 가상계좌 입금 기한(시간, 1~72) — 매장 입금 기한(lib/autoCancel의 paymentDeadline: 접수 24시간·받는 시간 3시간 전 등)까지.
+ * 토스는 시간 단위라 내림 → 계좌는 기한보다 조금 일찍 닫힐 수 있음. 2026-12-26 라이브 키를 켜며 자동 취소 기한과 맞춤
+ * (그전엔 받는 시간 1시간 전·최대 72시간이라 매장 기한과 달랐음)
+ */
+export function virtualAccountValidHours(reservation: { createdAt: string; request: ReservationRequest }, now: Date) {
+  const deadline = paymentDeadline({ createdAt: reservation.createdAt, status: "received", request: reservation.request });
+  const hours = Math.floor((deadline.getTime() - now.getTime()) / 3_600_000);
   return Math.min(VIRTUAL_ACCOUNT_MAX_HOURS, Math.max(1, hours));
 }
 
@@ -104,6 +107,8 @@ export function buildTossCheckout(
   clientKey: string,
   orderId: string,
   now: Date,
+  /** 예약 접수 시각(ISO) — 입금 기한 계산용. 새 신청이면 now */
+  createdAt: string = now.toISOString(),
 ): TossCheckout {
   const virtual = request.paymentMethod === "bank";
   return {
@@ -115,7 +120,7 @@ export function buildTossCheckout(
     taxFreeAmount: taxFreeAmountOf(request),
     customerName: request.ordererName.slice(0, 100),
     customerMobilePhone: tossCustomerPhone(request.ordererPhone),
-    validHours: virtual ? virtualAccountValidHours(request, now) : null,
+    validHours: virtual ? virtualAccountValidHours({ createdAt, request }, now) : null,
   };
 }
 
