@@ -89,7 +89,8 @@ export function validateReservationRequest(
     const product = allProducts.find((candidate) => candidate.id === productId);
     if (!product) return fail(validation.unknownProduct);
     // 품절 상품 (2026-12-23 사용자 요청)
-    if (product.soldOut) return fail(messages[locale].salePeriod.soldOutServer(getSavedItemName({ productId: product.id, category: product.category, price: product.price }, messages[locale])));
+    // 손님 화면에서 뺀 종류(hidden — 2026-12-28 식물트리)도 품절과 같은 안내로 거절
+    if (product.soldOut || getCategory(product.category).hidden) return fail(messages[locale].salePeriod.soldOutServer(getSavedItemName({ productId: product.id, category: product.category, price: product.price }, messages[locale])));
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
       return fail(validation.quantity);
     }

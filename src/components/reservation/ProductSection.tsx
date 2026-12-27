@@ -5,7 +5,7 @@ import ErrorText from "@/components/ui/ErrorText";
 import { ChevronIcon, GridIcon } from "@/components/ui/icons";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { shoppingBag } from "@/data/chocolates";
-import { getCategory, productCategories, sortProductsByRank } from "@/data/products";
+import { getCategory, shownCategories, sortProductsByRank } from "@/data/products";
 import { siteLinksByCategory } from "@/data/shop";
 import { useT } from "@/hooks/useLocale";
 import { getGraduationPick } from "@/lib/graduationPick";
@@ -65,7 +65,8 @@ export default function ProductSection({
   const category = getCategory(categoryId);
   const copy = t.categories[categoryId];
   // 기간 한정 종류(크리스마스 식물트리 등)는 기간이 지나도 탭은 남기고 "판매 종료"로 보여줌 (2026-12-12 사용자 요청)
-  const visibleCategories = productCategories;
+  // 손님 화면에서 뺀 종류(hidden — 2026-12-28 식물트리)는 탭에 안 나옴
+  const visibleCategories = shownCategories;
   const saleEndedText = getSaleEndedText(categoryId, now, t);
   const siteLink = siteLinksByCategory[categoryId];
   const nextCategory =

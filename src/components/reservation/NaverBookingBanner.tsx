@@ -1,5 +1,5 @@
 import { ChevronIcon } from "@/components/ui/icons";
-import { productCategories } from "@/data/products";
+import { shownCategories } from "@/data/products";
 import { naverBookingUrls } from "@/data/shop";
 import { useT } from "@/hooks/useLocale";
 import { NAVER_LINKS_ID } from "./sections";
@@ -17,7 +17,7 @@ export default function NaverBookingBanner() {
       <p className="text-[15px] font-bold text-ink">{t.naverBanner.title}</p>
       <p className="mt-0.5 text-[13px] text-sub">{t.naverBanner.description}</p>
       <ul className="mt-2.5 grid auto-cols-fr grid-flow-col gap-2">
-        {productCategories.flatMap((category) => {
+        {shownCategories.flatMap((category) => {
           const url = naverBookingUrls[category.id];
           return url ? [{ category, url }] : [];
         }).map(({ category, url }) => (

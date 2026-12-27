@@ -2,7 +2,7 @@ import Image from "next/image";
 import { ChevronIcon } from "@/components/ui/icons";
 import { useT } from "@/hooks/useLocale";
 import { usePhotos } from "@/hooks/usePhotos";
-import { productCategories } from "@/data/products";
+import { shownCategories } from "@/data/products";
 import { isSaleEnded } from "@/lib/salePeriod";
 import { thumbnailSlot } from "@/lib/sitePhotos";
 import type { Now } from "@/lib/time";
@@ -29,7 +29,7 @@ export default function CategoryEntry({
 
       {/* 종류가 4개(치이카와 꽃다발 추가, 2026-11-17)라 휴대폰에서도 보기 좋게 2×2 */}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {productCategories.map((category) => {
+        {shownCategories.map((category) => {
           const count = countByCategory[category.id];
           const copy = t.categories[category.id];
           return (

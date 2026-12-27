@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { allProducts, getCategory } from "@/data/products";
+import { allProducts, getCategory, shownCategories } from "@/data/products";
 import { getSaleEndedText, getSalePeriodNoticeText, isSaleEnded } from "@/lib/salePeriod";
 import { getMinPriceConflict, getSalePeriodConflict, getSelectionIssue } from "@/lib/selection";
 import { validateReservationRequest } from "@/lib/reservationValidation";
@@ -109,11 +109,11 @@ describe("크리스마스 식물트리 기간 한정 (lib/salePeriod)", () => {
     assert.equal(getSelectionIssue(selection(b50.id, "2026-12-24"), now), "price");
   });
 
-  it("서버 검사: 12/24 통과, 12/29 거절", () => {
-    assert.equal(validateReservationRequest(request(araucaria, "2026-12-24"), now, submittedAt).ok, true);
-    const late = validateReservationRequest(request(araucaria, "2026-12-29"), now, submittedAt);
-    assert.equal(late.ok, false);
-    if (!late.ok) assert.match(late.message, /크리스마스 식물트리.*12월 28일/);
+  it("서버 검사: 탭을 없앤 뒤(2026-12-28 hidden)는 기간 안 날짜도 거절", () => {
+    assert.equal(getCategory("xmastree").hidden, true);
+    assert.equal(shownCategories.some((category) => category.id === "xmastree"), false);
+    const result = validateReservationRequest(request(araucaria, "2026-12-24"), now, submittedAt);
+    assert.equal(result.ok, false);
   });
 
   it("품절 상품(포인세티아)은 서버에서 거절 (2026-12-23)", () => {

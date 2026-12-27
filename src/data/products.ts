@@ -41,6 +41,11 @@ export type ProductCategory = {
   lastDate?: string;
   /** 졸업시즌 등 최소 금액 규칙(minPricePeriods)에서 빠지는 종류 */
   minPriceExempt?: boolean;
+  /**
+   * 손님 화면에서 뺀 종류 — 탭·입구 카드·네이버 버튼에 안 나오고 서버도 새 예약을 거절.
+   * 상품 정보는 남겨 두어 지난 예약의 이름·관리자·노션은 그대로 (2026-12-28 사용자 요청: 크리스마스 식물트리 탭 없앰)
+   */
+  hidden?: boolean;
 };
 
 type CategoryInfo<C extends ProductCategoryId> = Omit<ProductCategory, "id" | "products" | "startingPrice"> & {
@@ -381,6 +386,8 @@ const xmastree = defineKeyedCategory(
     featured: false,
     lastDate: "2026-12-28",
     minPriceExempt: true,
+    // 2026-12-28 사용자 요청으로 탭을 없앰 — 내년에 다시 팔려면 hidden을 지우고 lastDate를 바꿈
+    hidden: true,
   },
   [
     { key: "araucaria", price: 35000, cover: 0, images: photos(["xmastree-araucaria-01.jpg"]) },
@@ -392,6 +399,9 @@ const xmastree = defineKeyedCategory(
 );
 
 export const productCategories: ProductCategory[] = [bouquet, basket, orchid, doll, xmastree];
+
+/** 손님 화면(탭·입구 카드)에 보여줄 종류 — hidden 뺌 */
+export const shownCategories: ProductCategory[] = productCategories.filter((category) => !category.hidden);
 
 /** 모든 상품 id — "bouquet-50000" | ... | "doll-chiikawa" (언어 파일의 products 키) */
 export type ProductId = (typeof bouquet | typeof basket | typeof orchid | typeof doll | typeof xmastree)["products"][number]["id"];
