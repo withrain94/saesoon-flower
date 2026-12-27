@@ -4,6 +4,7 @@ import {
   allProducts,
   getCategory,
   productCategories,
+  shownCategories,
   sortProductsByRank,
   storeOnlyItemNames,
   type Product,
@@ -107,7 +108,7 @@ export function needsColorChoice(items: OrderItem[]) {
 
 /** "꽃다발·꽃바구니·호접난" — 안내 문구용 (종류 이름을 직접 나열하지 않기) */
 export function getCategoryNames(t: Messages = ko) {
-  return productCategories.map((category) => t.categories[category.id].name).join(t.format.listSeparator);
+  return shownCategories.map((category) => t.categories[category.id].name).join(t.format.listSeparator);
 }
 
 /** 상품 제목·설명 문구 (언어별). id는 products.ts에서 만든 값이라 항상 언어 파일에 있음 */
