@@ -1012,11 +1012,14 @@ export const en: Messages = {
   minPrice: {
     names: { graduation: "Graduation season" },
     period: (name: string, sm: number, sd: number, em: number, ed: number) => `${name} (${sm}/${sd}–${em}/${ed})`,
-    upcoming: (period: string, price: string) => `For pickup/delivery during ${period}, items start from ${price}.`,
-    blocked: (period: string, price: string) => `Your date falls in ${period}, so items start from ${price}.`,
-    conflict: (period: string, price: string, items: string) =>
-      `During ${period}, items start from ${price}. Please remove ${items} or choose another date.`,
-    server: (period: string, price: string) => `During ${period}, items start from ${price}. Please choose your items again.`,
+    upcoming: (period: string, price: string, count: number) =>
+      `For pickup/delivery during ${period}, items start from ${price} (available if you order ${count} or more flower items together).`,
+    blocked: (period: string, price: string, count: number) =>
+      `Your date falls in ${period}: please order ${count} or more flower items together (a single item starts from ${price}).`,
+    conflict: (period: string, price: string, items: string, count: number) =>
+      `During ${period}, ${items} can be ordered only with ${count} or more flower items. Please add more flowers, choose an item from ${price}, or pick another date.`,
+    server: (period: string, price: string, count: number) =>
+      `During ${period}, a single flower item starts from ${price}. Please order ${count} or more flower items or choose your items again.`,
   },
   salePeriod: {
     ended: (month: number, day: number) => `Sales have ended. (Available for dates up to ${month}/${day})`,

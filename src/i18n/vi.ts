@@ -1003,11 +1003,14 @@ export const vi: Messages = {
   minPrice: {
     names: { graduation: "Mùa tốt nghiệp" },
     period: (name: string, sm: number, sd: number, em: number, ed: number) => `${name} (${sd}/${sm}–${ed}/${em})`,
-    upcoming: (period: string, price: string) => `Đơn nhận hoa trong ${period} chỉ áp dụng từ ${price}.`,
-    blocked: (period: string, price: string) => `Ngày bạn chọn thuộc ${period}, chỉ đặt được sản phẩm từ ${price}.`,
-    conflict: (period: string, price: string, items: string) =>
-      `Trong ${period}, chỉ đặt được sản phẩm từ ${price}. Vui lòng bỏ ${items} hoặc chọn ngày khác.`,
-    server: (period: string, price: string) => `Trong ${period}, chỉ đặt được sản phẩm từ ${price}. Vui lòng chọn lại sản phẩm.`,
+    upcoming: (period: string, price: string, count: number) =>
+      `Đơn nhận hoa trong ${period} chỉ áp dụng từ ${price} (đặt cùng lúc từ ${count} sản phẩm hoa trở lên thì vẫn được).`,
+    blocked: (period: string, price: string, count: number) =>
+      `Ngày bạn chọn thuộc ${period}: vui lòng đặt cùng lúc từ ${count} sản phẩm hoa trở lên (chỉ 1 sản phẩm thì từ ${price}).`,
+    conflict: (period: string, price: string, items: string, count: number) =>
+      `Trong ${period}, chỉ đặt được ${items} khi đặt từ ${count} sản phẩm hoa trở lên. Vui lòng thêm hoa, đổi sang sản phẩm từ ${price} hoặc chọn ngày khác.`,
+    server: (period: string, price: string, count: number) =>
+      `Trong ${period}, chỉ 1 sản phẩm hoa thì từ ${price}. Vui lòng đặt từ ${count} sản phẩm hoa trở lên hoặc chọn lại sản phẩm.`,
   },
   salePeriod: {
     ended: (month: number, day: number) => `Đã ngừng bán. (Chỉ nhận đơn đến ngày ${day}/${month})`,

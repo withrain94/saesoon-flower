@@ -98,7 +98,7 @@ describe("졸업시즌 최소 금액 (lib/minPrice)", () => {
     assert.equal(getMinPriceNotice(b50.price, null, toNowInTimeZone(new Date("2027-02-27T10:00+09:00"))), null);
     assert.equal(
       getMinPriceNoticeText(b50.price, null, now)?.text,
-      "졸업시즌(12/23~2/26)에 받으시는 예약은 60,000원부터 가능해요.",
+      "졸업시즌(12/23~2/26)에 받으시는 예약은 60,000원부터 가능해요. (꽃 상품을 2개 이상 함께 담으시면 가능)",
     );
     assert.match(getMinPriceNoticeText(b50.price, null, now, en)!.text, /Graduation season \(12\/23–2\/26\)/);
   });
@@ -109,6 +109,18 @@ describe("졸업시즌 최소 금액 (lib/minPrice)", () => {
     assert.equal(getSelectionIssue(selection(b50.id, "2026-12-22"), now), null);
     assert.equal(getSelectionIssue(selection(b60.id, "2026-12-24"), now), null);
     assert.equal(getMinPriceConflict(selection(b50.id, null)), null);
+  });
+
+  it("꽃 상품 합쳐 2개 이상이면 5만원 꽃다발도 가능 (2026-12-28 사용자 요청)", () => {
+    const two = (quantities: Record<string, number>): Selection => ({ quantities, chocolates: {}, date: "2026-12-24", time: "15:00" });
+    assert.equal(getMinPriceConflict(two({ [b50.id]: 2 })), null);
+    assert.equal(getMinPriceConflict(two({ [b50.id]: 1, [b60.id]: 1 })), null);
+    assert.match(getMinPriceConflict(two({ [b50.id]: 1 }))!, /2개 이상/);
+    // 초콜릿은 개수에 안 셈
+    assert.match(getMinPriceConflict({ ...two({ [b50.id]: 1 }), chocolates: { "happyhippo-1": 3 } })!, /2개 이상/);
+    const req2 = request(b50, "2026-12-24");
+    const doubled = { ...req2, items: [{ ...req2.items[0], quantity: 2 }], deliveries: [req2.deliveries[0], { ...req2.deliveries[0], unitNo: 2 }], totalQuantity: 2, totalPrice: 100000 };
+    assert.equal(validateReservationRequest(doubled, now, submittedAt).ok, true);
   });
 
   it("서버 검사도 거절 (손님이 화면을 우회해도)", () => {

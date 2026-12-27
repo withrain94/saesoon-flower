@@ -226,8 +226,9 @@ export const closedDates: string[] = ["2026-12-11", "2026-12-12", "2026-12-13"];
  * 새 기간은 한 줄 추가 (start·end 모두 포함되는 날).
  */
 export const minPricePeriods = [
-  { id: "graduation", start: "2026-12-23", end: "2027-02-26", minPrice: 60000 },
-] as const satisfies { id: string; start: string; end: string; minPrice: number }[];
+  // minFlowerCount: 꽃 상품을 이 개수 이상 함께 담으면 최소 금액보다 싼 상품도 됨 (2026-12-28 사용자 요청 — 5만원 꽃다발은 꽃 2개 이상일 때)
+  { id: "graduation", start: "2026-12-23", end: "2027-02-26", minPrice: 60000, minFlowerCount: 2 },
+] as const satisfies { id: string; start: string; end: string; minPrice: number; minFlowerCount: number }[];
 
 export type MinPricePeriod = (typeof minPricePeriods)[number];
 

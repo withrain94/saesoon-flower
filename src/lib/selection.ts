@@ -152,15 +152,18 @@ export function isScheduleBookable(selection: Selection, now: Now | null, forEve
 export function getMinPriceConflict(selection: Selection, t: Messages = ko): string | null {
   const period = selection.date ? getMinPricePeriodOn(selection.date) : undefined;
   if (!period) return null;
+  const orderItems = getOrderItems(selection);
   const blocked = getBlockedByMinPrice(
-    getOrderItems(selection).map((item) => item.product),
+    orderItems.map((item) => item.product),
     selection.date,
+    orderItems.reduce((sum, item) => sum + item.quantity, 0),
   );
   if (blocked.length === 0) return null;
   return t.minPrice.conflict(
     describeMinPricePeriod(period, t),
     t.format.price(period.minPrice),
     blocked.map((product) => getItemName(product, t)).join(", "),
+    period.minFlowerCount,
   );
 }
 
