@@ -6,7 +6,16 @@ import ItemFilterTabs from "@/components/admin/ItemFilterTabs";
 import AdminSearchForm from "@/components/admin/AdminSearchForm";
 import { adminStatusFilters, getStatusFilter } from "@/data/reservationStatus";
 import { ko } from "@/i18n/ko";
-import { countItems, isMadeOrDone, itemFilterTabs, parseItemFilter, sortMadeLast } from "@/lib/adminItemFilter";
+import {
+  countItems,
+  isMadeOrDone,
+  itemFilterTabs,
+  parseItemFilter,
+  parseReceiveFilter,
+  receiveFilterTabs,
+  receiveOf,
+  sortMadeLast,
+} from "@/lib/adminItemFilter";
 import { formatAdminDate } from "@/lib/adminFormat";
 import { parseSearchQuery, searchReservations } from "@/lib/adminSearch";
 import { AUTO_DELIVERED_AFTER_DAYS, autoDeliveredCutoffKey } from "@/lib/autoStatus";
@@ -78,10 +87,11 @@ function HiddenNotice({ count }: { count: number }) {
 
 export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
   const email = await requireAdmin();
-  const { status, item, q } = await searchParams;
+  const { status, item, receive, q } = await searchParams;
   const query = parseSearchQuery(q);
   const filter = getStatusFilter(typeof status === "string" ? status : undefined);
   const itemFilter = parseItemFilter(item);
+  const receiveFilter = parseReceiveFilter(receive);
 
   const result = await Promise.all([
     // 검색하면 상태·숨김과 상관없이 예약 전체에서 찾음 (2026-12-04 사용자 요청)
@@ -118,8 +128,14 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       : allListed;
   const hiddenCount = query ? 0 : allListed.length - statusListed.length;
   // 품목 고르기 (2026-12-02 사용자 요청) — 그 종류 상품이 든 예약만 (검색 중엔 안 씀)
-  const listed = itemFilter && !query ? statusListed.filter((r) => countItems(r, itemFilter) > 0) : statusListed;
-  const itemLabel = itemFilter ? ko.categories[itemFilter].name : null;
+  // 받는 방법 고르기 (2026-12-27 사용자 요청) — 픽업·배송 따로. 두 고르기는 함께 걸리고, 탭 숫자는 다른 쪽 고르기를 반영
+  const byItem = itemFilter && !query ? statusListed.filter((r) => countItems(r, itemFilter) > 0) : statusListed;
+  const byReceive = receiveFilter && !query ? statusListed.filter((r) => receiveOf(r) === receiveFilter) : statusListed;
+  const listed = receiveFilter && !query ? byItem.filter((r) => receiveOf(r) === receiveFilter) : byItem;
+  const itemLabel =
+    [itemFilter ? ko.categories[itemFilter].name : "", receiveFilter ? (receiveFilter === "pickup" ? "픽업" : "배송") : ""]
+      .filter(Boolean)
+      .join(" · ") || null;
 
   return (
     <>
@@ -138,12 +154,15 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
               counts={result?.[1] ?? null}
               hiddenActiveCount={hiddenCount}
               item={itemFilter}
+              receive={receiveFilter}
             />
             <ItemFilterTabs
               statusId={filter.id}
               defaultStatusId={adminStatusFilters[0].id}
               activeItem={itemFilter}
-              tabs={itemFilterTabs(statusListed)}
+              tabs={itemFilterTabs(byReceive)}
+              activeReceive={receiveFilter}
+              receiveTabs={receiveFilterTabs(byItem)}
             />
           </>
         )}
@@ -280,7 +299,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
                   <span className="text-[12px] font-semibold text-sub">{reservations.length}건</span>
                   {itemFilter && !query && (
                     <span className="text-[13px] font-bold text-brand-dark">
-                      {itemLabel} {reservations.reduce((sum, r) => sum + countItems(r, itemFilter), 0)}개
+                      {ko.categories[itemFilter].name} {reservations.reduce((sum, r) => sum + countItems(r, itemFilter), 0)}개
                     </span>
                   )}
                 </h2>

@@ -41,3 +41,23 @@ export function isMadeOrDone(reservation: StoredReservation) {
 export function sortMadeLast(reservations: StoredReservation[]) {
   return [...reservations.filter((r) => !isMadeOrDone(r)), ...reservations.filter(isMadeOrDone)];
 }
+
+/** 받는 방법 고르기 (2026-12-27 사용자 요청 — 배송과 픽업 따로 보기). 주소 ?receive=pickup|delivery */
+export type ReceiveFilter = "pickup" | "delivery";
+
+export function parseReceiveFilter(value: string | string[] | undefined): ReceiveFilter | null {
+  return value === "pickup" || value === "delivery" ? value : null;
+}
+
+/** 예전 예약(받는 방법 없음)은 픽업으로 봄 — 신청서 기본값과 같음 */
+export function receiveOf(reservation: StoredReservation): ReceiveFilter {
+  return reservation.request.receiveMethod === "delivery" ? "delivery" : "pickup";
+}
+
+export function receiveFilterTabs(reservations: StoredReservation[]) {
+  return (["pickup", "delivery"] as const).map((id) => ({
+    id,
+    label: id === "pickup" ? "🏪 픽업" : "🚚 배송",
+    count: reservations.filter((reservation) => receiveOf(reservation) === id).length,
+  }));
+}

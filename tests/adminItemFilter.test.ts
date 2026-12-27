@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { countItems, itemFilterTabs, parseItemFilter, sortMadeLast } from "@/lib/adminItemFilter";
+import {
+  countItems,
+  itemFilterTabs,
+  parseItemFilter,
+  parseReceiveFilter,
+  receiveFilterTabs,
+  receiveOf,
+  sortMadeLast,
+} from "@/lib/adminItemFilter";
 import type { StoredReservation } from "@/types/reservation";
 
 const reservation = (items: [StoredReservation["request"]["items"][number]["category"], number][]) =>
@@ -25,5 +33,17 @@ describe("관리자 품목 고르기 (lib/adminItemFilter)", () => {
     const r = (id: string, status: string) => ({ id, status }) as unknown as StoredReservation;
     const list = [r("a", "made"), r("b", "confirmed"), r("c", "delivered"), r("d", "received"), r("e", "canceled")];
     assert.deepEqual(sortMadeLast(list).map((x) => x.id), ["b", "d", "a", "c", "e"]);
+  });
+  it("받는 방법 고르기 — 픽업·배송 따로, 예전 예약(받는 방법 없음)은 픽업", () => {
+    const r = (receiveMethod?: string) => ({ request: { items: [], receiveMethod } }) as unknown as StoredReservation;
+    assert.equal(parseReceiveFilter("delivery"), "delivery");
+    assert.equal(parseReceiveFilter("pickup"), "pickup");
+    assert.equal(parseReceiveFilter("x"), null);
+    assert.equal(receiveOf(r()), "pickup");
+    assert.equal(receiveOf(r("delivery")), "delivery");
+    assert.deepEqual(
+      receiveFilterTabs([r("pickup"), r("delivery"), r(), r("delivery")]).map((tab) => [tab.id, tab.count]),
+      [["pickup", 2], ["delivery", 2]],
+    );
   });
 });

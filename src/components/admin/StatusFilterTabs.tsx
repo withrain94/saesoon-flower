@@ -8,6 +8,7 @@ export default function StatusFilterTabs({
   counts,
   hiddenActiveCount = 0,
   item = null,
+  receive = null,
 }: {
   activeId: string;
   counts: Record<ReservationStatus, number> | null;
@@ -15,8 +16,10 @@ export default function StatusFilterTabs({
   hiddenActiveCount?: number;
   /** 고른 품목 (ItemFilterTabs) — 상태를 바꿔도 품목은 그대로 */
   item?: string | null;
+  /** 고른 받는 방법 (픽업·배송) — 상태를 바꿔도 그대로 */
+  receive?: string | null;
 }) {
-  const itemQuery = item ? "item=" + item : "";
+  const itemQuery = [item ? "item=" + item : "", receive ? "receive=" + receive : ""].filter(Boolean).join("&");
   return (
     <nav aria-label="예약 상태" className="-mx-4 overflow-x-auto px-4">
       <ul className="flex gap-1.5 whitespace-nowrap">
