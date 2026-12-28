@@ -135,9 +135,9 @@ export function validateReservationRequest(
       ),
     );
   }
-  // 졸업시즌 등 — 받는 날짜가 기간 안이면 최소 금액보다 싼 꽃 상품은 안 됨
+  // 졸업시즌 등: 받는 날짜와 상품 합계(유료 추가 상품 포함), 꽃 수량으로 검사
   const minPricePeriod = getMinPricePeriodOn(date);
-  if (minPricePeriod && getBlockedByMinPrice(items, date, totalQuantity).length > 0) {
+  if (minPricePeriod && getBlockedByMinPrice(items, date, totalQuantity, totalPrice).length > 0) {
     return fail(
       messages[locale].minPrice.server(
         describeMinPricePeriod(minPricePeriod, messages[locale]),
