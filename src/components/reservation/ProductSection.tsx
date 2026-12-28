@@ -88,7 +88,7 @@ export default function ProductSection({
     const periodText = getSalePeriodNoticeText(product.category, date, t);
     if (periodText) return { kind: "blocked" as const, text: periodText };
     if (category.minPriceExempt) return null;
-    // 졸업시즌 최소 금액은 꽃 2개 이상이면 되므로 수량은 막지 않고 안내만 (2026-12-28 사용자 요청)
+    // 합계 또는 꽃 수량으로 조건을 충족할 수 있으므로 수량을 막지 않고 안내만
     const priceText = getMinPriceNoticeText(product.price, date, now, t);
     return priceText && { kind: "upcoming" as const, text: priceText.text };
   }
