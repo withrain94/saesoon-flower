@@ -965,13 +965,13 @@ export const zh: Messages = {
     names: { graduation: "毕业季" },
     period: (name: string, sm: number, sd: number, em: number, ed: number) => `${name}（${sm}/${sd}~${em}/${ed}）`,
     upcoming: (period: string, price: string, count: number) =>
-      `${period}取花的预约，${price}起可预约。（同时订购${count}件以上鲜花商品即可）`,
+      `在${period}取花，订单总额（含加购商品）满${price}，或同时订购至少${count}件鲜花商品，即可预约。`,
     blocked: (period: string, price: string, count: number) =>
-      `您选择的日期在${period}内，需同时订购${count}件以上鲜花商品。（只订1件时${price}起）`,
+      `您选择的日期在${period}内。订单总额（含加购商品）满${price}，或订购至少${count}件鲜花商品，即可预约。`,
     conflict: (period: string, price: string, items: string, count: number) =>
-      `${period}期间，同时订购${count}件以上鲜花商品才能预约${items}。请再添加鲜花、换成${price}以上的商品或选择其他日期。`,
+      `如需在${period}预约${items}，请加购商品使订单总额达到${price}，或订购至少${count}件鲜花商品。`,
     server: (period: string, price: string, count: number) =>
-      `${period}期间只订1件鲜花商品时${price}起可预约。请订购${count}件以上或重新选择商品。`,
+      `在${period}，订单总额（含加购商品）须满${price}，或订购至少${count}件鲜花商品，方可预约。`,
   },
   salePeriod: {
     ended: (month: number, day: number) => `已停止销售。（仅限${month}月${day}日前取花/送达的预约）`,
