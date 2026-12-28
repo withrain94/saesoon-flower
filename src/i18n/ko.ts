@@ -1060,18 +1060,18 @@ export const ko = {
   minPrice: {
     names: { graduation: "졸업시즌" },
     period: (name: string, sm: number, sd: number, em: number, ed: number) => `${name}(${sm}/${sd}~${em}/${ed})`,
-    /** 날짜를 아직 안 골랐을 때 상품 칸 안내 — count: 꽃 상품을 이 개수 이상 담으면 가능 (2026-12-28 사용자 요청) */
+    /** 날짜를 아직 안 골랐을 때 상품 칸 안내 */
     upcoming: (period: string, price: string, count: number) =>
-      `${period}에 받으시는 예약은 ${price}부터 가능해요. (꽃 상품을 ${count}개 이상 함께 담으시면 가능)`,
+      `${period}에 받으시는 예약은 추가 상품을 포함해 합계 ${price} 이상이거나, 꽃 상품을 ${count}개 이상 담으면 가능해요.`,
     /** 고른 날짜가 기간 안일 때 상품 칸 안내 */
     blocked: (period: string, price: string, count: number) =>
-      `고르신 날짜는 ${period}이라 꽃 상품을 ${count}개 이상 함께 담으셔야 예약할 수 있어요. (1개만이면 ${price}부터)`,
+      `고르신 날짜는 ${period}이에요. 추가 상품을 포함한 합계가 ${price} 이상이거나, 꽃 상품을 ${count}개 이상 담으면 예약할 수 있어요.`,
     /** 담은 상품이 고른 날짜에 안 될 때 (상품·날짜 칸) */
     conflict: (period: string, price: string, items: string, count: number) =>
-      `${period}에는 꽃 상품을 ${count}개 이상 함께 담으셔야 ${items}을 예약할 수 있어요. 꽃을 더 담거나, ${price} 이상 상품으로 바꾸거나, 다른 날짜를 골라 주세요.`,
+      `${period}에 ${items}을 예약하려면 추가 상품을 담아 합계 ${price} 이상으로 맞추거나, 꽃 상품을 ${count}개 이상 담아 주세요.`,
     /** 서버에서 다시 검사할 때 */
     server: (period: string, price: string, count: number) =>
-      `${period}에는 꽃 상품 1개만이면 ${price}부터 예약할 수 있어요. 꽃 상품을 ${count}개 이상 담거나 상품을 다시 골라 주세요.`,
+      `${period}에는 추가 상품을 포함한 합계가 ${price} 이상이거나, 꽃 상품을 ${count}개 이상 담아야 예약할 수 있어요.`,
   },
   /** 기간 한정 종류(크리스마스 식물트리 등 — data/products의 lastDate) */
   salePeriod: {

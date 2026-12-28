@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { allProducts } from "@/data/products";
 import { buildBusinessDocument, cleanDocumentItemNames, documentDefaultNames } from "@/lib/documents";
 import { validateReservationRequest } from "@/lib/reservationValidation";
+import { getMinPriceConflict } from "@/lib/selection";
 import { toNowInTimeZone } from "@/lib/time";
 import type { ReservationRequest } from "@/types/reservation";
 
@@ -71,6 +72,36 @@ describe("서버에서 다시 검사 (lib/reservationValidation)", () => {
   it("기본 예약은 통과", () => {
     const result = check(request());
     assert.equal(result.ok, true);
+  });
+
+  it("졸업시즌 5만원 꽃다발: 유료 추가 상품을 포함한 합계로 6만원 기준을 검사", () => {
+    const date = "2026-12-29";
+    const seasonSubmittedAt = new Date("2026-12-27T10:00+09:00");
+    const seasonNow = toNowInTimeZone(seasonSubmittedAt);
+    const verify = (chocolates: ReservationRequest["chocolates"], expected: number) => {
+      const result = validateReservationRequest(request({ date, chocolates, totalPrice: 999999 }), seasonNow, seasonSubmittedAt);
+      const selection = {
+        date,
+        time: "15:00",
+        quantities: { [bouquet.id]: 1 },
+        chocolates: Object.fromEntries(chocolates.map(({ chocolateId, quantity }) => [chocolateId, quantity])),
+      };
+      if (expected < 60000) {
+        assert.ok(!result.ok);
+        assert.match(result.message, /졸업시즌/);
+        assert.match(getMinPriceConflict(selection) ?? "", /졸업시즌/);
+      } else {
+        assert.ok(result.ok);
+        assert.equal(result.request.totalPrice, expected);
+        assert.equal(getMinPriceConflict(selection), null);
+      }
+    };
+    const doll = { chocolateId: "doll-chiikawa", price: 8000, quantity: 1 } as const;
+    verify([], 50000);
+    verify([doll], 58000);
+    verify([doll, { chocolateId: "shoppingbag", price: 2000, quantity: 1 }], 60000);
+    verify([{ chocolateId: "happyhippo-10", price: 15000, quantity: 1 }], 65000);
+    assert.equal(getMinPriceConflict({ date, time: "15:00", quantities: { [bouquet.id]: 2 }, chocolates: {} }), null);
   });
 
   it("개인정보 동의가 없으면 거절", () => {

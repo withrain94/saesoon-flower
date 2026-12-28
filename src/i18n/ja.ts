@@ -1005,13 +1005,13 @@ export const ja: Messages = {
     names: { graduation: "卒業シーズン" },
     period: (name: string, sm: number, sd: number, em: number, ed: number) => `${name}（${sm}/${sd}~${em}/${ed}）`,
     upcoming: (period: string, price: string, count: number) =>
-      `${period}にお受け取りのご予約は${price}からとなります。（お花の商品を${count}点以上一緒にご注文の場合は可能）`,
+      `${period}にお受け取りの場合、追加商品を含む合計が${price}以上、またはお花の商品を${count}点以上ご注文いただくとご予約できます。`,
     blocked: (period: string, price: string, count: number) =>
-      `選択された日付は${period}のため、お花の商品を${count}点以上一緒にご注文ください。（1点のみの場合は${price}から）`,
+      `選択された日付は${period}です。追加商品を含む合計が${price}以上、またはお花の商品が${count}点以上でご予約できます。`,
     conflict: (period: string, price: string, items: string, count: number) =>
-      `${period}は、お花の商品を${count}点以上ご注文の場合のみ${items}をご予約いただけます。お花を追加するか、${price}以上の商品に変更するか、別の日付をお選びください。`,
+      `${period}に${items}をご予約するには、追加商品を含む合計を${price}以上にするか、お花の商品を${count}点以上お選びください。`,
     server: (period: string, price: string, count: number) =>
-      `${period}はお花の商品1点のみの場合${price}からとなります。お花を${count}点以上にするか、商品を選び直してください。`,
+      `${period}は、追加商品を含む合計が${price}以上、またはお花の商品が${count}点以上でご予約できます。`,
   },
   salePeriod: {
     ended: (month: number, day: number) => `販売は終了しました。（${month}月${day}日お受け取り分まで）`,
