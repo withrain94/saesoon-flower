@@ -55,6 +55,7 @@ export default function ReceiveMethodField({
         )}
         <p className="mt-1 text-[13px] text-body">{copy.feeTitle}</p>
         <p className="mt-0.5 text-[13px] font-semibold text-brand-dark">🏪 {copy.pickupFree}</p>
+        <p className="mt-1 text-[12.5px] font-semibold text-danger">🌙 {copy.nightSurcharge}</p>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">

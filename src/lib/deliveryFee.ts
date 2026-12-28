@@ -20,13 +20,24 @@ export type DeliveryFeeState =
   /** 10만원 이상 / 호접난 식당 배송만 — 자동으로 무료 */
   | "autoFree";
 
-type FeeRequest = Pick<ReservationRequest, "receiveMethod" | "totalPrice" | "items" | "orchidDelivery" | "deliveryFee">;
+type FeeRequest = Pick<ReservationRequest, "receiveMethod" | "totalPrice" | "items" | "orchidDelivery" | "deliveryFee" | "time">;
+
+/**
+ * 저녁 6시 ~ 아침 8시 배송 — 무료배송 기준과 관계없이 할증이 붙을 수 있음 (2026-12-29 사용자 요청, 붙으면 매장이 문자 안내).
+ * 18시 예약부터, 8시 예약은 포함 안 함(인재개발원 아침 8시 배송)
+ */
+export function isNightDelivery(time: string) {
+  const hour = Number(time.split(":")[0]);
+  return Number.isFinite(hour) && (hour >= 18 || hour < 8);
+}
 
 /** 배송 예약의 배송비 상태 — 픽업이면 null */
 export function getDeliveryFeeState(request: FeeRequest): DeliveryFeeState | null {
   if (request.receiveMethod !== "delivery") return null;
   if (request.deliveryFee?.paidAt) return "paid";
   if (request.deliveryFee?.freeAt) return "free";
+  // 저녁·새벽 배송은 할증이 붙을 수 있어 자동으로 끝내지 않음 — 매장이 체크
+  if (isNightDelivery(request.time)) return "unpaid";
   if (request.totalPrice >= ALWAYS_FREE_DELIVERY_PRICE) return "autoFree";
   // 배송할 꽃이 호접난뿐이고 목록 식당(호남각·궁·고궁담)으로 보내면 — 전주 상견례 식당 무료배송 ("기타"로 적은 곳은 매장이 확인)
   const onlyOrchid = request.items.every((item) => item.category === "orchid");

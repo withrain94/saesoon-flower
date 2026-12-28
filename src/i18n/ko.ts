@@ -660,11 +660,13 @@ export const ko = {
     feeTitle: "배송지에 따라 배송비가 추가로 부과될 수 있습니다.",
     /** 무료배송 기준 — 금액은 data/reservationOptions의 deliveryFreeRules */
     freeRules: {
-      institute: (price: string) => `이서면·전주혁신도시·만성동 내 기관 행사용, 혁신대방: ${price} 이상 무료배송`,
+      institute: (price: string) => `지방자치인재개발원·농촌진흥청·국립농업과학원 등 기관, 기지로 77: ${price} 이상 무료배송`,
       nearby: (price: string) => `이서면·전주혁신도시·만성동: ${price} 이상 무료배송`,
       jeonju: (price: string) => `전주 전 지역: ${price} 이상 무료배송`,
     },
     feeContact: "배송비가 부과될 경우 입력하신 예약자 연락처로 안내 문자를 드려요.",
+    /** 저녁·새벽 배송 할증 (2026-12-29 사용자 요청) — 무료배송 기준과 관계없이, 붙으면 문자 안내 */
+    nightSurcharge: "저녁 6시 ~ 아침 8시 배송은 무료배송 기준과 관계없이 할증이 붙을 수 있어요. 붙는 경우 예약자 연락처로 문자 안내드려요.",
     /** 무료배송 기준 상자 (픽업/배송 고르기 전에, 2026-12-29) */
     freeTitle: "무료배송 기준 — 받는 방법을 고르기 전에 확인해 주세요",
     ruleMet: "무료배송",

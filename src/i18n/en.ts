@@ -634,11 +634,12 @@ export const en: Messages = {
     feeTitle: "A delivery fee may be added depending on the delivery address.",
     freeRules: {
       institute: (price) =>
-        `Institutional events in Iseo-myeon, Jeonju Innovation City and Manseong-dong, and Hyeoksin Daebang: free delivery on orders of ${price} or more`,
+        `Institutions such as the Local Government Officials Development Institute, Rural Development Administration and National Institute of Agricultural Sciences, and 77 Gijiro: free delivery on orders of ${price} or more`,
       nearby: (price) => `Iseo-myeon, Jeonju Innovation City, Manseong-dong: free delivery on orders of ${price} or more`,
       jeonju: (price) => `All areas of Jeonju: free delivery on orders of ${price} or more`,
     },
     feeContact: "If a delivery fee applies, we'll text you at the phone number you entered.",
+    nightSurcharge: "Deliveries between 6 PM and 8 AM may have an extra charge regardless of the free-delivery rules. If so, we'll text the orderer.",
     freeTitle: "Free delivery — please check before choosing how to receive",
     ruleMet: "Free delivery",
     ruleShort: (price) => `Free with ${price} more`,

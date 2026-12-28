@@ -123,6 +123,7 @@ export default async function GuidePage({ params }: PageProps<"/guide/[slug]">) 
               {deliveryFreeRules.map((rule) => (
                 <li key={rule.id}>{ko.receive.freeRules[rule.id](ko.format.priceShort(rule.minPrice))}</li>
               ))}
+              <li>{ko.receive.nightSurcharge}</li>
               <li>{ko.receive.feeContact}</li>
             </ul>
           </section>

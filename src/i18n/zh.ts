@@ -587,11 +587,12 @@ export const zh: Messages = {
     },
     feeTitle: "根据配送地址，可能会另收配送费。",
     freeRules: {
-      institute: (price) => `梨西面·全州革新城市·万成洞内机构活动用、革新大方（혁신대방）：满${price}免费配送`,
+      institute: (price) => `地方自治人才开发院·农村振兴厅·国立农业科学院等机构、基地路77号（기지로 77）：满${price}免费配送`,
       nearby: (price) => `梨西面·全州革新城市·万成洞：满${price}免费配送`,
       jeonju: (price) => `全州全市：满${price}免费配送`,
     },
     feeContact: "如需收取配送费，我们会发短信到您填写的预约人电话。",
+    nightSurcharge: "晚上6点～早上8点的配送，无论是否满足免费标准，都可能加收夜间费用。如需加收，会发短信通知预约人。",
     freeTitle: "免费配送标准 — 请在选择领取方式前确认",
     ruleMet: "免费配送",
     ruleShort: (price) => `再加${price}即可免费`,

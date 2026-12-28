@@ -626,11 +626,12 @@ export const vi: Messages = {
     feeTitle: "Tùy theo địa chỉ giao, có thể phát sinh thêm phí giao hàng.",
     freeRules: {
       institute: (price) =>
-        `Sự kiện của cơ quan tại Iseo-myeon, Jeonju Innovation City, Manseong-dong và Hyeoksin Daebang: miễn phí giao hàng cho đơn từ ${price}`,
+        `Các cơ quan như Viện Phát triển Nhân lực Chính quyền Địa phương, Cục Phát triển Nông thôn, Viện Khoa học Nông nghiệp Quốc gia và số 77 Gijiro: miễn phí giao hàng cho đơn từ ${price}`,
       nearby: (price) => `Iseo-myeon, Jeonju Innovation City, Manseong-dong: miễn phí giao hàng cho đơn từ ${price}`,
       jeonju: (price) => `Toàn bộ Jeonju: miễn phí giao hàng cho đơn từ ${price}`,
     },
     feeContact: "Nếu phát sinh phí giao hàng, chúng tôi sẽ nhắn tin đến số điện thoại người đặt mà quý khách đã nhập.",
+    nightSurcharge: "Giao hàng từ 6 giờ tối đến 8 giờ sáng có thể bị tính phụ phí, bất kể điều kiện miễn phí giao hàng. Nếu có, chúng tôi sẽ nhắn tin cho người đặt.",
     freeTitle: "Điều kiện miễn phí giao hàng — vui lòng xem trước khi chọn cách nhận",
     ruleMet: "Miễn phí giao",
     ruleShort: (price) => `Thêm ${price} để được miễn phí`,

@@ -50,6 +50,9 @@ describe("배송비 확인 상태", () => {
     assert.equal(getDeliveryFeeState(request({ deliveryFee: { paidAt: null, freeAt: "2026-12-29T01:00:00Z" } })), "free");
   });
   it("10만원 이상은 자동 무료배송 (사용자: 어차피 무료니까 완료)", () => {
+    assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "18:00" })), "unpaid");
+    assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "08:00" })), "autoFree");
+    assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "07:00" })), "unpaid");
     assert.equal(getDeliveryFeeState(request({ totalPrice: 100000 })), "autoFree");
     assert.equal(getDeliveryFeeState(request({ totalPrice: 99000 })), "unpaid");
   });

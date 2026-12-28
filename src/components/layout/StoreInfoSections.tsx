@@ -165,6 +165,7 @@ function FreeDelivery() {
             <span>{t.receive.freeRules[rule.id](t.format.price(rule.minPrice))}</span>
           </li>
         ))}
+        <li className="pt-1 text-[12.5px] leading-snug text-sub">🌙 {t.receive.nightSurcharge}</li>
         <li className="pt-1 text-[12.5px] leading-snug text-sub">※ {s.delivery.otherArea}</li>
       </ul>
     </section>

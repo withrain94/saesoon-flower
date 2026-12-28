@@ -627,11 +627,12 @@ export const ja: Messages = {
     },
     feeTitle: "配送先によっては配送料が別途かかる場合があります。",
     freeRules: {
-      institute: (price) => `イソ面・全州革新都市・マンソン洞内の機関行事用、革新大方（혁신대방）：${price}以上で配送無料`,
+      institute: (price) => `地方自治人材開発院・農村振興庁・国立農業科学院などの機関、基地路77（기지로 77）：${price}以上で配送無料`,
       nearby: (price) => `イソ面・全州革新都市・マンソン洞：${price}以上で配送無料`,
       jeonju: (price) => `全州市内全域：${price}以上で配送無料`,
     },
     feeContact: "配送料がかかる場合は、ご入力いただいた予約者の電話番号へSMSでご案内します。",
+    nightSurcharge: "夕方6時〜朝8時の配送は、送料無料の条件にかかわらず割増料金がかかる場合があります。その場合は予約者の電話番号へSMSでご案内します。",
     freeTitle: "送料無料の条件 — 受け取り方法を選ぶ前にご確認ください",
     ruleMet: "送料無料",
     ruleShort: (price) => `あと${price}で無料`,
