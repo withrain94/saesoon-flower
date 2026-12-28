@@ -1,0 +1,159 @@
+import Link from "next/link";
+import AdminHeader from "@/components/admin/AdminHeader";
+import { ko } from "@/i18n/ko";
+import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
+import { cashReceiptMonthKey, formatMonthLabel } from "@/lib/cashReceipts";
+import { buildCourierMonth, courierMonths } from "@/lib/courierSettlement";
+import { formatReceiptNumber } from "@/lib/format";
+import { requireAdmin } from "@/server/auth";
+import { listCourierReservations } from "@/server/reservations";
+
+const won = (amount: number) => ko.format.price(amount);
+
+/**
+ * 기사님 배송 정산 (2026-12-29 사용자 요청) — 배송 예약 상세에서 "기사님께 부탁"을 체크하고 카카오퀵 비용을 적은 건.
+ * 받는 날(배송한 날) 기준 일자별 카카오퀵 비용 · 3.3% 원천징수 · 실지급 + 달 합계. 규칙 lib/courierSettlement
+ */
+export default async function CourierPage({ searchParams }: PageProps<"/admin/courier">) {
+  const email = await requireAdmin();
+  const { month } = await searchParams;
+  const reservations = await listCourierReservations().catch(() => null);
+  const thisMonth = cashReceiptMonthKey(new Date().toISOString());
+  const monthKeys = courierMonths(reservations ?? [], thisMonth);
+  const activeKey = typeof month === "string" && monthKeys.includes(month) ? month : thisMonth;
+  const { days, total } = buildCourierMonth(reservations ?? [], activeKey);
+
+  return (
+    <>
+      <AdminHeader email={email} />
+      <main className="mx-auto max-w-3xl px-4 py-4">
+        <h1 className="text-[18px] font-extrabold text-ink">🛵 기사님 배송 정산</h1>
+        <p className="mt-1 text-[12.5px] text-sub">
+          배송 예약 상세의 &ldquo;🛵 기사님께 부탁&rdquo;을 체크하고 카카오퀵 비용을 적으면 여기에 모여요. 날짜는 받는 날(배송한 날) 기준, 실지급 = 그날
+          카카오퀵 비용 합계 − 3.3%(소득세 3% + 지방소득세 0.3%, 각각 10원 미만 버림), 실지급도 10원 미만 버림.
+        </p>
+
+        <nav aria-label="달 고르기" className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+          {monthKeys.map((key) => (
+            <Link
+              key={key}
+              prefetch={false}
+              href={`/admin/courier?month=${key}`}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-bold ${
+                key === activeKey ? "bg-brand text-white" : "border border-line bg-white text-body hover:border-brand"
+              }`}
+            >
+              {formatMonthLabel(key)}
+            </Link>
+          ))}
+        </nav>
+
+        {!reservations ? (
+          <p className="mt-6 rounded-xl bg-white px-4 py-5 text-[14px] text-danger">예약을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>
+        ) : (
+          <>
+            <section className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="rounded-xl bg-white px-4 py-3">
+                <p className="text-[12px] text-sub">{formatMonthLabel(activeKey)} 카카오퀵 비용</p>
+                <p className="text-[19px] font-extrabold text-ink">{won(total.cost)}</p>
+                <p className="text-[12px] text-sub">배송 {total.count}건</p>
+              </div>
+              <div className="rounded-xl bg-white px-4 py-3">
+                <p className="text-[12px] text-sub">3.3% 원천징수</p>
+                <p className="text-[19px] font-extrabold text-ink">{won(total.tax)}</p>
+                <p className="text-[12px] text-sub">
+                  소득세 {won(total.incomeTax)} · 지방세 {won(total.localTax)}
+                </p>
+              </div>
+              <div className="col-span-2 rounded-xl border-2 border-brand bg-white px-4 py-3 sm:col-span-1">
+                <p className="text-[12px] text-sub">실지급 합계</p>
+                <p className="text-[19px] font-extrabold text-brand-dark">{won(total.net)}</p>
+                {total.missingCost > 0 && <p className="text-[12px] font-bold text-danger">비용 안 적은 배송 {total.missingCost}건</p>}
+              </div>
+            </section>
+
+            {days.length === 0 ? (
+              <p className="mt-5 px-1 text-[13px] text-sub">이 달에는 기사님께 부탁한 배송이 없어요.</p>
+            ) : (
+              <>
+                <h2 className="mb-2 mt-5 px-1 text-[15px] font-extrabold text-ink">일자별 정산</h2>
+                <div className="overflow-x-auto rounded-xl bg-white">
+                  <table className="w-full min-w-[480px] text-[13px]">
+                    <thead>
+                      <tr className="border-b border-line text-left text-[12px] text-sub">
+                        <th className="px-3 py-2 font-semibold">날짜</th>
+                        <th className="px-2 py-2 text-right font-semibold">건수</th>
+                        <th className="px-2 py-2 text-right font-semibold">카카오퀵 비용</th>
+                        <th className="px-2 py-2 text-right font-semibold">3.3%</th>
+                        <th className="px-3 py-2 text-right font-semibold">실지급</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {days.map((day) => (
+                        <tr key={day.date} className="border-b border-line last:border-0">
+                          <td className="px-3 py-2 font-bold text-ink">
+                            <a href={`#day-${day.date}`}>{formatAdminDate(day.date)}</a>
+                          </td>
+                          <td className="px-2 py-2 text-right text-body">{day.reservations.length}</td>
+                          <td className="px-2 py-2 text-right text-body">
+                            {won(day.cost)}
+                            {day.missingCost > 0 && <span className="block text-[11.5px] font-bold text-danger">비용 없음 {day.missingCost}건</span>}
+                          </td>
+                          <td className="px-2 py-2 text-right text-sub">−{won(day.tax)}</td>
+                          <td className="px-3 py-2 text-right font-extrabold text-ink">{won(day.net)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="border-t-2 border-line bg-panel font-extrabold text-ink">
+                        <td className="px-3 py-2">합계</td>
+                        <td className="px-2 py-2 text-right">{total.count}</td>
+                        <td className="px-2 py-2 text-right">{won(total.cost)}</td>
+                        <td className="px-2 py-2 text-right">−{won(total.tax)}</td>
+                        <td className="px-3 py-2 text-right text-brand-dark">{won(total.net)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <h2 className="mb-2 mt-5 px-1 text-[15px] font-extrabold text-ink">날짜별 배송 내역</h2>
+                <div className="space-y-3">
+                  {days.map((day) => (
+                    <section key={day.date} id={`day-${day.date}`} className="rounded-xl bg-white px-4 py-3">
+                      <p className="text-[14px] font-extrabold text-ink">
+                        {formatAdminDate(day.date)} · 실지급 {won(day.net)}
+                      </p>
+                      <ul className="mt-1.5 space-y-1">
+                        {day.reservations.map((r) => (
+                          <li key={r.id}>
+                            <Link
+                              prefetch={false}
+                              href={`/admin/${r.id}`}
+                              className="flex flex-wrap items-center justify-between gap-x-3 rounded-lg px-2 py-1.5 text-[13px] hover:bg-panel"
+                            >
+                              <span className="text-body">
+                                {formatAdminTime(r.request.time)} · {r.request.ordererName}
+                                {r.request.deliveries[0]?.recipientAddress && (
+                                  <span className="text-sub"> · {r.request.deliveries[0].recipientAddress}</span>
+                                )}
+                                <span className="text-sub"> · {formatReceiptNumber(r.id)}</span>
+                                {r.status === "canceled" && <span className="font-bold text-danger"> · 취소된 예약</span>}
+                              </span>
+                              <span className={r.request.courier?.cost == null ? "font-bold text-danger" : "font-bold text-ink"}>
+                                {r.request.courier?.cost == null ? "비용 안 적음" : won(r.request.courier.cost)}
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </main>
+    </>
+  );
+}

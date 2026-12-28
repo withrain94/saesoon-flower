@@ -34,6 +34,13 @@ export const lookupVi: LookupMessages = {
     invalid: "Không xử lý được. Vui lòng tải lại trang rồi thử lại.",
   },
 
+  /** 진행 단계 표시 (2026-12-26) — 짧은 이름 */
+  progress: {
+    received: "Đã nhận",
+    confirmed: "Đã thanh toán",
+    made: "Đã làm xong",
+    delivered: "Đã giao",
+  },
   status: {
     received: "Đã tiếp nhận · chưa xác nhận thanh toán",
     confirmed: "Đã xác nhận thanh toán",

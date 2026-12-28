@@ -6,6 +6,15 @@ import { postpaidMark } from "@/lib/postpaid";
 import type { StoredReservation } from "@/types/reservation";
 import StatusBadge from "./StatusBadge";
 
+/** 상태별 왼쪽 색 띠 (2026-12-26 사용자 요청 "보기 쉽게") — 입금 전은 빨강, 진행 중은 분홍, 제작 완료는 초록, 끝난 건 옅게 */
+const statusBar: Record<StoredReservation["status"], string> = {
+  received: "border-l-danger",
+  confirmed: "border-l-brand",
+  made: "border-l-series-3",
+  delivered: "border-l-faint",
+  canceled: "border-l-line",
+};
+
 /** 목록의 예약 한 건 — 누르면 상세 */
 export default function ReservationListItem({ reservation }: { reservation: StoredReservation }) {
   const { request } = reservation;
@@ -26,7 +35,7 @@ export default function ReservationListItem({ reservation }: { reservation: Stor
       href={`/admin/${reservation.id}`}
       // 예약마다 상세 화면을 미리 불러오지 않음 — 목록을 열 때 뒤에서 수십 번 서버를 불러 휴대폰에서 느려짐 (2026-12-13 사용자 요청)
       prefetch={false}
-      className={`block rounded-xl border border-line bg-white px-4 py-3 transition hover:border-brand ${
+      className={`block rounded-xl border border-l-4 border-line bg-white px-4 py-3 transition hover:border-brand ${statusBar[reservation.status]} ${
         reservation.status === "canceled" ? "opacity-60" : ""
       }`}
     >
@@ -34,6 +43,16 @@ export default function ReservationListItem({ reservation }: { reservation: Stor
         <p className="text-[16px] font-extrabold text-ink">
           {formatAdminTime(request.time)}
           <span className="ml-2 text-[15px] font-bold text-body">{request.ordererName}</span>
+          <span
+            className={`ml-2 rounded px-1.5 py-0.5 align-middle text-[11.5px] font-bold ${
+              request.receiveMethod === "delivery" ? "bg-panel text-brand-dark" : "bg-soft text-body"
+            }`}
+          >
+            {request.receiveMethod === "delivery" ? "🚚 배송" : "🏪 픽업"}
+          </span>
+          {request.receiveMethod === "delivery" && request.courier && (
+            <span className="ml-1 rounded bg-soft px-1.5 py-0.5 align-middle text-[11.5px] font-bold text-body">🛵 기사님</span>
+          )}
         </p>
         <span className="flex shrink-0 items-center gap-1">
           {cancelRequested && (

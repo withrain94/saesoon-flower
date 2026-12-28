@@ -60,6 +60,7 @@ export default function LookupReservationDetails({
         <p className={`mt-1 text-[17px] font-extrabold ${canceled ? "text-sub" : cancelRequestedAt ? "text-danger" : "text-brand-dark"}`}>
           {statusText}
         </p>
+        {!canceled && !cancelRequestedAt && <ProgressSteps status={status} labels={l.progress} />}
       </div>
 
       <Card title={l.sections.schedule}>
@@ -189,5 +190,39 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="mb-1.5 text-[13px] font-bold text-sub">{title}</h2>
       {children}
     </section>
+  );
+}
+
+const PROGRESS = ["received", "confirmed", "made", "delivered"] as const;
+
+/** 진행 단계 — 접수 → 입금 확인 → 제작 완료 → 전달 완료 (2026-12-26 사용자 요청 "알기 쉽게") */
+function ProgressSteps({
+  status,
+  labels,
+}: {
+  status: CustomerReservationView["status"];
+  labels: Record<(typeof PROGRESS)[number], string>;
+}) {
+  const current = PROGRESS.indexOf(status as (typeof PROGRESS)[number]);
+  return (
+    <ol className="mt-3 grid grid-cols-4 gap-1" aria-label={labels[PROGRESS[Math.max(0, current)]]}>
+      {PROGRESS.map((step, index) => {
+        const done = index <= current;
+        return (
+          <li key={step} className="flex flex-col items-center gap-1 text-center">
+            <span
+              className={`h-1.5 w-full rounded-full ${done ? "bg-brand" : "bg-white"}`}
+              aria-hidden
+            />
+            <span
+              className={`text-[11.5px] leading-tight ${index === current ? "font-extrabold text-brand-dark" : done ? "font-semibold text-body" : "text-sub"}`}
+            >
+              {done ? "✓ " : ""}
+              {labels[step]}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

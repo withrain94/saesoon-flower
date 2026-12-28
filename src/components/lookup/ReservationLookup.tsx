@@ -66,17 +66,11 @@ export default function ReservationLookup() {
 
   return (
     <div className="px-5 pb-10 pt-5">
-      <Link
-        href="/"
-        className="flex h-12 w-full items-center justify-center rounded-xl border-2 border-brand bg-brand-tint text-[15px] font-bold text-brand-dark transition hover:bg-brand hover:text-white"
-      >
-        {l.backToReservation}
-      </Link>
-      <h1 className="mt-5 text-[24px] font-extrabold text-ink">{l.pageTitle}</h1>
+      <h1 className="text-[24px] font-extrabold text-ink">🔍 {l.pageTitle}</h1>
 
       {results === null ? (
-        <form onSubmit={search} className="mt-4 space-y-3">
-          <p className="text-[14px] text-body">{l.intro}</p>
+        <form onSubmit={search} className="mt-3 space-y-3 rounded-2xl bg-panel p-4">
+          <p className="text-[14px] leading-relaxed text-body">{l.intro}</p>
           <label className="block">
             <span className="text-[14px] font-bold text-ink">{l.nameLabel}</span>
             <input
@@ -173,6 +167,14 @@ export default function ReservationLookup() {
           {otherButton}
         </div>
       )}
+
+      {/* 예약 페이지로 — 조회가 먼저 보이게 맨 아래로 옮김 (2026-12-26 사용자 요청 "보기 쉽게") */}
+      <Link
+        href="/"
+        className="mt-6 flex h-12 w-full items-center justify-center rounded-xl border-2 border-brand bg-brand-tint text-[15px] font-bold text-brand-dark transition hover:bg-brand hover:text-white"
+      >
+        {l.backToReservation}
+      </Link>
 
       {/* 조회 결과 아래에도 큰 버튼 (빈 조회 칸에선 [조회하기]와 헷갈리지 않게 숨김) */}
       {results !== null && (

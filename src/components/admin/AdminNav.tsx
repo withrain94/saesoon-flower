@@ -10,6 +10,7 @@ const links = [
   { href: "/admin/sales", label: "📈 매출" },
   { href: "/admin/stats", label: "📊 고객" },
   { href: "/admin/forecast", label: "🔮 예약 예상" },
+  { href: "/admin/courier", label: "🛵 기사님 정산" },
   { href: "/admin/store", label: "📞 매장 예약" },
   { href: "/admin/naver", label: "📗 네이버 예약" },
 ];

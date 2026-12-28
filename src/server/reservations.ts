@@ -163,6 +163,18 @@ export async function listPostpaidReservations(): Promise<StoredReservation[]> {
   return (data as ReservationRow[]).map(fromRow);
 }
 
+/** 기사님께 부탁한 배송 예약 전체 (받는 날 늦은 순, 취소 포함) — 관리자 "기사님 배송 정산" 화면용. 호출 전에 requireAdmin() 필수 */
+export async function listCourierReservations(): Promise<StoredReservation[]> {
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .select(COLUMNS)
+    .not("request->courier", "is", null)
+    .order("reservation_date", { ascending: false })
+    .limit(3000);
+  if (error) throw error;
+  return (data as ReservationRow[]).map(fromRow);
+}
+
 /**
  * 같은 사업자등록번호로 예전에 적어 둔 계산서 이메일 (가장 최근) — 기업 후불을 켤 때 미리 채움.
  * 호출 전에 requireAdmin() 필수

@@ -38,6 +38,13 @@ export const lookupKo = {
     invalid: `처리하지 못했어요. 화면을 새로고침한 뒤 다시 시도해 주세요.`,
   },
 
+  /** 진행 단계 표시 (2026-12-26) — 짧은 이름 */
+  progress: {
+    received: "접수",
+    confirmed: "입금 확인",
+    made: "제작 완료",
+    delivered: "전달 완료",
+  },
   status: {
     received: "접수됨 · 입금(결제) 확인 전",
     confirmed: "입금·결제 확인됨",

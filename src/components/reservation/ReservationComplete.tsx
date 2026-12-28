@@ -35,32 +35,25 @@ export default function ReservationComplete({
   const { orchidDelivery } = reservation;
 
   return (
-    <div role="status" className="mt-5 rounded-2xl border border-brand px-5 py-8 text-center">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-brand text-2xl text-white">
-        ✓
-      </span>
-      <p className="mt-4 text-lg font-bold text-ink">{t.complete.title}</p>
-      <p className="mt-1 text-[16px] font-extrabold tracking-wide text-brand-dark">
-        {t.complete.receiptNumber(formatReceiptNumber(submitted.id))}
-      </p>
-      <p className="mt-0.5 text-[12.5px] text-sub">{t.complete.receiptNote}</p>
-      {!reservation.tossPayment && <p className="mt-1.5 text-[15px] text-body">{payment.complete}</p>}
-      <p className="mt-3 text-sm text-sub">{t.complete.orderer(reservation.ordererName, reservation.ordererPhone)}</p>
-      <p className="mx-auto mt-2 max-w-sm rounded-xl bg-brand-tint px-4 py-2.5 text-[13px] font-bold text-brand-dark">
-        📱 {t.complete.reminder}
-      </p>
-      <Link
-        href={lookupPath}
-        className="mt-3 inline-flex rounded-full border border-brand px-4 py-2 text-[13px] font-bold text-brand-dark transition hover:bg-brand-tint"
-      >
-        {l.completeLookup} ›
-      </Link>
-      <p className="mt-1 text-[12px] text-sub">{l.completeLookupNote}</p>
-      <ShareReservationButtons id={submitted.id} request={reservation} />
+    <div role="status" className="mt-5 text-center">
+      {/* 1. 완료 */}
+      <div className="rounded-2xl bg-brand-tint px-5 py-7">
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand text-3xl text-white shadow-sm">
+          ✓
+        </span>
+        <p className="mt-3 text-[20px] font-extrabold text-ink">{t.complete.title}</p>
+        <p className="mx-auto mt-3 inline-block rounded-xl bg-white px-4 py-2 text-[18px] font-extrabold tracking-wide text-brand-dark">
+          {t.complete.receiptNumber(formatReceiptNumber(submitted.id))}
+        </p>
+        <p className="mt-1.5 text-[12.5px] text-sub">{t.complete.receiptNote}</p>
+        <p className="mt-2 text-[13px] text-body">{t.complete.orderer(reservation.ordererName, reservation.ordererPhone)}</p>
+      </div>
 
-      {/* 결제 방법별 다음 할 일 */}
-      <div className="mt-5 space-y-2 rounded-2xl bg-panel p-3 text-left">
+      {/* 결제 방법별 다음 할 일 — 완료 바로 아래에 크게 (2026-12-26 사용자 요청 "보기 쉽게") */}
+      <section className="mt-4 space-y-2 rounded-2xl border-2 border-brand bg-white p-3 text-left">
+        <p className="px-1 text-[15px] font-extrabold text-ink">👉 {t.complete.nextTitle}</p>
         <p className="px-1 text-[13px] font-bold text-brand-dark">{t.complete.paymentMethod(payment.label)}</p>
+        {!reservation.tossPayment && <p className="px-1 text-[14px] text-body">{payment.complete}</p>}
         {reservation.tossPayment && (
           <TossPaymentCard
             reservationId={submitted.id}
@@ -97,7 +90,24 @@ export default function ReservationComplete({
             {t.complete.paypal(t.format.price(reservation.paypalAmount), reservation.paypalEmail)}
           </p>
         )}
+      </section>
+
+      {/* 3. 버튼 — 처음 화면으로 / 예약 조회 (2026-12-26 사용자 요청: 완료 후 홈으로 돌아가는 단추) */}
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <HomeButton label={t.complete.homeButton} primary />
+        <Link
+          href={lookupPath}
+          className="flex h-12 items-center justify-center rounded-xl border-2 border-brand bg-white px-2 text-[14px] font-bold text-brand-dark transition hover:bg-brand-tint"
+        >
+          {l.completeLookup}
+        </Link>
       </div>
+      <p className="mt-1.5 text-[12px] text-sub">{l.completeLookupNote}</p>
+      <p className="mx-auto mt-3 rounded-xl bg-soft px-4 py-2.5 text-[13px] font-semibold text-body">📱 {t.complete.reminder}</p>
+      <ShareReservationButtons id={submitted.id} request={reservation} />
+
+      {/* 4. 예약 내용 */}
+      <h3 className="mt-7 border-t border-line pt-5 text-left text-[16px] font-extrabold text-ink">{t.complete.detailsTitle}</h3>
 
       {reservation.documents.length > 0 && <DocumentsPanel id={submitted.id} reservation={reservation} />}
 
@@ -137,6 +147,25 @@ export default function ReservationComplete({
           </li>
         ))}
       </ul>
+
+      <div className="mt-6">
+        <HomeButton label={t.complete.homeButton} />
+      </div>
     </div>
+  );
+}
+
+/** 처음 화면으로 — 페이지를 새로 열어 신청서를 깨끗하게 (같은 주소라 Link로는 완료 화면이 그대로 남음) */
+function HomeButton({ label, primary = false }: { label: string; primary?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => window.location.assign(window.location.origin)}
+      className={`flex h-12 w-full items-center justify-center rounded-xl px-2 text-[14px] font-bold transition ${
+        primary ? "bg-brand text-white hover:bg-brand-dark" : "border border-field bg-white text-body hover:border-brand"
+      }`}
+    >
+      {label}
+    </button>
   );
 }

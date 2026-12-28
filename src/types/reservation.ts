@@ -230,6 +230,19 @@ export type ReservationRequest = {
    * 규칙은 lib/deliveryFee. 없으면 아직 확인 전
    */
   deliveryFee?: DeliveryFeeRecord;
+  /**
+   * 기사님께 부탁한 배송 (관리자가 체크, 2026-12-29 사용자 요청) — 카카오퀵 비용을 적어 3.3% 원천징수 후 정산.
+   * 규칙은 lib/courierSettlement. 없으면 매장이 직접 배송
+   */
+  courier?: CourierRecord;
+};
+
+/** 기사님께 부탁한 배송 기록 */
+export type CourierRecord = {
+  /** 기사님께 부탁 체크한 시각 */
+  requestedAt: string;
+  /** 카카오퀵 비용(원) — 아직 안 적었으면 null */
+  cost: number | null;
 };
 
 /** 배송비 확인 기록 */

@@ -55,6 +55,7 @@ const adminMenu = [
     links: [
       { href: "/admin/cash-receipts", label: "🧾 현금영수증", note: "세금계산서 · 달별 발급 체크" },
       { href: "/admin/receivables", label: "💼 기업 후불", note: "미수금 · 계산서 발행" },
+      { href: "/admin/courier", label: "🛵 기사님 정산", note: "카카오퀵 비용 · 3.3% · 실지급" },
       { href: "/admin/purchase-invoices", label: "📥 매입 계산서", note: "보낸 돈 ↔ 홈택스 계산서" },
       { href: "/admin/photos", label: "🖼 사진 관리", note: "올리기·지우기·순서" },
     ],

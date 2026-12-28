@@ -34,6 +34,13 @@ export const lookupZh: LookupMessages = {
     invalid: "处理失败。请刷新页面后重试。",
   },
 
+  /** 진행 단계 표시 (2026-12-26) — 짧은 이름 */
+  progress: {
+    received: "已受理",
+    confirmed: "已确认付款",
+    made: "制作完成",
+    delivered: "已交付",
+  },
   status: {
     received: "已受理 · 尚未确认付款",
     confirmed: "已确认付款",

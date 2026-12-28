@@ -34,6 +34,13 @@ export const lookupJa: LookupMessages = {
     invalid: "処理できませんでした。ページを再読み込みしてもう一度お試しください。",
   },
 
+  /** 진행 단계 표시 (2026-12-26) — 짧은 이름 */
+  progress: {
+    received: "受付",
+    confirmed: "入金確認",
+    made: "制作完了",
+    delivered: "お渡し完了",
+  },
   status: {
     received: "受付済み・入金(決済)確認前",
     confirmed: "入金・決済確認済み",

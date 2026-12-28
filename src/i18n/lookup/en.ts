@@ -34,6 +34,13 @@ export const lookupEn: LookupMessages = {
     invalid: "Something went wrong. Please refresh the page and try again.",
   },
 
+  /** 진행 단계 표시 (2026-12-26) — 짧은 이름 */
+  progress: {
+    received: "Received",
+    confirmed: "Paid",
+    made: "Ready",
+    delivered: "Delivered",
+  },
   status: {
     received: "Received · payment not yet confirmed",
     confirmed: "Payment confirmed",

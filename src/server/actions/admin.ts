@@ -12,6 +12,7 @@ import { buildEditedSmsText, buildRefundCompletedSmsText, toKoreanMobile } from 
 import { formatReceiptNumber } from "@/lib/format";
 import { applyProductEdit, productEditErrorText, type ProductEditInput } from "@/lib/productEdit";
 import { toPickupRequest } from "@/lib/deliveryFee";
+import { COURIER_COST_MAX } from "@/lib/courierSettlement";
 import { applyPostpaidInput, type PostpaidInput } from "@/lib/postpaid";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
@@ -265,6 +266,31 @@ export async function setDeliveryFee(id: string, state: "paid" | "free" | "none"
     request.deliveryFee =
       state === "paid" ? { paidAt: previous?.paidAt ?? stamp, freeAt: null } : { paidAt: null, freeAt: previous?.freeAt ?? stamp };
   }
+  try {
+    await updateReservation(id, { request });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  refresh();
+  return { error: null, savedAt: Date.now() };
+}
+
+/**
+ * 기사님께 부탁 + 카카오퀵 비용 저장 (상세 화면, 2026-12-29 사용자 요청).
+ * requested=false면 기록을 지움. cost는 원 단위(null = 아직 모름)
+ */
+export async function setCourier(id: string, requested: boolean, cost: number | null): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+  if (cost !== null && (!Number.isInteger(cost) || cost < 0 || cost > COURIER_COST_MAX)) {
+    return { error: "카카오퀵 비용을 다시 확인해 주세요." };
+  }
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation) return { error: "예약을 불러오지 못했어요." };
+  if (reservation.request.receiveMethod !== "delivery") return { error: "배송 예약이 아니에요." };
+  const request: ReservationRequest = { ...reservation.request };
+  if (!requested) delete request.courier;
+  else request.courier = { requestedAt: reservation.request.courier?.requestedAt ?? new Date().toISOString(), cost };
   try {
     await updateReservation(id, { request });
   } catch {
