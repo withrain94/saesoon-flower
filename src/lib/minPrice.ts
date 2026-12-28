@@ -22,24 +22,25 @@ export function isPriceBookableOn(price: number, dateKey: string) {
 
 /**
  * 담은 상품 중 그 날짜에 안 되는 것 — 크리스마스 식물트리처럼 빠지는 종류(minPriceExempt)는 제외.
- * flowerCount = 담은 꽃 상품 전체 개수(초콜릿·쇼핑백 빼고). 기간의 minFlowerCount 이상이면 아무것도 안 막음
- * (2026-12-28 사용자 요청: 졸업시즌 5만원 꽃다발은 꽃 상품 합쳐 2개 이상이면 가능)
+ * 꽃 상품을 minFlowerCount 이상 담거나, 유료 추가 상품을 포함한 상품 합계(배송비 제외)가
+ * 기간의 최소 금액 이상이면 예약할 수 있음.
  */
 export function getBlockedByMinPrice<T extends { price: number; category: ProductCategoryId }>(
   items: T[],
   dateKey: string | null,
   flowerCount: number,
+  totalPrice: number,
 ) {
   if (dateKey === null) return [];
   const period = getMinPricePeriodOn(dateKey);
-  if (!period || flowerCount >= period.minFlowerCount) return [];
+  if (!period || flowerCount >= period.minFlowerCount || totalPrice >= period.minPrice) return [];
   return items.filter((item) => !getCategory(item.category).minPriceExempt && !isPriceBookableOn(item.price, dateKey));
 }
 
 /**
  * 상품 칸에 붙일 안내 — 날짜를 골랐으면 그날 기준("blocked"), 안 골랐으면 아직 안 끝난 기간 중 걸리는 것("upcoming").
- * 해당 없으면 null. 꽃 2개 이상이면 되므로(minFlowerCount) "blocked"여도 화면은 수량을 막지 않음(ProductSection) —
- * 1개만 담고 예약하려 하면 상품·날짜 칸 안내(getMinPriceConflict)로 막힘
+ * 해당 없으면 null. 상품 합계나 꽃 수량으로 조건을 충족할 수 있으므로
+ * 여기서는 안내만 하고, 실제 예약 가능 여부는 getBlockedByMinPrice에서 확인함.
  */
 export function getMinPriceNotice(
   price: number,
