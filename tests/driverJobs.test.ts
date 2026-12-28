@@ -63,6 +63,14 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
     assert.equal(job.stops[0].address, "전주시 덕진구 1");
     assert.ok(!/만원|100000|200000|원/.test(JSON.stringify(job)), "가격·금액이 보이면 안 됨");
   });
+  it("메시지 — 받는 분마다, 메시지 없음은 빼고 같은 문구는 한 번", () => {
+    const ribbon = { ...delivery("김받음", "010-1111-2222", "전주시 덕진구 1"), messageType: "ribbon", ribbonLeft: "보낸이", ribbonRight: "축하합니다" };
+    const r = reservation("aaaaaaaa", "2026-12-30", "15:00", { deliveries: [ribbon, ribbon] });
+    const [job] = buildDriverJobs([r], "2026-12-29");
+    assert.deepEqual(job.stops[0].messages, ["리본 · 보낸이 / 축하합니다"]);
+    const [plain] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29");
+    assert.deepEqual(plain.stops[0].messages, []);
+  });
   it("기사님 번호 정리", () => {
     assert.equal(normalizeDriverPhone("010-1234-5678"), "01012345678");
     assert.equal(normalizeDriverPhone("+82 10 1234 5678"), "01012345678");

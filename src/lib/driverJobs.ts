@@ -1,4 +1,4 @@
-import { describeChocolates, describeDeliveryAddress, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
+import { describeChocolates, describeDeliveryAddress, describeDeliveryMessage, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { phoneDigits } from "@/lib/customerLookup";
 import { formatReceiptNumber } from "@/lib/format";
 import { getSavedItemKindName } from "@/lib/selection";
@@ -6,15 +6,17 @@ import type { StoredReservation } from "@/types/reservation";
 
 /**
  * 기사님 화면(/driver, 2026-12-29 사용자 요청) — "기사님께 부탁"한 배송만, **가격 없이**
- * 품목·날짜·몇 시까지·특이사항·보내는 분 연락처·받는 분 연락처·주소.
+ * 품목·날짜·몇 시까지·특이사항·메시지·보내는 분 연락처·받는 분 연락처·주소.
  */
 
 /** 기사님 특이사항 최대 글자 수 */
 export const DRIVER_NOTE_MAX = 300;
 
 export type DriverStop = {
-  /** 이 받는 분께 가는 품목 — "꽃바구니 10만원 ×2" */
+  /** 이 받는 분께 가는 품목 (금액 없이) — "꽃바구니 ×2" */
   items: string[];
+  /** 이 받는 분 꽃에 들어가는 메시지 — "리본 · 왼쪽 …" (메시지 없음은 빼고, 같은 문구는 한 번, 2026-12-29 사용자 요청) */
+  messages: string[];
   recipientName: string;
   recipientPhone: string;
   address: string;
@@ -55,12 +57,16 @@ export function buildDriverJob(reservation: StoredReservation): DriverJob {
     const key = [delivery.recipientName.trim(), phoneDigits(delivery.recipientPhone), address.trim()].join("|");
     let stop = stops.find((candidate) => [candidate.recipientName.trim(), phoneDigits(candidate.recipientPhone), candidate.address.trim()].join("|") === key);
     if (!stop) {
-      stop = { items: [], recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address, counts: new Map() };
+      stop = { items: [], messages: [], recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address, counts: new Map() };
       stops.push(stop);
     }
     // 상품 이름의 금액("꽃다발 6만원")도 빼고 종류만 (2026-12-29 사용자 요청: 기사님 화면에 가격 안 보이게)
     const name = getSavedItemKindName(delivery);
     stop.counts.set(name, (stop.counts.get(name) ?? 0) + 1);
+    if (delivery.messageType !== "none") {
+      const message = describeDeliveryMessage(delivery);
+      if (message && !stop.messages.includes(message)) stop.messages.push(message);
+    }
   }
   return {
     id: reservation.id,

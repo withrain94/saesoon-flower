@@ -102,17 +102,31 @@ function DriverJobCard({ job, made, delivered }: { job: DriverJob; made: Complet
         <div key={stopIndex} className="space-y-1.5 rounded-xl border border-line px-3 py-2.5">
           {job.stops.length > 1 && <p className="text-[12px] font-bold text-sub">배송지 {stopIndex + 1}</p>}
           <p className="text-[15px] font-bold text-ink">🌷 {stop.items.join(" · ")}</p>
+          {stop.messages.map((message) => (
+            <p key={message} className="whitespace-pre-line rounded-lg bg-soft px-2.5 py-1.5 text-[14px] text-ink">
+              💌 {message}
+            </p>
+          ))}
           <p className="text-[14px] text-body">
             받는 분 <b className="text-ink">{stop.recipientName || "(이름 없음)"}</b>
-            {stop.recipientPhone && (
-              <>
-                {" · "}
-                <a href={telLink(stop.recipientPhone)} className="font-semibold text-brand-dark underline">
-                  {stop.recipientPhone}
-                </a>
-              </>
-            )}
           </p>
+          {/* 받는 분 연락처 — 없으면 빨간 글씨로 매장에 확인하도록 (2026-12-29 사용자 요청) */}
+          {stop.recipientPhone ? (
+            <p className="text-[14px] text-body">
+              📞 받는 분 연락처{" "}
+              <a href={telLink(stop.recipientPhone)} className="text-[16px] font-bold text-brand-dark underline">
+                {stop.recipientPhone}
+              </a>
+            </p>
+          ) : (
+            <p className="text-[14px] font-semibold text-danger">
+              📞 받는 분 연락처가 없어요 — 매장(
+              <a href="tel:01059543963" className="underline">
+                010-5954-3963
+              </a>
+              )에 확인해 주세요
+            </p>
+          )}
           {stop.address ? (
             <p className="text-[14px] text-ink">
               📍 {stop.address}{" "}
