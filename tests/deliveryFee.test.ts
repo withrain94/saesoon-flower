@@ -51,7 +51,18 @@ describe("배송비 확인 상태", () => {
   });
   it("10만원 이상은 자동 무료배송 (사용자: 어차피 무료니까 완료)", () => {
     assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "18:00" })), "unpaid");
-    assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "08:00" })), "autoFree");
+    assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "08:00" })), "unpaid");
+    assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "09:00" })), "autoFree");
+    // 기관·학교·인재개발원 행사 꽃은 할증 제외 (2026-12-29 사용자 요청)
+    assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "08:00", forEvent: true })), "autoFree");
+    assert.equal(
+      getDeliveryFeeState(request({ totalPrice: 150000, time: "19:00", deliveries: [delivery("전북 완주군 이서면 혁신로 300 (농촌진흥청)")] })),
+      "autoFree",
+    );
+    assert.equal(
+      getDeliveryFeeState(request({ totalPrice: 150000, time: "18:00", deliveries: [delivery("전주시 덕진구 기린대로 1 전주고등학교")] })),
+      "autoFree",
+    );
     assert.equal(getDeliveryFeeState(request({ totalPrice: 150000, time: "07:00" })), "unpaid");
     assert.equal(getDeliveryFeeState(request({ totalPrice: 100000 })), "autoFree");
     assert.equal(getDeliveryFeeState(request({ totalPrice: 99000 })), "unpaid");

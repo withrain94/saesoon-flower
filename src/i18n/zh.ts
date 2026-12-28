@@ -592,7 +592,7 @@ export const zh: Messages = {
       jeonju: (price) => `全州全市：满${price}免费配送`,
     },
     feeContact: "如需收取配送费，我们会发短信到您填写的预约人电话。",
-    nightSurcharge: "晚上6点～早上8点的配送，无论是否满足免费标准，都可能加收夜间费用。如需加收，会发短信通知预约人。",
+    nightSurcharge: "晚上6点～早上8点的配送，无论是否满足免费标准，都可能加收夜间费用（机构·学校配送除外）。如需加收，会发短信通知预约人。",
     freeTitle: "免费配送标准 — 请在选择领取方式前确认",
     ruleMet: "免费配送",
     ruleShort: (price) => `再加${price}即可免费`,

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Checkbox from "@/components/ui/Checkbox";
 import ErrorText from "@/components/ui/ErrorText";
 import { formatAdminDateTime } from "@/lib/adminFormat";
-import { ALWAYS_FREE_DELIVERY_PRICE, getDeliveryFeeState, isNightDelivery } from "@/lib/deliveryFee";
+import { ALWAYS_FREE_DELIVERY_PRICE, getDeliveryFeeState, isNightSurcharge } from "@/lib/deliveryFee";
 import { setDeliveryFee, switchToPickup } from "@/server/actions/admin";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 
@@ -56,10 +56,10 @@ export default function DeliveryFeePanel({
         </p>
       ) : (
         <>
-          {isNightDelivery(request.time) && (
+          {isNightSurcharge(request) && (
             <p className="text-[13px] font-bold text-danger">🌙 저녁 6시 ~ 아침 8시 배송 — 무료배송 기준과 관계없이 할증이 붙을 수 있어요. 할증을 받았으면 &lsquo;배송비 입금 확인&rsquo;, 안 받으면 &lsquo;무료배송&rsquo;을 체크해요.</p>
           )}
-          {state === "unpaid" && !isNightDelivery(request.time) && (
+          {state === "unpaid" && !isNightSurcharge(request) && (
             <p className="text-[13px] font-bold text-danger">
               무료배송 기준을 확인해 주세요. 배송비를 받았으면 아래 &lsquo;배송비 입금 확인&rsquo;, 기준을 넘으면 &lsquo;무료배송&rsquo;을 체크해요.
             </p>

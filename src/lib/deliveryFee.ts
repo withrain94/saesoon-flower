@@ -20,15 +20,56 @@ export type DeliveryFeeState =
   /** 10만원 이상 / 호접난 식당 배송만 — 자동으로 무료 */
   | "autoFree";
 
-type FeeRequest = Pick<ReservationRequest, "receiveMethod" | "totalPrice" | "items" | "orchidDelivery" | "deliveryFee" | "time">;
+type FeeRequest = Pick<
+  ReservationRequest,
+  "receiveMethod" | "totalPrice" | "items" | "orchidDelivery" | "deliveryFee" | "time" | "forEvent" | "deliveries"
+>;
 
 /**
  * 저녁 6시 ~ 아침 8시 배송 — 무료배송 기준과 관계없이 할증이 붙을 수 있음 (2026-12-29 사용자 요청, 붙으면 매장이 문자 안내).
- * 18시 예약부터, 8시 예약은 포함 안 함(인재개발원 아침 8시 배송)
+ * 18시 예약부터 아침 8시 예약까지 (2026-12-29 사용자 확인 "18시부터 8시까지"). 기관·학교 배송은 제외 → isNightSurcharge
  */
 export function isNightDelivery(time: string) {
   const hour = Number(time.split(":")[0]);
-  return Number.isFinite(hour) && (hour >= 18 || hour < 8);
+  return Number.isFinite(hour) && (hour >= 18 || hour <= 8);
+}
+
+/**
+ * 기관·학교 배송지인지 (2026-12-29 사용자 요청 — 인재개발원·농촌진흥청 같은 기관·학교는 저녁·새벽 할증 제외).
+ * 주소 글자에 아래 낱말이 있으면 기관·학교로 봄 (주소 찾기로 고르면 건물 이름이 괄호 안에 들어감)
+ */
+export const INSTITUTION_KEYWORDS = [
+  "인재개발원",
+  "진흥청",
+  "과학원",
+  "연구원",
+  "연구소",
+  "학교",
+  "대학",
+  "교육청",
+  "도청",
+  "시청",
+  "군청",
+  "구청",
+  "공사",
+  "공단",
+  "법원",
+  "검찰",
+  "경찰",
+  "세무서",
+];
+
+export function isInstitutionAddress(address: string) {
+  const text = address.replace(/\s/g, "");
+  return INSTITUTION_KEYWORDS.some((word) => text.includes(word));
+}
+
+/** 이 배송 예약에 저녁·새벽 할증이 붙을 수 있는지 — 인재개발원 행사 꽃이거나 배송지가 전부 기관·학교면 아님 */
+export function isNightSurcharge(request: Pick<ReservationRequest, "time" | "forEvent" | "deliveries">) {
+  if (!isNightDelivery(request.time)) return false;
+  if (request.forEvent) return false;
+  const addresses = request.deliveries.map((delivery) => delivery.recipientAddress.trim()).filter(Boolean);
+  return !(addresses.length > 0 && addresses.every(isInstitutionAddress));
 }
 
 /** 배송 예약의 배송비 상태 — 픽업이면 null */
@@ -37,7 +78,7 @@ export function getDeliveryFeeState(request: FeeRequest): DeliveryFeeState | nul
   if (request.deliveryFee?.paidAt) return "paid";
   if (request.deliveryFee?.freeAt) return "free";
   // 저녁·새벽 배송은 할증이 붙을 수 있어 자동으로 끝내지 않음 — 매장이 체크
-  if (isNightDelivery(request.time)) return "unpaid";
+  if (isNightSurcharge(request)) return "unpaid";
   if (request.totalPrice >= ALWAYS_FREE_DELIVERY_PRICE) return "autoFree";
   // 배송할 꽃이 호접난뿐이고 목록 식당(호남각·궁·고궁담)으로 보내면 — 전주 상견례 식당 무료배송 ("기타"로 적은 곳은 매장이 확인)
   const onlyOrchid = request.items.every((item) => item.category === "orchid");

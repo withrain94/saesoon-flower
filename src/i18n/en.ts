@@ -639,7 +639,7 @@ export const en: Messages = {
       jeonju: (price) => `All areas of Jeonju: free delivery on orders of ${price} or more`,
     },
     feeContact: "If a delivery fee applies, we'll text you at the phone number you entered.",
-    nightSurcharge: "Deliveries between 6 PM and 8 AM may have an extra charge regardless of the free-delivery rules. If so, we'll text the orderer.",
+    nightSurcharge: "Deliveries between 6 PM and 8 AM may have an extra charge regardless of the free-delivery rules (except deliveries to institutions and schools). If so, we'll text the orderer.",
     freeTitle: "Free delivery — please check before choosing how to receive",
     ruleMet: "Free delivery",
     ruleShort: (price) => `Free with ${price} more`,

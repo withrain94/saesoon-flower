@@ -631,7 +631,7 @@ export const vi: Messages = {
       jeonju: (price) => `Toàn bộ Jeonju: miễn phí giao hàng cho đơn từ ${price}`,
     },
     feeContact: "Nếu phát sinh phí giao hàng, chúng tôi sẽ nhắn tin đến số điện thoại người đặt mà quý khách đã nhập.",
-    nightSurcharge: "Giao hàng từ 6 giờ tối đến 8 giờ sáng có thể bị tính phụ phí, bất kể điều kiện miễn phí giao hàng. Nếu có, chúng tôi sẽ nhắn tin cho người đặt.",
+    nightSurcharge: "Giao hàng từ 6 giờ tối đến 8 giờ sáng có thể bị tính phụ phí, bất kể điều kiện miễn phí giao hàng (trừ giao đến cơ quan, trường học). Nếu có, chúng tôi sẽ nhắn tin cho người đặt.",
     freeTitle: "Điều kiện miễn phí giao hàng — vui lòng xem trước khi chọn cách nhận",
     ruleMet: "Miễn phí giao",
     ruleShort: (price) => `Thêm ${price} để được miễn phí`,
