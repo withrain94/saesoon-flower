@@ -98,7 +98,7 @@ describe("졸업시즌 최소 금액 (lib/minPrice)", () => {
     assert.equal(getMinPriceNotice(b50.price, null, toNowInTimeZone(new Date("2027-02-27T10:00+09:00"))), null);
     assert.equal(
       getMinPriceNoticeText(b50.price, null, now)?.text,
-      "졸업시즌(12/23~2/26)에 받으시는 예약은 60,000원부터 가능해요. (꽃 상품을 2개 이상 함께 담으시면 가능)",
+      "졸업시즌(12/23~2/26)에 받으시는 예약은 추가 상품을 포함해 합계 60,000원 이상이거나, 꽃 상품을 2개 이상 담으면 가능해요.",
     );
     assert.match(getMinPriceNoticeText(b50.price, null, now, en)!.text, /Graduation season \(12\/23–2\/26\)/);
   });
