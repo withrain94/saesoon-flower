@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import AddressSearchButton from "@/components/reservation/AddressSearchButton";
 import ErrorText from "@/components/ui/ErrorText";
 import { inputClassName } from "@/components/ui/Field";
 import { PHONE_PATTERN } from "@/data/reservationOptions";
@@ -188,15 +189,20 @@ export default function LookupRecipientEditPanel({
                   className={inputClassName}
                 />
                 {needsAddress && (
-                  <input
-                    aria-label={t.recipient.addressAria}
-                    value={value.recipientAddress}
-                    onChange={(event) => setDelivery(index, "recipientAddress", event.target.value)}
-                    required
-                    maxLength={200}
-                    placeholder={t.recipient.addressPlaceholder}
-                    className={inputClassName}
-                  />
+                  <div className="flex flex-wrap gap-2">
+                    <input
+                      aria-label={t.recipient.addressAria}
+                      value={value.recipientAddress}
+                      onChange={(event) => setDelivery(index, "recipientAddress", event.target.value)}
+                      required
+                      maxLength={200}
+                      placeholder={t.recipient.addressPlaceholder}
+                      className={`min-w-0 flex-1 ${inputClassName}`}
+                    />
+                    {/* 도로명 주소 찾기 (2026-12-29) */}
+                    <AddressSearchButton onSelect={(address) => setDelivery(index, "recipientAddress", `${address} `)} />
+                    <p className="basis-full px-1 text-[12.5px] text-sub">{t.recipient.addressSearchHint}</p>
+                  </div>
                 )}
                 {hasTopper(request, delivery) && (
                   <div>

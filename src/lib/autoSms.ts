@@ -629,6 +629,8 @@ export function buildEditedSmsText(before: StoredReservation["request"], after: 
   };
   const dateChanged = before.date !== after.date || before.time !== after.time;
   add(dateChanged, "받는 날짜·시간");
+  const toPickup = before.receiveMethod !== after.receiveMethod && after.receiveMethod === "pickup";
+  add(before.receiveMethod !== after.receiveMethod, toPickup ? "받는 방법(배송 → 매장 픽업)" : "받는 방법(매장 픽업 → 배송)");
   add(before.ordererName !== after.ordererName || before.ordererPhone !== after.ordererPhone, "예약자 정보");
   const productKey = (request: StoredReservation["request"]) =>
     JSON.stringify([request.items, request.chocolates ?? []]);
@@ -637,7 +639,7 @@ export function buildEditedSmsText(before: StoredReservation["request"], after: 
     const old = before.deliveries[index];
     if (!old) return;
     add(old.recipientName !== next.recipientName || old.recipientPhone !== next.recipientPhone, "받는 분 정보");
-    add(old.recipientAddress !== next.recipientAddress, "배송지");
+    add(!toPickup && old.recipientAddress !== next.recipientAddress, "배송지");
     add(
       old.messageType !== next.messageType ||
         old.memo !== next.memo ||
@@ -648,7 +650,7 @@ export function buildEditedSmsText(before: StoredReservation["request"], after: 
     );
     add(old.topperSender !== next.topperSender || old.topperCourse !== next.topperCourse, "토퍼 문구");
   });
-  add(JSON.stringify(before.orchidDelivery) !== JSON.stringify(after.orchidDelivery), "호접난 식당");
+  add(!toPickup && JSON.stringify(before.orchidDelivery) !== JSON.stringify(after.orchidDelivery), "호접난 식당");
   const priceChanged = before.totalPrice !== after.totalPrice;
   add(priceChanged, "금액");
   if (labels.length === 0) return null;
@@ -659,6 +661,7 @@ export function buildEditedSmsText(before: StoredReservation["request"], after: 
     `변경: ${labels.join(", ")}`,
     ...(dateChanged ? [`변경된 일시: ${month}/${day} ${hourLabel(after.time)}`] : []),
     ...(priceChanged ? [`변경된 금액: ${ko.format.price(after.totalPrice)}`] : []),
+    ...(toPickup ? [pickupPlace] : []),
     `예약 조회: ${BOOKING_SITE_URL}/check`,
     `문의: ${businessInfo.phone}`,
   ].join("\n");

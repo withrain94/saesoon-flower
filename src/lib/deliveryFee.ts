@@ -1,0 +1,84 @@
+import { deliveryFreeRules, orchidRestaurants } from "@/data/reservationOptions";
+import type { ReservationRequest } from "@/types/reservation";
+
+/**
+ * 배송비 확인 (2026-12-29 사용자 요청) — 무료배송 기준보다 적은 배송 예약은 매장이 따로 배송비를 안내하고,
+ * 손님이 배송비를 보내면 관리자 상세에서 "배송비 입금 확인"을 체크한다. 목록에서도 바로 보이게.
+ * 저장은 request.deliveryFee (SQL 없음).
+ */
+
+/** 이 금액 이상이면 어느 지역이든 무료배송 → 따로 체크하지 않아도 "무료배송"으로 끝난 것으로 봄 (사용자: "10만원 이상은 어차피 무료니까 완료") */
+export const ALWAYS_FREE_DELIVERY_PRICE = Math.max(...deliveryFreeRules.map((rule) => rule.minPrice));
+
+export type DeliveryFeeState =
+  /** 배송비를 아직 확인 안 함 (안내 전이거나 입금 전) */
+  | "unpaid"
+  /** 배송비 입금 확인 */
+  | "paid"
+  /** 매장이 "무료배송"으로 표시 (지역 기준 충족 등) */
+  | "free"
+  /** 10만원 이상 / 호접난 식당 배송만 — 자동으로 무료 */
+  | "autoFree";
+
+type FeeRequest = Pick<ReservationRequest, "receiveMethod" | "totalPrice" | "items" | "orchidDelivery" | "deliveryFee">;
+
+/** 배송 예약의 배송비 상태 — 픽업이면 null */
+export function getDeliveryFeeState(request: FeeRequest): DeliveryFeeState | null {
+  if (request.receiveMethod !== "delivery") return null;
+  if (request.deliveryFee?.paidAt) return "paid";
+  if (request.deliveryFee?.freeAt) return "free";
+  if (request.totalPrice >= ALWAYS_FREE_DELIVERY_PRICE) return "autoFree";
+  // 배송할 꽃이 호접난뿐이고 목록 식당(호남각·궁·고궁담)으로 보내면 — 전주 상견례 식당 무료배송 ("기타"로 적은 곳은 매장이 확인)
+  const onlyOrchid = request.items.every((item) => item.category === "orchid");
+  const listedRestaurant = (orchidRestaurants as readonly string[]).includes(request.orchidDelivery?.restaurant ?? "");
+  if (onlyOrchid && request.orchidDelivery?.method === "restaurant" && listedRestaurant) return "autoFree";
+  return "unpaid";
+}
+
+/** 목록·상세에 쓰는 짧은 글 */
+export const deliveryFeeLabels: Record<DeliveryFeeState, string> = {
+  unpaid: "🚚 배송비 확인 전",
+  paid: "🚚 배송비 입금 확인",
+  free: "🚚 무료배송",
+  autoFree: "🚚 무료배송",
+};
+
+/** 손님 화면 — 담은 금액으로 무료배송 기준마다 되는지, 안 되면 얼마 더 */
+export function describeFreeRules(totalPrice: number) {
+  return deliveryFreeRules.map((rule) => ({
+    id: rule.id,
+    minPrice: rule.minPrice,
+    met: totalPrice >= rule.minPrice,
+    shortBy: Math.max(0, rule.minPrice - totalPrice),
+  }));
+}
+
+/**
+ * 배송 → 매장 픽업으로 바꾸기 (관리자 상세 버튼, 2026-12-29 사용자 요청 — 무료배송 미달 손님이 배송비 안내를 받고 픽업으로 바꾸는 일이 많음).
+ * 배송지·호접난 식당은 비우고(픽업 예약 모양과 같게), 예전 배송지는 매장 메모 맨 위 한 줄로 남김. 배송비 확인 기록도 지움
+ */
+export function toPickupRequest(request: ReservationRequest, now: Date): { request: ReservationRequest; memoLine: string } | null {
+  if (request.receiveMethod !== "delivery") return null;
+  const addresses = [...new Set(request.deliveries.map((delivery) => delivery.recipientAddress.trim()).filter(Boolean))];
+  const orchid = request.orchidDelivery;
+  const restaurant = orchid?.method === "restaurant" ? [orchid.restaurant, orchid.reservationName].filter(Boolean).join(" · ") : "";
+  const before = [...addresses, ...(restaurant ? [`호접난 식당 ${restaurant}`] : [])].join(" / ");
+  const stamp = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(now);
+  const next: ReservationRequest = {
+    ...request,
+    receiveMethod: "pickup",
+    deliveries: request.deliveries.map((delivery) => ({ ...delivery, recipientAddress: "" })),
+    orchidDelivery: orchid ? { method: "pickup", restaurant: "", reservationName: "" } : null,
+  };
+  delete next.deliveryFee;
+  return {
+    request: next,
+    memoLine: `🏪 배송 → 매장 픽업으로 변경 (${stamp})${before ? ` · 예전 배송지: ${before}` : ""}`,
+  };
+}

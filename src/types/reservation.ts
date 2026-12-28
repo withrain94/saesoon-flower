@@ -225,6 +225,19 @@ export type ReservationRequest = {
    * 켜면 상태는 "입금·결제 확인"으로 진행, 자동 취소 안 함, 확인 문자는 "예약 완료되었습니다"
    */
   postpaid?: PostpaidBilling;
+  /**
+   * 배송비 확인 (관리자가 체크, 2026-12-29 사용자 요청) — 무료배송 기준 미달 배송 예약에 매장이 배송비를 따로 받았는지.
+   * 규칙은 lib/deliveryFee. 없으면 아직 확인 전
+   */
+  deliveryFee?: DeliveryFeeRecord;
+};
+
+/** 배송비 확인 기록 */
+export type DeliveryFeeRecord = {
+  /** 배송비 입금 확인 시각 */
+  paidAt: string | null;
+  /** 매장이 "무료배송"으로 표시한 시각 */
+  freeAt: string | null;
 };
 
 /** 기업 후불 청구 기록 */

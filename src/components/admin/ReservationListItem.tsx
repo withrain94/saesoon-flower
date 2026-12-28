@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ko } from "@/i18n/ko";
 import { formatAdminDateTime, formatAdminTime, localeNames, summarizeItems } from "@/lib/adminFormat";
+import { deliveryFeeLabels, getDeliveryFeeState } from "@/lib/deliveryFee";
 import { postpaidMark } from "@/lib/postpaid";
 import type { StoredReservation } from "@/types/reservation";
 import StatusBadge from "./StatusBadge";
@@ -12,6 +13,7 @@ export default function ReservationListItem({ reservation }: { reservation: Stor
   const cancelRequested = reservation.cancelRequest?.paid === true && reservation.status !== "canceled";
   // 예약 전 안내 문자 — 진행 중인 예약에만 표시
   const reminderPending = reservation.status === "received" || reservation.status === "confirmed" || reservation.status === "made";
+  const deliveryFee = getDeliveryFeeState(request);
   const tags = [
     request.documents.length > 0 && "서류 요청",
     request.orchidDelivery?.method === "restaurant" && "식당 배송",
@@ -62,6 +64,17 @@ export default function ReservationListItem({ reservation }: { reservation: Stor
         )}
         {reservation.status === "canceled" && reservation.refundCompletedAt && (
           <span className="rounded bg-soft px-1.5 py-0.5 font-semibold text-body">💸 환불 완료</span>
+        )}
+        {/* 배송비 확인 (2026-12-29 사용자 요청) — 상세에 안 들어가도 낸 분·안 낸 분이 보이게 */}
+        {deliveryFee && reservation.status !== "canceled" && (
+          <span
+            className={`rounded px-1.5 py-0.5 font-bold ${
+              deliveryFee === "unpaid" ? "bg-danger text-white" : "bg-soft text-body"
+            }`}
+          >
+            {deliveryFeeLabels[deliveryFee]}
+            {deliveryFee === "paid" ? " ✅" : ""}
+          </span>
         )}
         {tags.map((tag) => (
           <span key={String(tag)} className="rounded bg-soft px-1.5 py-0.5 text-body">

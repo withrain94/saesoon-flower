@@ -26,6 +26,7 @@ import type { StoredReservation } from "@/types/reservation";
 import AdminDocuments from "./AdminDocuments";
 import CancelRequestCard from "./CancelRequestCard";
 import CompletionPanel from "./CompletionPanel";
+import DeliveryFeePanel from "./DeliveryFeePanel";
 import AdminMemoForm from "./AdminMemoForm";
 import NotionSyncButton from "./NotionSyncButton";
 import OrdererSmsSender from "./OrdererSmsSender";
@@ -184,6 +185,10 @@ export default function ReservationDetail({
           {color && <Row label={ko.color.label}>{color}</Row>}
           {orchidDelivery && <Row label={ko.orchidDelivery.title}>{orchidDelivery}</Row>}
         </Rows>
+        {/* 배송비 확인 + 매장 픽업으로 바꾸기 (2026-12-29 사용자 요청) — 배송 예약만 (픽업으로 바꾼 뒤엔 결과 안내만) */}
+        <div className="mt-3 empty:hidden print:hidden">
+          <DeliveryFeePanel id={id} status={status} request={request} />
+        </div>
         {/* 상품·금액 고치기 (2026-12-02 사용자 요청) */}
         <div className="mt-3 print:hidden">
           <ReservationProductEditor id={id} request={request} />

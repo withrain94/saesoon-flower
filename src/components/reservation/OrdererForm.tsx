@@ -139,6 +139,7 @@ export default function OrdererForm({
         onChange={onReceiveMethodChange}
         hasOrchid={hasOrchid}
         hasAddressItems={hasAddressItems}
+        totalPrice={summary.totalPrice}
       />
 
       <RecipientMessageField

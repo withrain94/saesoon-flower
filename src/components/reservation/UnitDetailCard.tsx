@@ -12,6 +12,7 @@ import {
   type ResolvedUnit,
 } from "@/lib/units";
 import type { ReceiveMethod } from "@/types/reservation";
+import AddressSearchButton from "./AddressSearchButton";
 import MessageEditor from "./MessageEditor";
 import type { UnitActions } from "./useReservation";
 
@@ -122,18 +123,35 @@ export default function UnitDetailCard({
                 />
               </>
             )}
+            {/* 배송지 — [주소 찾기]로 도로명 주소를 고르고 이어서 동·호수 (2026-12-29 사용자 요청) */}
             {withAddress && (
-              <input
-                id={`${idPrefix}-recipient-address`}
-                type="text"
-                required
-                maxLength={200}
-                value={own.recipient.address}
-                onChange={(event) => actions.setRecipient(target, { address: event.target.value })}
-                aria-label={t.recipient.addressAria}
-                placeholder={t.recipient.addressPlaceholder}
-                className={inputClassName}
-              />
+              <div className="flex flex-wrap gap-2">
+                <input
+                  id={`${idPrefix}-recipient-address`}
+                  type="text"
+                  required
+                  maxLength={200}
+                  value={own.recipient.address}
+                  onChange={(event) => actions.setRecipient(target, { address: event.target.value })}
+                  aria-label={t.recipient.addressAria}
+                  placeholder={t.recipient.addressPlaceholder}
+                  className={`min-w-0 flex-1 ${inputClassName}`}
+                />
+                <AddressSearchButton
+                  onSelect={(address) => {
+                    actions.setRecipient(target, { address: `${address} ` });
+                    // 고른 뒤 바로 동·호수를 이어 적도록 칸 끝으로
+                    requestAnimationFrame(() => {
+                      const input = document.getElementById(`${idPrefix}-recipient-address`);
+                      if (input instanceof HTMLInputElement) {
+                        input.focus();
+                        input.setSelectionRange(input.value.length, input.value.length);
+                      }
+                    });
+                  }}
+                />
+                <p className="basis-full px-1 text-[12.5px] text-sub">{t.recipient.addressSearchHint}</p>
+              </div>
             )}
           </div>
         )}

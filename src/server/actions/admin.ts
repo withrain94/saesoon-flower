@@ -11,6 +11,7 @@ import type { ReservationRequest, StoredReservation } from "@/types/reservation"
 import { buildEditedSmsText, buildRefundCompletedSmsText, toKoreanMobile } from "@/lib/autoSms";
 import { formatReceiptNumber } from "@/lib/format";
 import { applyProductEdit, productEditErrorText, type ProductEditInput } from "@/lib/productEdit";
+import { toPickupRequest } from "@/lib/deliveryFee";
 import { applyPostpaidInput, type PostpaidInput } from "@/lib/postpaid";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
@@ -217,6 +218,60 @@ export async function editReservationInfo(
     .join(" ");
   refresh();
   return { error: null, savedAt: Date.now(), notice: notice || undefined };
+}
+
+/**
+ * 배송 → 매장 픽업으로 바꾸기 (상세 화면 버튼, 2026-12-29 사용자 요청).
+ * 예전 배송지는 매장 메모 맨 위에 남기고, notifyOrderer면 예약자에게 변경 안내 문자(픽업 장소 포함)
+ */
+export async function switchToPickup(id: string, notifyOrderer = false): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation) return { error: "예약을 불러오지 못했어요." };
+  const switched = toPickupRequest(reservation.request, new Date());
+  if (!switched) return { error: "이미 매장 픽업 예약이에요." };
+  const adminMemo = [switched.memoLine, reservation.adminMemo].filter(Boolean).join("\n").slice(0, ADMIN_MEMO_MAX);
+  try {
+    await updateReservation(id, { request: switched.request, adminMemo });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  const notice = [
+    "매장 픽업으로 바꿨어요. 예전 배송지는 매장 메모에 남겼어요.",
+    await syncNotion(id, "status"),
+    notifyOrderer ? await sendEditedSms(reservation, switched.request) : undefined,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  refresh();
+  return { error: null, savedAt: Date.now(), notice };
+}
+
+/** 배송비 확인 표시 (상세 화면 체크, 2026-12-29 사용자 요청) — paid: 배송비 입금 확인 / free: 무료배송 / none: 확인 전으로 */
+export async function setDeliveryFee(id: string, state: "paid" | "free" | "none"): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+  if (state !== "paid" && state !== "free" && state !== "none") return { error: "잘못된 요청이에요." };
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation) return { error: "예약을 불러오지 못했어요." };
+  if (reservation.request.receiveMethod !== "delivery") return { error: "배송 예약이 아니에요." };
+  const request: ReservationRequest = { ...reservation.request };
+  if (state === "none") {
+    delete request.deliveryFee;
+  } else {
+    const stamp = new Date().toISOString();
+    const previous = reservation.request.deliveryFee;
+    request.deliveryFee =
+      state === "paid" ? { paidAt: previous?.paidAt ?? stamp, freeAt: null } : { paidAt: null, freeAt: previous?.freeAt ?? stamp };
+  }
+  try {
+    await updateReservation(id, { request });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  refresh();
+  return { error: null, savedAt: Date.now() };
 }
 
 /** 예약 전 안내 문자 보냄 표시 켜기·끄기 (상세 화면 버튼) */
