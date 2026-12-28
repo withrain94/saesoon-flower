@@ -14,8 +14,8 @@ import type { CompletionPhoto } from "@/server/completionPhotos";
 import type { ReservationRequest } from "@/types/reservation";
 
 /**
- * 기사님께 부탁 + 카카오퀵 비용 (관리자 상세, 2026-12-29 사용자 요청) — 배송 예약만.
- * 정산(일자별 카카오퀵 비용·3.3% 원천징수·실지급)은 /admin/courier
+ * 기사님께 부탁 + 카카오퀵 기준 요금 (관리자 상세, 2026-12-29 사용자 요청) — 배송 예약만.
+ * 정산(일자별 카카오퀵 기준 요금·3.3% 원천징수·실지급)은 /admin/courier
  */
 export default function CourierPanel({
   id,
@@ -40,7 +40,7 @@ export default function CourierPanel({
   const save = (requested: boolean, text: string) => {
     const cost = parseCourierCost(text);
     if (requested && text.trim() && cost === null) {
-      setError("카카오퀵 비용을 숫자로 적어 주세요.");
+      setError("카카오퀵 기준 요금을 숫자로 적어 주세요.");
       return;
     }
     setError(null);
@@ -81,7 +81,7 @@ export default function CourierPanel({
       {courier && (
         <div className="space-y-1.5 pl-1">
           <label className="flex flex-wrap items-center gap-2 text-[13px] text-body">
-            카카오퀵 비용
+            카카오퀵 기준 요금
             <input
               inputMode="numeric"
               value={costText}
@@ -102,13 +102,14 @@ export default function CourierPanel({
               {isPending ? "저장 중…" : "저장"}
             </button>
           </label>
+          <p className="text-[12px] text-sub">기록용이에요 · 실제 카카오퀵 주문·결제는 안 돼요</p>
           {preview ? (
             <p className="text-[12.5px] text-sub">
               3.3% 원천징수 {ko.format.price(preview.tax)} → 실지급 <b className="text-ink">{ko.format.price(preview.net)}</b>
               {" "}(그날 합계로 다시 계산해요)
             </p>
           ) : (
-            <p className="text-[12.5px] font-semibold text-danger">카카오퀵 비용을 아직 안 적었어요.</p>
+            <p className="text-[12.5px] font-semibold text-danger">카카오퀵 기준 요금을 아직 안 적었어요.</p>
           )}
           <div className="space-y-1 pt-1">
             <label className="block text-[13px] font-semibold text-body">

@@ -15,8 +15,8 @@ import { listCourierReservations } from "@/server/reservations";
 const won = (amount: number) => ko.format.price(amount);
 
 /**
- * 기사님 배송 정산 (2026-12-29 사용자 요청) — 배송 예약 상세에서 "기사님께 부탁"을 체크하고 카카오퀵 비용을 적은 건.
- * 받는 날(배송한 날) 기준 일자별 카카오퀵 비용 · 3.3% 원천징수 · 실지급 + 달 합계. 규칙 lib/courierSettlement
+ * 기사님 배송 정산 (2026-12-29 사용자 요청) — 배송 예약 상세에서 "기사님께 부탁"을 체크하고 카카오퀵 기준 요금을 적은 건.
+ * 받는 날(배송한 날) 기준 일자별 카카오퀵 기준 요금 · 3.3% 원천징수 · 실지급 + 달 합계. 규칙 lib/courierSettlement
  */
 export default async function CourierPage({ searchParams }: PageProps<"/admin/courier">) {
   const email = await requireAdmin();
@@ -36,8 +36,8 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
       <main className="mx-auto max-w-3xl px-4 py-4">
         <h1 className="text-[18px] font-extrabold text-ink">🛵 기사님 배송 정산</h1>
         <p className="mt-1 text-[12.5px] text-sub">
-          배송 예약 상세의 &ldquo;🛵 기사님께 부탁&rdquo;을 체크하고 카카오퀵 비용을 적으면 여기에 모여요. 날짜는 받는 날(배송한 날) 기준, 실지급 = 그날
-          카카오퀵 비용 합계 − 3.3%(소득세 3% + 지방소득세 0.3%, 각각 10원 미만 버림), 실지급도 10원 미만 버림.
+          배송 예약 상세의 &ldquo;🛵 기사님께 부탁&rdquo;을 체크하고 카카오퀵 기준 요금을 적으면 여기에 모여요. 날짜는 받는 날(배송한 날) 기준, 실지급 = 그날
+          카카오퀵 기준 요금 합계 − 3.3%(소득세 3% + 지방소득세 0.3%, 각각 10원 미만 버림), 실지급도 10원 미만 버림. 여기 적는 요금은 기록용이라 실제 카카오퀵 주문·결제는 되지 않아요.
         </p>
 
         <DriverPhoneForm phone={driverSettings ? formatDriverPhone(driverSettings.phone) : null} driverUrl={`${bookingSiteUrl}/driver`} />
@@ -63,7 +63,7 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
           <>
             <section className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div className="rounded-xl bg-white px-4 py-3">
-                <p className="text-[12px] text-sub">{formatMonthLabel(activeKey)} 카카오퀵 비용</p>
+                <p className="text-[12px] text-sub">{formatMonthLabel(activeKey)} 카카오퀵 기준 요금</p>
                 <p className="text-[19px] font-extrabold text-ink">{won(total.cost)}</p>
                 <p className="text-[12px] text-sub">배송 {total.count}건</p>
               </div>
@@ -92,7 +92,7 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
                       <tr className="border-b border-line text-left text-[12px] text-sub">
                         <th className="px-3 py-2 font-semibold">날짜</th>
                         <th className="px-2 py-2 text-right font-semibold">건수</th>
-                        <th className="px-2 py-2 text-right font-semibold">카카오퀵 비용</th>
+                        <th className="px-2 py-2 text-right font-semibold">카카오퀵 기준 요금</th>
                         <th className="px-2 py-2 text-right font-semibold">3.3%</th>
                         <th className="px-3 py-2 text-right font-semibold">실지급</th>
                       </tr>
