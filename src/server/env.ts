@@ -104,3 +104,21 @@ export function getSmsGateEnv() {
 export function getNaverExcelPassword() {
   return process.env.NAVER_EXCEL_PASSWORD?.trim() || null;
 }
+
+/** 카카오퀵 시험 서버 / 실제(운영) 서버 주소 (카카오 T 퀵·도보 배송 API) */
+export const KAKAO_QUICK_SANDBOX_URL = "https://open-api-logistics.kakaomobility.com/goa-sandbox-service";
+export const KAKAO_QUICK_LIVE_URL = "https://open-api-logistics.kakaomobility.com/goa-open-service";
+
+/**
+ * 카카오퀵 배송비 조회 (2026-12-29 사용자 요청) — KAKAO_QUICK_API_KEY(비밀) + KAKAO_QUICK_VENDOR_ID + KAKAO_REST_API_KEY(주소→좌표, 비밀).
+ * 셋 다 있어야 켜짐. KAKAO_QUICK_LIVE=1 이면 운영 서버(실제 금액, 카카오 운영 연동 승인 뒤) — 아니면 시험 서버라
+ * 손님 화면에는 안 나오고 ?quick=test 주소에서만 보임
+ */
+export function getKakaoQuickEnv() {
+  const apiKey = process.env.KAKAO_QUICK_API_KEY?.trim();
+  const vendorId = process.env.KAKAO_QUICK_VENDOR_ID?.trim();
+  const restKey = process.env.KAKAO_REST_API_KEY?.trim();
+  if (!apiKey || !vendorId || !restKey) return null;
+  const live = process.env.KAKAO_QUICK_LIVE?.trim() === "1";
+  return { apiKey, vendorId, restKey, live, baseUrl: live ? KAKAO_QUICK_LIVE_URL : KAKAO_QUICK_SANDBOX_URL };
+}

@@ -5,6 +5,7 @@ import Checkbox from "@/components/ui/Checkbox";
 import ErrorText from "@/components/ui/ErrorText";
 import { formatAdminDateTime } from "@/lib/adminFormat";
 import { ALWAYS_FREE_DELIVERY_PRICE, getDeliveryFeeState, isNightSurcharge } from "@/lib/deliveryFee";
+import { describeDeliveryQuote } from "@/lib/deliveryQuote";
 import { setDeliveryFee, switchToPickup } from "@/server/actions/admin";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 
@@ -47,17 +48,36 @@ export default function DeliveryFeePanel({
   return (
     <div className="space-y-2 rounded-xl border border-line bg-soft px-3 py-3">
       <p className="text-[14px] font-bold text-ink">🚚 배송비</p>
-      {state === "autoFree" ? (
+      {/* 카카오퀵 배송비를 신청 때 계산한 예약 (2026-12-29) — 픽업 시간·배송지별 금액 */}
+      {request.deliveryQuote && (
+        <div className="space-y-1 rounded-lg bg-white px-3 py-2 text-[13px] text-body">
+          <p className="font-bold text-brand-dark">✅ {describeDeliveryQuote(request.deliveryQuote)}</p>
+          <ul className="space-y-0.5 text-[12.5px]">
+            {request.deliveryQuote.legs.map((leg) => (
+              <li key={leg.address}>
+                · {leg.address} — {leg.fee > 0 ? `${leg.fee.toLocaleString("ko-KR")}원` : `무료 (카카오퀵 ${leg.quickPrice.toLocaleString("ko-KR")}원)`}
+              </li>
+            ))}
+          </ul>
+          <p className="text-[12px] font-semibold text-danger">
+            📌 카카오 T에서 픽업 {request.deliveryQuote.pickupTime} · 소형차(승용차)로 접수해 주세요.
+            {request.deliveryQuote.sandbox ? " (시험 서버 금액)" : ""}
+          </p>
+        </div>
+      )}
+      {state === "included" ? null : state === "autoFree" ? (
         <p className="text-[13px] font-semibold text-brand-dark">
           ✅ 무료배송 —{" "}
-          {request.totalPrice >= ALWAYS_FREE_DELIVERY_PRICE
+          {request.deliveryQuote
+            ? "주소 지역의 무료배송 기준을 넘어 배송비 0원"
+            : request.totalPrice >= ALWAYS_FREE_DELIVERY_PRICE
             ? `${(ALWAYS_FREE_DELIVERY_PRICE / 10000).toLocaleString("ko-KR")}만원 이상이라 확인할 것 없음`
             : "전주 상견례 식당 호접난 배송이라 확인할 것 없음"}
         </p>
       ) : (
         <>
           {isNightSurcharge(request) && (
-            <p className="text-[13px] font-bold text-danger">🌙 저녁 6시 ~ 아침 8시 배송 — 무료배송 기준과 관계없이 할증이 붙을 수 있어요. 할증을 받았으면 &lsquo;배송비 입금 확인&rsquo;, 안 받으면 &lsquo;무료배송&rsquo;을 체크해요.</p>
+            <p className="text-[13px] font-bold text-danger">🌙 저녁 6시 ~ 아침 8시 배송(기관·학교 제외) — 무료배송 기준과 관계없이 할증이 붙을 수 있어요. 할증을 받았으면 &lsquo;배송비 입금 확인&rsquo;, 안 받으면 &lsquo;무료배송&rsquo;을 체크해요.</p>
           )}
           {state === "unpaid" && !isNightSurcharge(request) && (
             <p className="text-[13px] font-bold text-danger">

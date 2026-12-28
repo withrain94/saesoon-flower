@@ -640,6 +640,32 @@ export const vi: Messages = {
     addressGuide: "Vui lòng nhập địa chỉ giao bó hoa · giỏ hoa ở mục 'Người nhận' bên dưới.",
   },
 
+  deliveryQuote: {
+    title: "Phí giao hàng (Kakao Quick, xe nhỏ)",
+    intro: "Phí giao hàng được tính theo địa chỉ và giờ lấy hàng. Phí này được thanh toán cùng đơn khi đặt.",
+    pickupLabel: "Giờ lấy hàng (lúc tài xế đến cửa hàng lấy hoa)",
+    pickupOption: (time, minutesBefore) =>
+      `${time} — trước giờ nhận ${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)} giờ` : ""}${minutesBefore % 60 ? ` ${minutesBefore % 60} phút` : ""}`,
+    pickupNote: "Phải sớm hơn giờ nhận ít nhất 1 tiếng. Phí được tính theo giờ lấy hàng này, không phải giờ nhận.",
+    noPickupOptions: "Hiện không có giờ lấy hàng phù hợp. Vui lòng chọn giờ nhận muộn hơn.",
+    needSchedule: "Vui lòng chọn ngày và giờ nhận trước.",
+    needAddress: "Vui lòng nhập địa chỉ giao hàng ở mục người nhận bên dưới trước.",
+    calculate: "Tính phí giao hàng",
+    calculating: "Đang tính…",
+    legFree: "Miễn phí giao hàng",
+    total: (price) => `Tổng phí giao hàng ${price}`,
+    payTotal: (items, fee, total) => `Thanh toán: sản phẩm ${items} + phí giao ${fee} = ${total}`,
+    estimated: "Đơn đặt xa hơn 14 ngày nên đây là số tiền ước tính theo thời điểm hiện tại.",
+    stale: "Địa chỉ, thời gian hoặc sản phẩm đã thay đổi. Vui lòng tính lại phí giao hàng.",
+    failed: "Không tính được phí giao hàng. Nếu đặt ngay, cửa hàng sẽ nhắn tin báo phí giao hàng.",
+    addressNotFound: (address) => `Không tìm thấy địa chỉ '${address}'. Vui lòng chọn lại bằng [Tìm địa chỉ].`,
+    busy: "Vui lòng thử lại sau giây lát.",
+    needQuote: "Vui lòng bấm [Tính phí giao hàng] trước.",
+    pickupInvalid: "Vui lòng chọn lại giờ lấy hàng (sớm hơn giờ nhận ít nhất 1 tiếng và sau 30 phút kể từ bây giờ).",
+    changed: (price) => `Phí giao hàng đã được tính lại thành ${price}. Vui lòng kiểm tra rồi đặt lại.`,
+    testBadge: "🧪 Giá từ máy chủ thử nghiệm (không phải giá thật)",
+  },
+
   orchidDelivery: {
     title: "Cách nhận lan hồ điệp",
     restaurantTitle: "Nhà hàng giao lan",

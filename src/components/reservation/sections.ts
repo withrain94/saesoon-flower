@@ -27,6 +27,9 @@ export const RESERVATION_FORM_ID = "reservation-form";
 /** 결제 방법 "네이버 예약" 안의 링크 목록 id */
 export const NAVER_LINKS_ID = "naver-booking-links";
 
+/** 신청서 카카오퀵 배송비 칸 (배송비 계산 전에 예약하기를 누르면 여기로) */
+export const DELIVERY_QUOTE_ID = "delivery-quote";
+
 /** 빠진 항목 → 이동할 섹션 */
 export const issueSection: Record<SelectionIssue, SectionId> = {
   items: SECTION.items,

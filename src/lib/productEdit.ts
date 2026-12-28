@@ -116,7 +116,8 @@ export function applyProductEdit(
 
   const totalPrice =
     items.reduce((sum, item) => sum + item.price * item.quantity, 0) +
-    addOns.reduce((sum, addOn) => sum + addOn.price * addOn.quantity, 0);
+    addOns.reduce((sum, addOn) => sum + addOn.price * addOn.quantity, 0) +
+    (request.deliveryQuote?.fee ?? 0);
   const hasOrchid = items.some((item) => item.category === "orchid");
   const orchidDelivery = hasOrchid
     ? (request.orchidDelivery ?? {

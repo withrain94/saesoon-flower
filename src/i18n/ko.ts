@@ -676,6 +676,33 @@ export const ko = {
     addressGuide: "꽃다발·꽃바구니 배송지는 아래 '받는 분' 칸에 적어주세요.",
   },
 
+  /** 카카오퀵 배송비 계산 (2026-12-29 사용자 요청) — 배송지·픽업 시간으로 계산해 예약할 때 함께 결제 */
+  deliveryQuote: {
+    title: "배송비 (카카오퀵 소형차)",
+    intro: "배송지와 픽업 시간으로 배송비를 계산해요. 배송비는 예약할 때 상품 금액과 함께 결제돼요.",
+    pickupLabel: "픽업 시간 (기사님이 매장에서 꽃을 가져가는 시간)",
+    pickupOption: (time: string, minutesBefore: number) =>
+      `${time} — 받는 시간 ${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}시간` : ""}${minutesBefore % 60 ? ` ${minutesBefore % 60}분` : ""} 전`,
+    pickupNote: "받는 시간보다 최소 1시간 전이어야 해요. 배송비는 받는 시간이 아니라 이 픽업 시간 기준으로 계산돼요.",
+    noPickupOptions: "지금은 고를 수 있는 픽업 시간이 없어요. 받는 시간을 더 늦게 골라 주세요.",
+    needSchedule: "받는 날짜·시간을 먼저 골라 주세요.",
+    needAddress: "아래 받는 분 칸에 배송지를 먼저 적어 주세요.",
+    calculate: "배송비 계산하기",
+    calculating: "계산 중…",
+    legFree: "무료배송",
+    total: (price: string) => `배송비 합계 ${price}`,
+    payTotal: (items: string, fee: string, total: string) => `결제 금액: 상품 ${items} + 배송비 ${fee} = ${total}`,
+    estimated: "14일보다 먼 예약이라 지금 시각 기준 예상 금액이에요.",
+    stale: "주소·시간·상품이 바뀌었어요. 배송비를 다시 계산해 주세요.",
+    failed: "배송비를 계산하지 못했어요. 이대로 예약하시면 매장이 배송비를 문자로 안내드려요.",
+    addressNotFound: (address: string) => `'${address}' 주소를 찾지 못했어요. [주소 찾기]로 다시 골라 주세요.`,
+    busy: "잠시 후 다시 눌러 주세요.",
+    needQuote: "[배송비 계산하기]를 눌러 배송비를 먼저 확인해 주세요.",
+    pickupInvalid: "픽업 시간을 다시 골라 주세요. (받는 시간보다 1시간 이상 전, 지금부터 30분 뒤 이후)",
+    changed: (price: string) => `배송비가 ${price}(으)로 다시 계산됐어요. 확인 후 다시 예약해 주세요.`,
+    testBadge: "🧪 시험 서버 금액이에요 (실제 금액 아님)",
+  },
+
   orchidDelivery: {
     title: "호접난 받는 방법",
     restaurantTitle: "호접난 배송 식당",

@@ -601,6 +601,32 @@ export const zh: Messages = {
     addressGuide: "花束·花篮的配送地址请填写在下方“收花人”栏中。",
   },
 
+  deliveryQuote: {
+    title: "配送费（Kakao 快送·小型车）",
+    intro: "根据配送地址和取件时间计算配送费。配送费在预约时与商品金额一起支付。",
+    pickupLabel: "取件时间（骑手到店取花的时间）",
+    pickupOption: (time, minutesBefore) =>
+      `${time} — 送达时间前${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}小时` : ""}${minutesBefore % 60 ? `${minutesBefore % 60}分钟` : ""}`,
+    pickupNote: "需比送达时间至少早1小时。配送费按此取件时间计算，而不是送达时间。",
+    noPickupOptions: "现在没有可选的取件时间，请选择更晚的送达时间。",
+    needSchedule: "请先选择送达日期和时间。",
+    needAddress: "请先在下方收件人栏填写配送地址。",
+    calculate: "计算配送费",
+    calculating: "计算中…",
+    legFree: "免费配送",
+    total: (price) => `配送费合计 ${price}`,
+    payTotal: (items, fee, total) => `支付金额：商品 ${items} + 配送费 ${fee} = ${total}`,
+    estimated: "预约在14天之后，这是按当前时间估算的金额。",
+    stale: "地址、时间或商品已变更，请重新计算配送费。",
+    failed: "无法计算配送费。如直接预约，店铺会发短信告知配送费。",
+    addressNotFound: (address) => `找不到“${address}”这个地址，请用［查找地址］重新选择。`,
+    busy: "请稍后再试。",
+    needQuote: "请先点击［计算配送费］确认配送费。",
+    pickupInvalid: "请重新选择取件时间（比送达时间早1小时以上，且在30分钟之后）。",
+    changed: (price) => `配送费已重新计算为${price}，请确认后重新预约。`,
+    testBadge: "🧪 测试服务器金额（不是实际金额）",
+  },
+
   orchidDelivery: {
     title: "蝴蝶兰取货方式",
     restaurantTitle: "蝴蝶兰配送餐厅",

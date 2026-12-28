@@ -25,6 +25,10 @@ import {
 import { receiveMethods } from "@/data/reservationOptions";
 import { hasBookableSlot, isSlotBookable, slotAudienceOf, toNowInTimeZone } from "@/lib/time";
 import { submitReservation } from "@/server/actions/reservation";
+import { quoteDeliveryFee, type DeliveryQuoteResponse } from "@/server/actions/deliveryQuote";
+import { getEventOn } from "@/data/events";
+import { deliveryQuoteKey, isPickupTimeAllowed, pickupTimeOptions, quoteAddresses } from "@/lib/deliveryQuote";
+import { needsDeliveryAddress } from "@/lib/units";
 import {
   defaultUnitDetail,
   getOrderUnits,
@@ -44,7 +48,7 @@ import type {
   UnitDetail,
   UnitMessage,
 } from "@/types/reservation";
-import { issueSection, scrollToSection, SECTION } from "./sections";
+import { DELIVERY_QUOTE_ID, issueSection, scrollToSection, SECTION } from "./sections";
 import { isUserCancel, openTossCheckout, rememberPendingPayment } from "./tossCheckout";
 
 /** 저장이 끝난 예약 — 접수 id + 서버에서 다시 검사·계산한 내용 */
@@ -72,7 +76,25 @@ export type UnitActions = {
 
 /** 예약 페이지의 모든 상태와 동작을 한 곳에서 관리 */
 /** tossReview: 토스 심사용 주소(?toss=test)로 들어와 시험 결제창을 쓰는지 — 서버가 시험 키일 때만 온라인 결제를 켜는 데 씀 */
-export function useReservation(tossReview = false) {
+/** 신청서 카카오퀵 배송비 칸에 넘기는 값 */
+export type DeliveryQuoteState = {
+  pickupOptions: { time: string; minutesBefore: number }[];
+  pickupTime: string | null;
+  setPickupTime: (time: string) => void;
+  hasAddress: boolean;
+  hasSchedule: boolean;
+  result: DeliveryQuoteResponse | null;
+  stale: boolean;
+  quoting: boolean;
+  calculate: () => Promise<void>;
+  orderTotal: number;
+  testMode: boolean;
+};
+
+/** 카카오퀵 배송비 (2026-12-29) — active: 신청서에 배송비 칸을 보일지, review: 시험 서버(?quick=test) 화면인지 */
+export type QuickQuoteMode = { active: boolean; review: boolean };
+
+export function useReservation(tossReview = false, quick: QuickQuoteMode = { active: false, review: false }) {
   const now = useNow();
   const locale = useLocale();
   const t = useT();
@@ -109,9 +131,63 @@ export function useReservation(tossReview = false) {
   const [chocolatePrompt, setChocolatePrompt] = useState<FormData | null>(null);
   /** 이미 한 번 물어봤으면 다시 묻지 않음 */
   const [chocolateAsked, setChocolateAsked] = useState(false);
+  /** 카카오퀵 픽업 시간 (손님이 고른 값 — 못 고르는 값이 되면 기본값 1시간 전으로) */
+  const [pickupChoice, setPickupChoice] = useState<string | null>(null);
+  /** 마지막 배송비 계산 결과 + 그때의 주소·시간·금액 (key가 지금과 다르면 다시 계산해야 함) */
+  const [quoteState, setQuoteState] = useState<{ key: string; result: DeliveryQuoteResponse } | null>(null);
+  const [quoting, setQuoting] = useState(false);
 
   // 토퍼 칸은 특별한 날 + "승진식 꽃이에요"를 골랐을 때만
   const units = resolveUnits(getOrderUnits(selection), unitDetails, forEvent ? selection.date : null, orderer);
+
+  // 카카오퀵 배송비 칸 — 배송 + 행사 꽃(매장이 직접 전달) 아님 + 꽃다발·꽃바구니 등 배송지 상품이 있을 때
+  const summary = summarizeSelection(selection, t);
+  const eventFlower =
+    forEvent === true && selection.date !== null && (getEventOn(selection.date)?.topperCategories.length ?? 0) > 0;
+  const addressUnits = units.filter((target) => needsDeliveryAddress(receiveMethod, target.unit.product.category));
+  const quoteShown = quick.active && receiveMethod === "delivery" && !eventFlower && addressUnits.length > 0;
+  const quoteAddressList = quoteAddresses(
+    addressUnits.map((target) => ({ category: target.unit.product.category, recipientAddress: target.recipient.address })),
+  );
+  const pickupOptions =
+    selection.date !== null && selection.time !== null && now !== null
+      ? pickupTimeOptions(selection.time).filter((option) =>
+          isPickupTimeAllowed(selection.date!, selection.time!, option.time, now),
+        )
+      : [];
+  const pickupTime = pickupOptions.some((option) => option.time === pickupChoice)
+    ? pickupChoice
+    : (pickupOptions[0]?.time ?? null);
+  const quoteKey = deliveryQuoteKey({
+    addresses: quoteAddressList,
+    date: selection.date,
+    time: selection.time,
+    pickupTime,
+    orderTotal: summary.totalPrice,
+  });
+  const currentQuote = quoteState?.key === quoteKey ? quoteState.result : null;
+  const quoteReady = quoteShown && quoteAddressList.length > 0 && pickupTime !== null;
+
+  async function calculateDeliveryFee() {
+    if (!quoteReady || quoting || selection.date === null || selection.time === null || pickupTime === null) return;
+    const key = quoteKey;
+    setQuoting(true);
+    try {
+      const result = await quoteDeliveryFee({
+        date: selection.date,
+        time: selection.time,
+        pickupTime,
+        addresses: quoteAddressList,
+        orderTotal: summary.totalPrice,
+        quickReview: quick.review,
+      });
+      setQuoteState({ key, result });
+    } catch {
+      setQuoteState({ key, result: { ok: false, reason: "failed" } });
+    } finally {
+      setQuoting(false);
+    }
+  }
 
   function setOrderer(patch: Partial<OrdererContact>) {
     if (ordererTouched) {
@@ -277,10 +353,24 @@ export function useReservation(tossReview = false) {
       return;
     }
 
+    // 카카오퀵 배송비를 계산하지 않았으면 배송비 칸으로 (계산 실패는 그대로 진행 — 매장이 문자로 안내)
+    if (quoteReady && currentQuote === null) {
+      setSubmitError(t.deliveryQuote.needQuote);
+      document.getElementById(DELIVERY_QUOTE_ID)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     const request = buildReservationRequest(selection, units, formData, submittedAt, locale);
     setSubmitting(true);
     try {
-      const result = await submitReservation(tossReview ? { ...request, tossReview: true } : request);
+      const result = await submitReservation({
+        ...request,
+        ...(tossReview ? { tossReview: true } : {}),
+        ...(quick.review ? { quickReview: true } : {}),
+        ...(quoteReady
+          ? { deliveryPickupTime: pickupTime, deliveryFeeShown: currentQuote?.ok ? currentQuote.quote.fee : null }
+          : {}),
+      });
       if (!result.ok) {
         setSubmitError(result.message);
         return;
@@ -354,7 +444,25 @@ export function useReservation(tossReview = false) {
     priceConflict: getMinPriceConflict(selection, t) ?? getSalePeriodConflict(selection, t),
     /** 제출을 시도한 뒤에만 보여줄 미선택 항목 */
     visibleIssue: showErrors ? issue : null,
-    summary: summarizeSelection(selection, t),
+    summary,
+    /** 카카오퀵 배송비 칸 (안 보이면 null) */
+    deliveryQuote: quoteShown
+      ? ({
+          pickupOptions,
+          pickupTime,
+          setPickupTime: setPickupChoice,
+          hasAddress: quoteAddressList.length > 0,
+          hasSchedule: selection.date !== null && selection.time !== null,
+          result: currentQuote,
+          stale: quoteState !== null && currentQuote === null,
+          quoting,
+          calculate: calculateDeliveryFee,
+          orderTotal: summary.totalPrice,
+          testMode: quick.review,
+        } satisfies DeliveryQuoteState)
+      : null,
+    /** 결제 금액에 더해질 배송비 (계산된 경우만) */
+    deliveryFee: quoteShown && currentQuote?.ok ? currentQuote.quote.fee : 0,
     reservation,
     submitting,
     submitError,

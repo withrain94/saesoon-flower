@@ -18,8 +18,9 @@ import MarketingConsentField from "./MarketingConsentField";
 import PrivacyConsentField from "./PrivacyConsentField";
 import ReceiveMethodField from "./ReceiveMethodField";
 import RecipientMessageField from "./RecipientMessageField";
+import DeliveryQuoteField from "./DeliveryQuoteField";
 import { RESERVATION_FORM_ID } from "./sections";
-import type { UnitActions } from "./useReservation";
+import type { DeliveryQuoteState, UnitActions } from "./useReservation";
 
 /**
  * 신청서 — 예약자·색감은 input name(ReservationFormField)으로, 받는 분·메시지는 상태로 관리.
@@ -42,7 +43,13 @@ export default function OrdererForm({
   onSubmit,
   tossEnabled,
   tossTestMode = false,
+  payableTotal,
+  deliveryQuote,
 }: {
+  /** 결제할 금액 (상품 + 카카오퀵 배송비) — PayPal 수수료 계산 */
+  payableTotal: number;
+  /** 카카오퀵 배송비 칸 (안 보이면 null) */
+  deliveryQuote: DeliveryQuoteState | null;
   summary: SelectionSummary;
   units: ResolvedUnit[];
   unitActions: UnitActions;
@@ -149,9 +156,11 @@ export default function OrdererForm({
         graduationTopper={graduationTopper && isGraduationTopperDate(date)}
       />
 
+      {deliveryQuote && <DeliveryQuoteField quote={deliveryQuote} />}
+
       <div className="h-px bg-line" />
 
-      <PaymentMethodField totalPrice={summary.totalPrice} tossEnabled={tossEnabled} tossTestMode={tossTestMode} />
+      <PaymentMethodField totalPrice={payableTotal} tossEnabled={tossEnabled} tossTestMode={tossTestMode} />
 
       <div className="h-px bg-line" />
 

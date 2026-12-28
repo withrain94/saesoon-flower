@@ -641,6 +641,32 @@ export const ja: Messages = {
     addressGuide: "花束・フラワーバスケットの配送先は、下の「受取人」欄にご記入ください。",
   },
 
+  deliveryQuote: {
+    title: "配送料（カカオクイック・小型車）",
+    intro: "配送先とピックアップ時間で配送料を計算します。配送料はご予約時に商品代金と一緒にお支払いいただきます。",
+    pickupLabel: "ピックアップ時間（ドライバーが店舗で花を受け取る時間）",
+    pickupOption: (time, minutesBefore) =>
+      `${time} — お届け時間の${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}時間` : ""}${minutesBefore % 60 ? `${minutesBefore % 60}分` : ""}前`,
+    pickupNote: "お届け時間の1時間以上前にしてください。配送料はお届け時間ではなく、このピックアップ時間で計算されます。",
+    noPickupOptions: "現在選べるピックアップ時間がありません。お届け時間を遅めに選んでください。",
+    needSchedule: "先にお届け日時を選んでください。",
+    needAddress: "先に下のお届け先欄に配送先住所をご入力ください。",
+    calculate: "配送料を計算",
+    calculating: "計算中…",
+    legFree: "送料無料",
+    total: (price) => `配送料合計 ${price}`,
+    payTotal: (items, fee, total) => `お支払い金額：商品 ${items} + 配送料 ${fee} = ${total}`,
+    estimated: "14日より先のご予約のため、現在時刻基準の予想金額です。",
+    stale: "住所・時間・商品が変わりました。配送料をもう一度計算してください。",
+    failed: "配送料を計算できませんでした。このままご予約いただくと、店舗からSMSで配送料をご案内します。",
+    addressNotFound: (address) => `「${address}」の住所が見つかりませんでした。［住所検索］で選び直してください。`,
+    busy: "しばらくしてからもう一度押してください。",
+    needQuote: "先に［配送料を計算］を押して配送料をご確認ください。",
+    pickupInvalid: "ピックアップ時間を選び直してください（お届け時間の1時間以上前、今から30分後以降）。",
+    changed: (price) => `配送料が${price}に再計算されました。ご確認のうえ、もう一度ご予約ください。`,
+    testBadge: "🧪 テストサーバーの金額です（実際の金額ではありません）",
+  },
+
   orchidDelivery: {
     title: "胡蝶蘭の受け取り方法",
     restaurantTitle: "胡蝶蘭の配送先のお店",

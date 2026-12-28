@@ -1,0 +1,201 @@
+import "server-only";
+
+import crypto from "node:crypto";
+import { businessInfo } from "@/data/shop";
+import { isInstitutionAddress } from "@/lib/deliveryFee";
+import {
+  classifyFreeRule,
+  isFreeLeg,
+  pickupWishTime,
+  type GeocodedPlace,
+} from "@/lib/deliveryQuote";
+import type { Now } from "@/lib/time";
+import type { DeliveryQuote } from "@/types/reservation";
+import { getKakaoQuickEnv } from "./env";
+
+/**
+ * 카카오퀵 배송비 조회 (2026-12-29 사용자 요청).
+ * 1) 카카오 로컬 API(KAKAO_REST_API_KEY)로 주소 → 좌표·지역  2) 카카오 T 퀵 API 가격 조회(소형차 = 승용차, 픽업 희망 시각 기준).
+ * 규칙(무료 지역·저녁 할증·픽업 시간)은 lib/deliveryQuote. 값은 로그에 남기지 않음(주소는 개인정보)
+ */
+
+const TIMEOUT_MS = 6000;
+const GEOCODE_TTL_MS = 24 * 60 * 60 * 1000;
+const PRICE_TTL_MS = 10 * 60 * 1000;
+
+const geocodeCache = new Map<string, { at: number; place: GeocodedPlace | null }>();
+const priceCache = new Map<string, { at: number; price: number }>();
+
+type LocalAddressDoc = {
+  x: string;
+  y: string;
+  address_name: string;
+  address?: { region_2depth_name: string; region_3depth_name: string; region_3depth_h_name?: string } | null;
+  road_address?: { address_name: string; building_name?: string; region_2depth_name: string; region_3depth_name: string } | null;
+};
+
+async function kakaoLocal<T>(path: string, query: string, restKey: string): Promise<T[]> {
+  const url = `https://dapi.kakao.com${path}?query=${encodeURIComponent(query)}&size=1`;
+  const response = await fetch(url, {
+    headers: { Authorization: `KakaoAK ${restKey}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`kakao local ${response.status}`);
+  const body = (await response.json()) as { documents?: T[] };
+  return body.documents ?? [];
+}
+
+/** 손님이 적은 주소에서 찾을 만한 앞부분들 — "도로명 12 (동, 건물) 101동 202호" → ["도로명 12", …] */
+export function addressCandidates(typed: string) {
+  const text = typed.replace(/\s+/g, " ").trim();
+  const beforeParen = text.split("(")[0].replace(/,\s*$/, "").trim();
+  const road = beforeParen.match(/^(.*?(?:로|길)\s*\d+(?:-\d+)?)(?:\s|,|$)/)?.[1]?.trim();
+  const jibun = beforeParen.match(/^(.*?(?:동|리|가)\s*\d+(?:-\d+)?)(?:\s|,|$)/)?.[1]?.trim();
+  return [...new Set([road, jibun, beforeParen, text].filter((value): value is string => Boolean(value)))];
+}
+
+function toPlace(doc: LocalAddressDoc): GeocodedPlace {
+  return {
+    latitude: Number(doc.y),
+    longitude: Number(doc.x),
+    region2: doc.road_address?.region_2depth_name || doc.address?.region_2depth_name || "",
+    region3: doc.address?.region_3depth_name || doc.road_address?.region_3depth_name || "",
+    region3h: doc.address?.region_3depth_h_name || "",
+    roadAddress: doc.road_address?.address_name || doc.address_name,
+    buildingName: doc.road_address?.building_name || "",
+  };
+}
+
+/** 주소 → 좌표·지역 (못 찾으면 null) */
+export async function geocodeAddress(typed: string, restKey: string): Promise<GeocodedPlace | null> {
+  const cacheKey = typed.replace(/\s/g, "");
+  const cached = geocodeCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < GEOCODE_TTL_MS) return cached.place;
+
+  let place: GeocodedPlace | null = null;
+  for (const candidate of addressCandidates(typed)) {
+    const [doc] = await kakaoLocal<LocalAddressDoc>("/v2/local/search/address.json", candidate, restKey);
+    if (doc) {
+      place = toPlace(doc);
+      break;
+    }
+  }
+  if (!place) {
+    // 건물·기관 이름만 적은 경우 (예: "농촌진흥청") — 장소 검색으로 주소를 찾고 다시 주소 검색
+    const [spot] = await kakaoLocal<{ address_name: string; road_address_name?: string }>(
+      "/v2/local/search/keyword.json",
+      typed,
+      restKey,
+    );
+    const found = spot?.road_address_name || spot?.address_name;
+    if (found) {
+      const [doc] = await kakaoLocal<LocalAddressDoc>("/v2/local/search/address.json", found, restKey);
+      if (doc) place = toPlace(doc);
+    }
+  }
+  geocodeCache.set(cacheKey, { at: Date.now(), place });
+  return place;
+}
+
+/** 카카오 T 퀵 API 인증 머리글 — base64(timestamp $$ nonce $$ sha512(timestamp+nonce+apiKey)) (카카오 시작하기 문서) */
+function quickAuthorization(apiKey: string) {
+  const timestamp = Date.now().toString();
+  const nonce = String(crypto.randomInt(100000, 999999));
+  const sign = crypto.createHash("sha512").update(timestamp + nonce + apiKey).digest("hex");
+  return Buffer.from(`${timestamp}$$${nonce}$$${sign}`).toString("base64");
+}
+
+/** 카카오퀵 소형차(승용차) 가격 — wishTime이 null이면 지금 기준 */
+async function quickPrice(
+  env: NonNullable<ReturnType<typeof getKakaoQuickEnv>>,
+  from: GeocodedPlace,
+  to: GeocodedPlace,
+  wishTime: string | null,
+): Promise<number> {
+  const cacheKey = [from.latitude, from.longitude, to.latitude, to.longitude, wishTime ?? "now", env.live].join("|");
+  const cached = priceCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < PRICE_TTL_MS) return cached.price;
+
+  const body = {
+    orderType: "QUICK",
+    productSize: "M",
+    pickup: {
+      location: { basicAddress: from.roadAddress, latitude: from.latitude, longitude: from.longitude },
+      ...(wishTime ? { wishTime } : {}),
+    },
+    dropoff: { location: { basicAddress: to.roadAddress, latitude: to.latitude, longitude: to.longitude } },
+    fleetOption: { fleet: "PASSENGER_CAR", type: "REQUIRED" },
+  };
+  const response = await fetch(`${env.baseUrl}/api/v2/orders/price`, {
+    method: "POST",
+    headers: {
+      Authorization: quickAuthorization(env.apiKey),
+      vendor: env.vendorId,
+      "Content-Type": "application/json",
+      accept: "application/json",
+    },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`kakao quick ${response.status}`);
+  const result = (await response.json()) as { totalPrice?: unknown };
+  const price = Number(result.totalPrice);
+  if (!Number.isInteger(price) || price <= 0 || price > 1_000_000) throw new Error("kakao quick price");
+  priceCache.set(cacheKey, { at: Date.now(), price });
+  return price;
+}
+
+export type DeliveryQuoteResult =
+  | { ok: true; quote: DeliveryQuote }
+  /** notConfigured: 키 없음 / address: 주소를 못 찾음(어느 주소인지) / failed: 카카오 오류 */
+  | { ok: false; reason: "notConfigured" | "failed" }
+  | { ok: false; reason: "address"; address: string };
+
+/** 배송지들의 배송비 계산 (무료 지역 판단 포함) — 서버 신청 검사·손님 화면 계산이 같은 함수 */
+export async function computeDeliveryQuote(input: {
+  date: string;
+  receiveTime: string;
+  pickupTime: string;
+  addresses: string[];
+  /** 꽃·초콜릿 합계 (배송비 빼고) — 무료배송 기준 비교 */
+  orderTotal: number;
+  now: Now;
+}): Promise<DeliveryQuoteResult> {
+  const env = getKakaoQuickEnv();
+  if (!env) return { ok: false, reason: "notConfigured" };
+  try {
+    const shop = await geocodeAddress(businessInfo.address, env.restKey);
+    if (!shop) return { ok: false, reason: "failed" };
+    const wishTime = pickupWishTime(input.date, input.pickupTime, input.now);
+    const legs: DeliveryQuote["legs"] = [];
+    for (const address of input.addresses) {
+      const place = await geocodeAddress(address, env.restKey);
+      if (!place) return { ok: false, reason: "address", address };
+      const freeRule = classifyFreeRule(place, address);
+      const quickPriceWon = await quickPrice(env, shop, place, wishTime);
+      const free = isFreeLeg({
+        rule: freeRule,
+        orderTotal: input.orderTotal,
+        receiveTime: input.receiveTime,
+        institution: isInstitutionAddress(`${address} ${place.buildingName}`),
+      });
+      legs.push({ address, fee: free ? 0 : quickPriceWon, quickPrice: quickPriceWon, freeRule });
+    }
+    return {
+      ok: true,
+      quote: {
+        pickupTime: input.pickupTime,
+        fee: legs.reduce((sum, leg) => sum + leg.fee, 0),
+        legs,
+        estimated: wishTime === null,
+        sandbox: !env.live,
+        quotedAt: new Date().toISOString(),
+      },
+    };
+  } catch (error) {
+    console.error("[kakaoQuick] 배송비 조회 실패", error instanceof Error ? error.message : "unknown");
+    return { ok: false, reason: "failed" };
+  }
+}

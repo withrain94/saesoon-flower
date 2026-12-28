@@ -648,6 +648,32 @@ export const en: Messages = {
     addressGuide: "Enter the delivery address for bouquets and baskets in the 'Recipient' section below.",
   },
 
+  deliveryQuote: {
+    title: "Delivery fee (Kakao Quick, small car)",
+    intro: "We calculate the delivery fee from the address and pickup time. It's paid together with your order.",
+    pickupLabel: "Pickup time (when the driver picks up the flowers at the shop)",
+    pickupOption: (time, minutesBefore) =>
+      `${time} — ${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}h` : ""}${minutesBefore % 60 ? ` ${minutesBefore % 60}min` : ""} before delivery time`,
+    pickupNote: "It must be at least 1 hour before the delivery time. The fee is based on this pickup time, not the delivery time.",
+    noPickupOptions: "No pickup time is available now. Please choose a later delivery time.",
+    needSchedule: "Please choose the delivery date and time first.",
+    needAddress: "Please enter the delivery address in the recipient section below first.",
+    calculate: "Calculate delivery fee",
+    calculating: "Calculating…",
+    legFree: "Free delivery",
+    total: (price) => `Delivery fee total ${price}`,
+    payTotal: (items, fee, total) => `Payment: items ${items} + delivery ${fee} = ${total}`,
+    estimated: "This is more than 14 days away, so it's an estimate based on the current time.",
+    stale: "The address, time or items changed. Please calculate the delivery fee again.",
+    failed: "We couldn't calculate the delivery fee. If you book now, the shop will text you the fee.",
+    addressNotFound: (address) => `We couldn't find '${address}'. Please pick it again with [Find address].`,
+    busy: "Please try again in a moment.",
+    needQuote: "Please press [Calculate delivery fee] first.",
+    pickupInvalid: "Please choose the pickup time again (at least 1 hour before delivery, and 30+ minutes from now).",
+    changed: (price) => `The delivery fee was recalculated to ${price}. Please check and book again.`,
+    testBadge: "🧪 Test-server price (not the real fee)",
+  },
+
   orchidDelivery: {
     title: "How to receive the orchids",
     restaurantTitle: "Orchid delivery restaurant",

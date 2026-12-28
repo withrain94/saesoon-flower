@@ -10,7 +10,7 @@ import { PhotoOverridesProvider } from "@/hooks/usePhotos";
 import type { Metadata } from "next";
 import { bookingSiteUrl, searchInfo, shop, storeContact } from "@/data/shop";
 import { TOSS_CHECKOUT_PAUSED } from "@/data/reservationOptions";
-import { getTossEnv } from "@/server/env";
+import { getKakaoQuickEnv, getTossEnv } from "@/server/env";
 import { getPhotoOverrides } from "@/server/sitePhotos";
 
 /** 관리자가 바꾼 사진이 늦어도 1분 안에 보이게 (바꾸면 서버 함수가 바로 다시 만들기도 함) */
@@ -56,6 +56,7 @@ const bookHref = `#${SECTION.items}`;
 export default async function Home() {
   const photoOverrides = await getPhotoOverrides();
   const toss = getTossEnv();
+  const quick = getKakaoQuickEnv();
 
   return (
     <PhotoOverridesProvider overrides={photoOverrides}>
@@ -69,7 +70,10 @@ export default async function Home() {
           <Hero bookHref={bookHref} storeHref={`#${STORE_INFO_ID}`} />
           <div className="relative -mt-6 rounded-t-[28px] bg-white pt-3">
             <StoreQuickInfo />
-            <ReservationPage tossMode={!toss ? "off" : toss.testMode || TOSS_CHECKOUT_PAUSED ? "test" : "live"} />
+            <ReservationPage
+              tossMode={!toss ? "off" : toss.testMode || TOSS_CHECKOUT_PAUSED ? "test" : "live"}
+              quickMode={!quick ? "off" : quick.live ? "live" : "test"}
+            />
           </div>
           <StoreInfoSections bookHref={bookHref} />
         </main>

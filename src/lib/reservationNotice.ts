@@ -1,3 +1,4 @@
+import { describeDeliveryQuote } from "@/lib/deliveryQuote";
 import { getEventOn } from "@/data/events";
 import { documentOptions } from "@/data/reservationOptions";
 import { ko } from "@/i18n/ko";
@@ -66,6 +67,7 @@ export function buildReservationNotice(id: string, request: ReservationRequest, 
     `👤 예약자 ${request.ordererName} ${request.ordererPhone}`,
     event && `🎓 ${getEventCopy(event, ko).shortTitle} 꽃: ${describeForEvent(request)}`,
     `🚚 받는 방법: ${describeReceiveMethod(request)}`,
+    request.deliveryQuote && `🛵 ${describeDeliveryQuote(request.deliveryQuote)}`,
     orchid && `🌿 호접난: ${orchid}`,
     color && `🎨 원하는 색감: ${color}`,
     request.documents.length > 0 &&

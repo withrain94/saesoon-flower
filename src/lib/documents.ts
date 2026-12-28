@@ -131,6 +131,10 @@ export function buildBusinessDocument(
       amount: chocolate.price * chocolate.quantity,
     });
   }
+  // 카카오퀵 배송비 (2026-12-29) — 결제 금액에 들어 있으므로 한 줄
+  if (reservation.deliveryQuote && reservation.deliveryQuote.fee > 0) {
+    rows.push({ name: "배송비 (퀵 소형차)", quantity: 1, unitPrice: reservation.deliveryQuote.fee, amount: reservation.deliveryQuote.fee });
+  }
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
 
   // 과세 부분은 가격을 부가세 포함으로 보고 공급가액·세액을 나눔

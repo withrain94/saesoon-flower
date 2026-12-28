@@ -8,7 +8,7 @@ import type { ReceiveMethod } from "@/types/reservation";
 import OrdererForm from "./OrdererForm";
 import ReservationComplete from "./ReservationComplete";
 import { SECTION, sectionScrollMargin } from "./sections";
-import type { SubmittedReservation, UnitActions } from "./useReservation";
+import type { DeliveryQuoteState, SubmittedReservation, UnitActions } from "./useReservation";
 
 export default function ReserveSection({
   reservation,
@@ -28,7 +28,13 @@ export default function ReserveSection({
   onSubmit,
   tossEnabled,
   tossTestMode = false,
+  payableTotal,
+  deliveryQuote,
 }: {
+  /** 결제할 금액 (상품 + 카카오퀵 배송비) */
+  payableTotal: number;
+  /** 카카오퀵 배송비 칸 (안 보이면 null) */
+  deliveryQuote: DeliveryQuoteState | null;
   /** null = 아직 제출 전 */
   reservation: SubmittedReservation | null;
   summary: SelectionSummary;
@@ -78,6 +84,8 @@ export default function ReserveSection({
           onSubmit={onSubmit}
           tossEnabled={tossEnabled}
           tossTestMode={tossTestMode}
+          payableTotal={payableTotal}
+          deliveryQuote={deliveryQuote}
         />
       )}
     </section>

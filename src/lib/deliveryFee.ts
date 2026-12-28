@@ -1,4 +1,5 @@
 import { deliveryFreeRules, orchidRestaurants } from "@/data/reservationOptions";
+import { getPaypalAmount } from "@/lib/payment";
 import type { ReservationRequest } from "@/types/reservation";
 
 /**
@@ -18,12 +19,15 @@ export type DeliveryFeeState =
   /** 매장이 "무료배송"으로 표시 (지역 기준 충족 등) */
   | "free"
   /** 10만원 이상 / 호접난 식당 배송만 — 자동으로 무료 */
-  | "autoFree";
+  | "autoFree"
+  /** 카카오퀵 배송비를 신청 때 결제 금액에 넣음 (2026-12-29) — 예약 결제가 되면 끝 */
+  | "included";
 
 type FeeRequest = Pick<
   ReservationRequest,
   "receiveMethod" | "totalPrice" | "items" | "orchidDelivery" | "deliveryFee" | "time" | "forEvent" | "deliveries"
->;
+> &
+  Partial<Pick<ReservationRequest, "deliveryQuote">>;
 
 /**
  * 저녁 6시 ~ 아침 8시 배송 — 무료배송 기준과 관계없이 할증이 붙을 수 있음 (2026-12-29 사용자 요청, 붙으면 매장이 문자 안내).
@@ -77,6 +81,7 @@ export function getDeliveryFeeState(request: FeeRequest): DeliveryFeeState | nul
   if (request.receiveMethod !== "delivery") return null;
   if (request.deliveryFee?.paidAt) return "paid";
   if (request.deliveryFee?.freeAt) return "free";
+  if (request.deliveryQuote) return request.deliveryQuote.fee > 0 ? "included" : "autoFree";
   // 저녁·새벽 배송은 할증이 붙을 수 있어 자동으로 끝내지 않음 — 매장이 체크
   if (isNightSurcharge(request)) return "unpaid";
   if (request.totalPrice >= ALWAYS_FREE_DELIVERY_PRICE) return "autoFree";
@@ -93,6 +98,7 @@ export const deliveryFeeLabels: Record<DeliveryFeeState, string> = {
   paid: "🚚 배송비 입금 확인",
   free: "🚚 무료배송",
   autoFree: "🚚 무료배송",
+  included: "🚚 배송비 결제에 포함",
 };
 
 /** 손님 화면 — 담은 금액으로 무료배송 기준마다 되는지, 안 되면 얼마 더 */
@@ -129,8 +135,16 @@ export function toPickupRequest(request: ReservationRequest, now: Date): { reque
     orchidDelivery: orchid ? { method: "pickup", restaurant: "", reservationName: "" } : null,
   };
   delete next.deliveryFee;
+  // 카카오퀵 배송비를 결제에 넣었던 예약이면 합계에서 뺌 — 이미 받았으면 매장이 그만큼 환불
+  const quickFee = request.deliveryQuote?.fee ?? 0;
+  delete next.deliveryQuote;
+  if (quickFee > 0) {
+    next.totalPrice = request.totalPrice - quickFee;
+    if (request.paymentMethod === "paypal") next.paypalAmount = getPaypalAmount(next.totalPrice);
+  }
+  const feeNote = quickFee > 0 ? ` · 배송비 ${quickFee.toLocaleString("ko-KR")}원 합계에서 뺌(이미 받았으면 환불)` : "";
   return {
     request: next,
-    memoLine: `🏪 배송 → 매장 픽업으로 변경 (${stamp})${before ? ` · 예전 배송지: ${before}` : ""}`,
+    memoLine: `🏪 배송 → 매장 픽업으로 변경 (${stamp})${before ? ` · 예전 배송지: ${before}` : ""}${feeNote}`,
   };
 }

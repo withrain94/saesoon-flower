@@ -94,11 +94,13 @@ export function canStartTossPayment(reservation: Pick<StoredReservation, "reques
 
 /** 면세 금액 — 꽃 상품(꽃다발·꽃바구니·호접난)은 면세, 초콜릿·쇼핑백은 과세 (2026-11-17 사용자 확인) */
 /** 면세 금액 = 꽃 상품 금액 − 패키지에 든 초콜릿·인형(과세) 부분. 초콜릿·인형·쇼핑백 추가(chocolates)는 전부 과세 */
-export function taxFreeAmountOf(request: Pick<ReservationRequest, "items">) {
-  return request.items.reduce((sum, item) => {
+/** 카카오퀵 배송비(deliveryQuote)는 꽃 배송에 딸린 비용이라 면세 쪽에 넣음 (2026-12-29) */
+export function taxFreeAmountOf(request: Pick<ReservationRequest, "items"> & Partial<Pick<ReservationRequest, "deliveryQuote">>) {
+  const flowers = request.items.reduce((sum, item) => {
     const taxable = Math.min(allProducts.find((product) => product.id === item.productId)?.taxableAmount ?? 0, item.price);
     return sum + (item.price - taxable) * item.quantity;
   }, 0);
+  return flowers + (request.deliveryQuote?.fee ?? 0);
 }
 
 export function buildTossCheckout(

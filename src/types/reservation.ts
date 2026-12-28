@@ -235,6 +235,34 @@ export type ReservationRequest = {
    * 규칙은 lib/courierSettlement. 없으면 매장이 직접 배송
    */
   courier?: CourierRecord;
+  /**
+   * 카카오퀵 배송비 (2026-12-29 사용자 요청) — 신청 때 서버가 계산해 totalPrice에 더한 값. 규칙은 lib/deliveryQuote.
+   * 없으면 배송비 자동 계산 안 함(픽업·행사 꽃·기능 꺼짐·계산 실패 → 예전처럼 매장이 확인)
+   */
+  deliveryQuote?: DeliveryQuote;
+};
+
+/** 카카오퀵 배송비 계산 결과 */
+export type DeliveryQuote = {
+  /** 카카오퀵 기사님이 매장에서 꽃을 가져가는 시간 "13:00" (받는 날 같은 날) */
+  pickupTime: string;
+  /** 배송비 합계 (무료면 0) — totalPrice에 들어 있음 */
+  fee: number;
+  /** 배송지마다 */
+  legs: {
+    address: string;
+    /** 이 배송지 배송비 (무료면 0) */
+    fee: number;
+    /** 카카오퀵 금액 (무료여도 참고로) */
+    quickPrice: number;
+    /** 무료배송 기준 지역 (data/reservationOptions deliveryFreeRules id) — 해당 없으면 null */
+    freeRule: "institute" | "nearby" | "jeonju" | null;
+  }[];
+  /** 14일보다 먼 예약이라 지금 시각 기준 예상 금액인지 */
+  estimated: boolean;
+  /** 카카오 시험 서버 금액인지 (운영 연동 전) */
+  sandbox: boolean;
+  quotedAt: string;
 };
 
 /** 기사님께 부탁한 배송 기록 */

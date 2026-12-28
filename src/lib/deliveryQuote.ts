@@ -1,0 +1,159 @@
+import { deliveryFreeRules } from "@/data/reservationOptions";
+import { addDaysToKey } from "@/lib/date";
+import { isInstitutionAddress, isNightDelivery } from "@/lib/deliveryFee";
+import { getPaypalAmount } from "@/lib/payment";
+import type { Now } from "@/lib/time";
+import type { DeliveryQuote, ReservationRequest } from "@/types/reservation";
+
+/**
+ * 카카오퀵 배송비 규칙 (2026-12-29 사용자 요청) — 손님이 신청서에서 배송비를 보고 예약할 때 꽃값과 함께 결제.
+ * - 소형차(카카오 "승용차") 기준, 금액은 **받는 시간이 아니라 픽업 시간** 기준
+ * - 픽업 시간 = 카카오퀵 기사님이 매장에서 꽃을 가져가는 시간 — 받는 시간보다 최소 1시간 전 (손님이 고름)
+ * - 무료배송 기준을 넘으면 0원 (주소의 지역으로 자동 판단 — 사용자 선택). 저녁 6시~아침 8시는 기준과 관계없이 카카오퀵 금액
+ *   (기관·학교·인재개발원 행사 꽃은 제외 — lib/deliveryFee의 할증 규칙과 같음)
+ * - 받는 분 배송지마다 한 번씩 (같은 주소는 한 번). 호접난(식당 배송)·인재개발원 행사 꽃(매장이 직접 전달)은 빼고
+ * 카카오 API 호출은 server/kakaoQuick, 화면은 components/reservation/DeliveryQuoteField
+ */
+
+export type FreeRuleId = (typeof deliveryFreeRules)[number]["id"];
+
+/** 픽업 시간 고르기 — 받는 시간보다 몇 분 전 (맨 앞이 기본: 1시간 전) */
+export const PICKUP_OFFSETS_MINUTES = [60, 90, 120, 180] as const;
+
+/** 카카오퀵 픽업 예약은 지금부터 14일 뒤까지만 — 더 먼 예약은 지금 기준 예상 금액 (카카오 FAQ) */
+export const QUICK_MAX_DAYS_AHEAD = 14;
+/** 카카오퀵 픽업은 지금부터 20분 뒤부터 (카카오 FAQ) — 여유를 두고 30분 */
+export const QUICK_MIN_LEAD_MINUTES = 30;
+
+const toMinutes = (time: string) => {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+};
+const toTime = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** 받는 시간 → 고를 수 있는 픽업 시간들 (자정 전으로 넘어가는 건 뺌) */
+export function pickupTimeOptions(receiveTime: string) {
+  const receive = toMinutes(receiveTime);
+  return PICKUP_OFFSETS_MINUTES.filter((offset) => receive - offset >= 0).map((offset) => ({
+    time: toTime(receive - offset),
+    minutesBefore: offset,
+  }));
+}
+
+/** 이 픽업 시간을 고를 수 있는지 — 받는 시간 1~3시간 전 목록 안 + 지금부터 30분 뒤 이후 */
+export function isPickupTimeAllowed(date: string, receiveTime: string, pickupTime: string, now: Now) {
+  if (!pickupTimeOptions(receiveTime).some((option) => option.time === pickupTime)) return false;
+  if (date > now.dateKey) return true;
+  if (date < now.dateKey) return false;
+  return toMinutes(pickupTime) >= now.minutes + QUICK_MIN_LEAD_MINUTES;
+}
+
+/** 카카오퀵에 보낼 픽업 희망 시각 (한국 시각) — 14일보다 멀면 null (지금 기준 예상 금액) */
+export function pickupWishTime(date: string, pickupTime: string, now: Now) {
+  if (date > addDaysToKey(now.dateKey, QUICK_MAX_DAYS_AHEAD - 1)) return null;
+  return `${date}T${pickupTime}:00+09:00`;
+}
+
+/** 배송비를 계산할 배송지들 — 꽃다발·꽃바구니 등(호접난 빼고)의 받는 분 주소, 같은 주소는 한 번 */
+export function quoteAddresses(deliveries: Pick<ReservationRequest["deliveries"][number], "category" | "recipientAddress">[]) {
+  const seen = new Map<string, string>();
+  for (const delivery of deliveries) {
+    if (delivery.category === "orchid") continue;
+    const address = delivery.recipientAddress.trim();
+    const key = address.replace(/\s/g, "");
+    if (key && !seen.has(key)) seen.set(key, address);
+  }
+  return [...seen.values()];
+}
+
+/** 배송비 계산이 필요한 예약인지 — 배송 + 행사 꽃 아님 + 계산할 주소가 있음 */
+export function needsDeliveryQuote(
+  request: Pick<ReservationRequest, "receiveMethod" | "forEvent"> & {
+    deliveries: Pick<ReservationRequest["deliveries"][number], "category" | "recipientAddress">[];
+  },
+) {
+  return request.receiveMethod === "delivery" && !request.forEvent && quoteAddresses(request.deliveries).length > 0;
+}
+
+/** 카카오 주소 검색 결과에서 쓰는 값 */
+export type GeocodedPlace = {
+  latitude: number;
+  longitude: number;
+  /** 시·군·구 — "전주시 덕진구", "완주군" */
+  region2: string;
+  /** 법정동·읍면 — "만성동", "이서면" */
+  region3: string;
+  /** 행정동 — "혁신동" (없으면 "") */
+  region3h: string;
+  /** 도로명 주소 (없으면 지번) */
+  roadAddress: string;
+  /** 건물 이름 (없으면 "") */
+  buildingName: string;
+};
+
+const NEARBY_AREAS = ["이서면", "만성동", "중동", "혁신동"];
+
+/**
+ * 주소의 무료배송 지역 — 기관(인재개발원·농촌진흥청 등)·기지로 77: 5만원 / 이서면·혁신도시·만성동: 7만원 / 전주: 10만원 / 그 밖: 없음.
+ * 손님이 적은 주소 글자 + 카카오가 찾은 건물 이름을 같이 봄
+ */
+export function classifyFreeRule(place: GeocodedPlace, typedAddress: string): FreeRuleId | null {
+  const text = `${typedAddress} ${place.roadAddress} ${place.buildingName}`;
+  const compact = text.replace(/\s/g, "");
+  // 법정동은 "이서면 상개리"처럼 리까지 붙어 옴 → 첫 낱말만
+  const nearby = NEARBY_AREAS.includes(place.region3.split(" ")[0]) || NEARBY_AREAS.includes(place.region3h);
+  const jeonju = place.region2.startsWith("전주");
+  if (compact.includes("기지로77")) return "institute";
+  if (/인재개발원|진흥청|농업과학원/.test(compact)) return "institute";
+  if (nearby && isInstitutionAddress(text)) return "institute";
+  if (nearby) return "nearby";
+  if (jeonju) return "jeonju";
+  return null;
+}
+
+/** 이 배송지는 무료인지 — 지역 기준 금액 이상이고, 저녁·새벽(18~8시) 배송이 아니거나 기관·학교면 */
+export function isFreeLeg(input: {
+  rule: FreeRuleId | null;
+  orderTotal: number;
+  receiveTime: string;
+  institution: boolean;
+}) {
+  if (!input.rule) return false;
+  const minPrice = deliveryFreeRules.find((rule) => rule.id === input.rule)?.minPrice ?? Infinity;
+  if (input.orderTotal < minPrice) return false;
+  return !isNightDelivery(input.receiveTime) || input.institution;
+}
+
+/** 손님 화면 배송비 결과가 아직 맞는지 비교하는 값 — 주소·날짜·시간·픽업·금액이 바뀌면 다시 계산 */
+export function deliveryQuoteKey(input: {
+  addresses: string[];
+  date: string | null;
+  time: string | null;
+  pickupTime: string | null;
+  orderTotal: number;
+}) {
+  return JSON.stringify([input.addresses.map((address) => address.replace(/\s/g, "")), input.date, input.time, input.pickupTime, input.orderTotal]);
+}
+
+/** 결제 금액에 더할 배송비 (없으면 0) */
+export function deliveryFeeOf(request: Pick<ReservationRequest, "deliveryQuote">) {
+  return request.deliveryQuote?.fee ?? 0;
+}
+
+/** 관리자·알림용 한 줄 — "카카오퀵(소형차) 픽업 13:00 · 배송비 12,200원" */
+export function describeDeliveryQuote(quote: DeliveryQuote) {
+  const fee = quote.fee > 0 ? `배송비 ${quote.fee.toLocaleString("ko-KR")}원(결제에 포함)` : "무료배송";
+  return `카카오퀵(소형차) 픽업 ${quote.pickupTime} · ${fee}${quote.estimated ? " · 14일보다 먼 예약이라 예상 금액" : ""}`;
+}
+
+/** 서버가 계산한 배송비를 예약에 붙임 — 합계·PayPal 금액에 더함 */
+export function withDeliveryQuote(request: ReservationRequest, quote: DeliveryQuote): ReservationRequest {
+  const totalPrice = request.totalPrice + quote.fee;
+  return {
+    ...request,
+    deliveryQuote: quote,
+    totalPrice,
+    paypalAmount: request.paymentMethod === "paypal" ? getPaypalAmount(totalPrice) : request.paypalAmount,
+  };
+}

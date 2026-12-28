@@ -21,14 +21,23 @@ import SectionTabs from "./SectionTabs";
 import SpecialEventBanner from "./SpecialEventBanner";
 import SubmitBar from "./SubmitBar";
 import { useReservation } from "./useReservation";
+import { useQuickReviewParam } from "./useQuickReviewParam";
 import { useTossReviewParam } from "./useTossReviewParam";
 
 /**
  * tossMode: 토스페이먼츠 키 종류 (app/page.tsx가 서버 환경변수로 정함) — live = 모든 손님에게 온라인 결제,
  * test(시험 키, 토스 심사 중) = 심사용 주소(?toss=test)로 들어온 화면에서만 켬. 일반 손님은 예전 결제 방식 그대로
  */
-export default function ReservationPage({ tossMode }: { tossMode: "off" | "test" | "live" }) {
+export default function ReservationPage({
+  tossMode,
+  quickMode = "off",
+}: {
+  tossMode: "off" | "test" | "live";
+  /** 카카오퀵 배송비 — off: 키 없음 / test: 시험 서버(?quick=test 주소에서만 칸이 보임) / live: 모든 손님 (app/page.tsx가 정함) */
+  quickMode?: "off" | "test" | "live";
+}) {
   const tossReview = useTossReviewParam() && tossMode === "test";
+  const quickReview = useQuickReviewParam() && quickMode === "test";
   const tossEnabled = tossMode === "live" || tossReview;
   const {
     now,
@@ -63,7 +72,15 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
     draftOffer,
     resumeDraft,
     discardDraft,
-  } = useReservation(tossReview);
+    deliveryQuote,
+    deliveryFee,
+  } = useReservation(tossReview, { active: quickMode === "live" || quickReview, review: quickReview });
+  // 결제할 금액 = 상품 + 계산한 배송비 / 예약이 끝나면 서버가 저장한 금액
+  const payableSummary = reservation
+    ? { ...summary, totalPrice: reservation.request.totalPrice }
+    : deliveryFee > 0
+      ? { ...summary, totalPrice: summary.totalPrice + deliveryFee }
+      : summary;
   const [categoryId, setCategoryId] = useState<ProductCategoryId>(productCategories[0].id);
 
   /** 첫 화면 입구 카드 → 해당 종류 목록으로 이동 */
@@ -145,7 +162,9 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
       <SectionDivider />
       <ReserveSection
         reservation={reservation}
-        summary={summary}
+        summary={reservation ? payableSummary : summary}
+        payableTotal={payableSummary.totalPrice}
+        deliveryQuote={deliveryQuote}
         units={units}
         unitActions={unitActions}
         orderer={orderer}
@@ -162,7 +181,7 @@ export default function ReservationPage({ tossMode }: { tossMode: "off" | "test"
         tossEnabled={tossEnabled}
         tossTestMode={tossReview}
       />
-      {reservation === null && <SubmitBar summary={summary} submitting={submitting} error={submitError} onBeforeSubmit={checkSelectionFirst} />}
+      {reservation === null && <SubmitBar summary={payableSummary} submitting={submitting} error={submitError} onBeforeSubmit={checkSelectionFirst} />}
       <ChocolatePrompt
         open={chocolatePromptOpen}
         summary={summary}
