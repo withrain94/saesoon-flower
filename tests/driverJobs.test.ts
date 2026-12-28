@@ -59,9 +59,9 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
     assert.equal(job.note, "경비실 말고 직접");
     assert.equal(job.ordererPhone, "010-3333-4444");
     assert.equal(job.stops.length, 1);
-    assert.deepEqual(job.stops[0].items, ["꽃바구니 10만원 ×2"]);
+    assert.deepEqual(job.stops[0].items, ["꽃바구니 ×2"]);
     assert.equal(job.stops[0].address, "전주시 덕진구 1");
-    assert.ok(!JSON.stringify(job).includes("100000") && !JSON.stringify(job).includes("200000"));
+    assert.ok(!/만원|100000|200000|원/.test(JSON.stringify(job)), "가격·금액이 보이면 안 됨");
   });
   it("기사님 번호 정리", () => {
     assert.equal(normalizeDriverPhone("010-1234-5678"), "01012345678");

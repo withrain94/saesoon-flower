@@ -1,6 +1,7 @@
-import { describeChocolates, describeDeliveryAddress, formatAdminDate, formatAdminItemName, formatAdminTime } from "@/lib/adminFormat";
+import { describeChocolates, describeDeliveryAddress, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { phoneDigits } from "@/lib/customerLookup";
 import { formatReceiptNumber } from "@/lib/format";
+import { getSavedItemKindName } from "@/lib/selection";
 import type { StoredReservation } from "@/types/reservation";
 
 /**
@@ -57,7 +58,8 @@ export function buildDriverJob(reservation: StoredReservation): DriverJob {
       stop = { items: [], recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address, counts: new Map() };
       stops.push(stop);
     }
-    const name = formatAdminItemName(delivery);
+    // 상품 이름의 금액("꽃다발 6만원")도 빼고 종류만 (2026-12-29 사용자 요청: 기사님 화면에 가격 안 보이게)
+    const name = getSavedItemKindName(delivery);
     stop.counts.set(name, (stop.counts.get(name) ?? 0) + 1);
   }
   return {

@@ -132,6 +132,13 @@ export function getSavedItemName(
   return t.format.itemName(storeOnlyItemNames[item.productId] ?? t.categories[item.category].name, t.format.priceShort(item.price));
 }
 
+/** 저장된 상품의 이름만 (금액 없이) — "꽃다발" · "치이카와 꽃다발" · "난 화분". 기사님 화면처럼 가격을 보이면 안 되는 곳용 (2026-12-29 사용자 요청) */
+export function getSavedItemKindName(item: { productId: string; category: ProductCategoryId }, t: Messages = ko) {
+  const product = allProducts.find((candidate) => candidate.id === item.productId);
+  if (product) return getProductCopy(product, t).name ?? t.categories[item.category].name;
+  return storeOnlyItemNames[item.productId] ?? t.categories[item.category].name;
+}
+
 /** 목록 위 한 줄 안내 — 문구가 따로 없으면 인기 순위대로 "인기 금액: 6만원 · 10만원 … 순" */
 export function getPopularNote(category: ProductCategory, t: Messages = ko) {
   const note = t.categories[category.id].popularNote;
