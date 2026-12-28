@@ -273,6 +273,11 @@ export type CourierRecord = {
   cost: number | null;
   /** 기사님께 전할 특이사항 (기사님 화면 /driver 에 보임, 2026-12-29 사용자 요청) */
   note?: string;
+  /** 기사님 답 (기사님 화면에서 수락·거절, 2026-12-29 사용자 요청) — 없으면 아직 답 전. 수락해야 최종 결정 */
+  answer?: "accepted" | "declined";
+  answeredAt?: string;
+  /** 기사님께 새 요청 문자를 보낸 시각 — 없으면 못 보냄(번호 없음·폰 오류) */
+  notifiedAt?: string;
 };
 
 /** 배송비 확인 기록 */

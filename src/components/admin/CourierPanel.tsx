@@ -7,9 +7,9 @@ import ErrorText from "@/components/ui/ErrorText";
 import { ko } from "@/i18n/ko";
 import { formatAdminDateTime } from "@/lib/adminFormat";
 import { parseCourierCost, withholding } from "@/lib/courierSettlement";
-import { DRIVER_NOTE_MAX } from "@/lib/driverJobs";
+import { courierAnswer, DRIVER_NOTE_MAX } from "@/lib/driverJobs";
 import { setCourier } from "@/server/actions/admin";
-import { removeDriverPhotoByAdmin, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
+import { removeDriverPhotoByAdmin, resendDriverRequestSms, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
 import type { CompletionPhoto } from "@/server/completionPhotos";
 import type { ReservationRequest } from "@/types/reservation";
 
@@ -34,6 +34,7 @@ export default function CourierPanel({
   const [costText, setCostText] = useState(courier?.cost != null ? String(courier.cost) : "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   if (request.receiveMethod !== "delivery") return null;
 
@@ -45,12 +46,28 @@ export default function CourierPanel({
     }
     setError(null);
     setSaved(false);
+    setNotice(null);
     startTransition(async () => {
       const result = await setCourier(id, requested, requested ? cost : null);
       if (result.error) setError(result.error);
-      else setSaved(true);
+      else {
+        setSaved(true);
+        setNotice(result.notice ?? null);
+      }
     });
   };
+
+  const resend = () => {
+    setError(null);
+    setNotice(null);
+    startTransition(async () => {
+      const result = await resendDriverRequestSms(id).catch(() => ({ error: "문자를 보내지 못했어요." }));
+      if (result.error) setError(result.error);
+      else setNotice("📱 기사님께 요청 문자를 다시 보냈어요.");
+    });
+  };
+
+  const answer = courierAnswer(courier);
 
   const saveNote = () => {
     setError(null);
@@ -80,6 +97,26 @@ export default function CourierPanel({
       </Checkbox>
       {courier && (
         <div className="space-y-1.5 pl-1">
+          {/* 기사님 답 — 수락해야 최종 결정 (2026-12-29 사용자 요청) */}
+          {answer === "accepted" ? (
+            <p className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px] font-bold text-brand-dark">
+              ✅ 기사님 수락 — 확정{courier.answeredAt ? ` · ${formatAdminDateTime(courier.answeredAt)}` : ""}
+            </p>
+          ) : answer === "declined" ? (
+            <p className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px] font-bold text-danger">
+              ❌ 기사님 거절{courier.answeredAt ? ` · ${formatAdminDateTime(courier.answeredAt)}` : ""} — 다른 방법으로 배송해 주세요. 다시 부탁하려면 체크를 껐다 켜요.
+            </p>
+          ) : (
+            <div className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px]">
+              <p className="font-bold text-ink">⏳ 기사님 수락 기다리는 중 (아직 확정 아님)</p>
+              <p className="text-[12.5px] text-sub">
+                {courier.notifiedAt ? `📱 요청 문자 보냄 · ${formatAdminDateTime(courier.notifiedAt)}` : "📱 요청 문자를 아직 못 보냈어요."}{" "}
+                <button type="button" disabled={isPending} onClick={resend} className="font-semibold text-brand-dark underline disabled:opacity-50">
+                  {courier.notifiedAt ? "문자 다시 보내기" : "문자 보내기"}
+                </button>
+              </p>
+            </div>
+          )}
           <label className="flex flex-wrap items-center gap-2 text-[13px] text-body">
             카카오퀵 기준 요금
             <input
@@ -167,6 +204,7 @@ export default function CourierPanel({
           </Link>
         </div>
       )}
+      {notice && !isPending && <p className="text-[12.5px] font-semibold text-brand-dark">{notice}</p>}
       {saved && !isPending && (
         <p aria-live="polite" className="text-[12px] text-brand-dark">
           저장했어요.

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildDriverJobs, formatDriverPhone, normalizeDriverPhone } from "@/lib/driverJobs";
+import { buildDriverJobs, buildDriverRequestSms, formatDriverPhone, normalizeDriverPhone } from "@/lib/driverJobs";
+import { isCourierRequested } from "@/lib/courierSettlement";
 import type { StoredReservation } from "@/types/reservation";
 
 const delivery = (name: string, phone: string, address: string, productId = "basket-100000", price = 100000) => ({
@@ -70,6 +71,25 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
     assert.deepEqual(job.stops[0].messages, ["리본 · 보낸이 / 축하합니다"]);
     const [plain] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29");
     assert.deepEqual(plain.stops[0].messages, []);
+  });
+  it("수락·거절 — 답 전·수락은 보이고 거절은 목록·정산에서 빠짐", () => {
+    const courier = (answer?: string) => ({ courier: { requestedAt: "2026-12-29T00:00:00Z", cost: 15000, ...(answer ? { answer } : {}) } });
+    const list = [
+      reservation("aaaaaaaa", "2026-12-30", "09:00", courier()),
+      reservation("bbbbbbbb", "2026-12-30", "10:00", courier("accepted")),
+      reservation("cccccccc", "2026-12-30", "11:00", courier("declined")),
+    ];
+    assert.deepEqual(buildDriverJobs(list, "2026-12-29").map((job) => [job.receipt, job.answer]), [["AAAAAAAA", "waiting"], ["BBBBBBBB", "accepted"]]);
+    assert.deepEqual(list.map((r) => isCourierRequested(r.request)), [true, true, false]);
+  });
+  it("새 요청 문자 — 날짜·시간·품목·배송지·주소, 가격·손님 연락처 없음", () => {
+    const [job] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29");
+    const text = buildDriverRequestSms(job, "https://example.com/driver");
+    assert.ok(text.includes("12월 30일(수) 오후 3:00까지"));
+    assert.ok(text.includes("품목: 꽃바구니 ×2"));
+    assert.ok(text.includes("배송지: 전주시 덕진구 1"));
+    assert.ok(text.includes("https://example.com/driver"));
+    assert.ok(!/원|010-/.test(text), "가격·연락처가 들어가면 안 됨");
   });
   it("기사님 번호 정리", () => {
     assert.equal(normalizeDriverPhone("010-1234-5678"), "01012345678");

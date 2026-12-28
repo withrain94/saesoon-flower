@@ -50,9 +50,9 @@ export type CourierDay<T extends CourierReservation = CourierReservation> = {
   net: number;
 };
 
-/** 기사님께 부탁한 배송 예약인지 */
+/** 기사님께 부탁한 배송 예약인지 — 기사님이 거절한 건 빼고 (2026-12-29 수락·거절 추가) */
 export function isCourierRequested(request: Pick<ReservationRequest, "receiveMethod" | "courier">) {
-  return request.receiveMethod === "delivery" && Boolean(request.courier?.requestedAt);
+  return request.receiveMethod === "delivery" && Boolean(request.courier?.requestedAt) && request.courier?.answer !== "declined";
 }
 
 /**

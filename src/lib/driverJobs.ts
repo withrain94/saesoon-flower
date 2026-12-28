@@ -2,7 +2,7 @@ import { describeChocolates, describeDeliveryAddress, describeDeliveryMessage, f
 import { phoneDigits } from "@/lib/customerLookup";
 import { formatReceiptNumber } from "@/lib/format";
 import { getSavedItemKindName } from "@/lib/selection";
-import type { StoredReservation } from "@/types/reservation";
+import type { CourierRecord, StoredReservation } from "@/types/reservation";
 
 /**
  * 기사님 화면(/driver, 2026-12-29 사용자 요청) — "기사님께 부탁"한 배송만, **가격 없이**
@@ -22,8 +22,17 @@ export type DriverStop = {
   address: string;
 };
 
+/** 기사님 답 — waiting(답 전) · accepted(수락 = 최종 결정) · declined(거절) */
+export type CourierAnswer = "waiting" | "accepted" | "declined";
+
+export function courierAnswer(courier: CourierRecord | undefined): CourierAnswer {
+  return courier?.answer ?? "waiting";
+}
+
 export type DriverJob = {
   id: string;
+  /** 기사님 답 — 거절한 건 목록에 안 나옴 */
+  answer: Exclude<CourierAnswer, "declined">;
   receipt: string;
   dateKey: string;
   /** "12월 30일(수)" */
@@ -38,10 +47,11 @@ export type DriverJob = {
   stops: DriverStop[];
 };
 
-/** 기사님께 보일 예약인지 — 기사님께 부탁 + 배송 + 취소 아님 + 받는 날이 fromDateKey 이후 */
+/** 기사님께 보일 예약인지 — 기사님께 부탁 + 기사님이 거절 안 함 + 배송 + 취소 아님 + 받는 날이 fromDateKey 이후 */
 export function isDriverJob(reservation: StoredReservation, fromDateKey: string) {
   return (
     Boolean(reservation.request.courier) &&
+    courierAnswer(reservation.request.courier) !== "declined" &&
     reservation.request.receiveMethod === "delivery" &&
     reservation.status !== "canceled" &&
     reservation.request.date >= fromDateKey
@@ -68,8 +78,10 @@ export function buildDriverJob(reservation: StoredReservation): DriverJob {
       if (message && !stop.messages.includes(message)) stop.messages.push(message);
     }
   }
+  const answer = courierAnswer(request.courier);
   return {
     id: reservation.id,
+    answer: answer === "declined" ? "waiting" : answer,
     receipt: formatReceiptNumber(reservation.id),
     dateKey: request.date,
     dateLabel: formatAdminDate(request.date),
@@ -102,4 +114,20 @@ export function normalizeDriverPhone(text: string): string | null {
 /** "01012345678" → "010-1234-5678" */
 export function formatDriverPhone(digits: string) {
   return digits.length === 11 ? `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}` : digits;
+}
+
+/**
+ * 기사님께 보내는 새 배송 요청 문자 (2026-12-29 사용자 요청) — 가격·손님 연락처 없이 날짜·시간·품목·배송지 + 수락 화면 주소
+ */
+export function buildDriverRequestSms(job: DriverJob, driverUrl: string) {
+  const places = job.stops.map((stop) => stop.address).filter(Boolean);
+  return [
+    "[새순꽃집] 새 배송 요청이 왔어요",
+    `${job.dateLabel} ${job.until}`,
+    `품목: ${job.stops.flatMap((stop) => stop.items).join(", ")}`,
+    places.length > 0 ? `배송지: ${[...new Set(places)].join(" / ")}` : "",
+    `수락·거절: ${driverUrl}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

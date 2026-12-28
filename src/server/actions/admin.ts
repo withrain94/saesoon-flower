@@ -17,6 +17,7 @@ import { applyPostpaidInput, type PostpaidInput } from "@/lib/postpaid";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
 import { sendDueAutoSms } from "../autoSms";
+import { notifyDriverOfRequest } from "../driverNotify";
 import { getAdminEmails, getSupabaseEnv } from "../env";
 import { sendSms } from "../sms";
 import { removeReservationFromNotionDate, syncReservationToNotion, type NotionSyncResult } from "../notion";
@@ -289,6 +290,8 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   if (!reservation) return { error: "예약을 불러오지 못했어요." };
   if (reservation.request.receiveMethod !== "delivery") return { error: "배송 예약이 아니에요." };
   const request: ReservationRequest = { ...reservation.request };
+  // 새로 부탁하면 기사님께 문자 → 기사님이 기사님 화면에서 수락해야 최종 결정 (2026-12-29 사용자 요청)
+  const newRequest = requested && !reservation.request.courier;
   if (!requested) delete request.courier;
   // 특이사항(note, 기사님 화면용)은 그대로 둠
   else request.courier = { ...reservation.request.courier, requestedAt: reservation.request.courier?.requestedAt ?? new Date().toISOString(), cost };
@@ -297,8 +300,13 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   } catch {
     return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
+  const smsError = newRequest ? await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.") : null;
   refresh();
-  return { error: null, savedAt: Date.now() };
+  return {
+    error: null,
+    savedAt: Date.now(),
+    notice: newRequest ? (smsError ? `⚠️ 기사님께 문자를 못 보냈어요: ${smsError}` : "📱 기사님께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.") : undefined,
+  };
 }
 
 /** 예약 전 안내 문자 보냄 표시 켜기·끄기 (상세 화면 버튼) */

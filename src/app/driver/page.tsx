@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import DriverLoginForm from "@/components/driver/DriverLoginForm";
+import DriverAnswerButtons from "@/components/driver/DriverAnswerButtons";
 import DriverPhotoUpload from "@/components/driver/DriverPhotoUpload";
 import { buildDriverJobs, type DriverJob } from "@/lib/driverJobs";
 import { toNowInTimeZone } from "@/lib/time";
@@ -57,7 +58,7 @@ export default async function DriverPage() {
         </form>
       </div>
       <p className="mb-3 text-[13px] text-body">
-        오늘 이후 부탁드린 배송이에요. 배송하신 뒤 <b>배송 완료 사진</b>을 올려 주세요. 문의 010-5954-3963
+        오늘 이후 부탁드린 배송이에요. 새 요청은 <b>[수락]</b>을 눌러야 확정돼요. 배송하신 뒤 <b>배송 완료 사진</b>을 올려 주세요. 문의 010-5954-3963
       </p>
       {!reservations ? (
         <p className="rounded-xl bg-white px-4 py-5 text-[14px] text-danger">목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>
@@ -88,11 +89,15 @@ function telLink(phone: string) {
 
 function DriverJobCard({ job, made, delivered }: { job: DriverJob; made: CompletionPhoto[]; delivered: CompletionPhoto[] }) {
   return (
-    <article className="space-y-3 rounded-2xl bg-white p-4">
+    <article className={`space-y-3 rounded-2xl bg-white p-4 ${job.answer === "waiting" ? "ring-2 ring-brand" : ""}`}>
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[18px] font-extrabold text-brand-dark">{job.until}</p>
-        <p className="text-[12px] text-sub">접수번호 {job.receipt}</p>
+        <p className="text-[12px] text-sub">
+          {job.answer === "accepted" && <span className="mr-1.5 font-bold text-brand-dark">✅ 수락함</span>}
+          접수번호 {job.receipt}
+        </p>
       </div>
+      {job.answer === "waiting" && <DriverAnswerButtons id={job.id} />}
 
       {job.note && (
         <p className="whitespace-pre-line rounded-xl bg-brand-tint px-3 py-2 text-[14px] font-semibold text-ink">⚠️ {job.note}</p>
@@ -176,7 +181,7 @@ function DriverJobCard({ job, made, delivered }: { job: DriverJob; made: Complet
         </div>
       )}
 
-      <DriverPhotoUpload id={job.id} initial={delivered} max={MAX_DRIVER_PHOTOS} />
+      {job.answer === "accepted" && <DriverPhotoUpload id={job.id} initial={delivered} max={MAX_DRIVER_PHOTOS} />}
     </article>
   );
 }

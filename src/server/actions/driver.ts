@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { addDaysToKey } from "@/lib/date";
-import { DRIVER_NOTE_MAX, isDriverJob, normalizeDriverPhone } from "@/lib/driverJobs";
+import { courierAnswer, DRIVER_NOTE_MAX, isDriverJob, normalizeDriverPhone } from "@/lib/driverJobs";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { formatReceiptNumber } from "@/lib/format";
 import { toNowInTimeZone } from "@/lib/time";
@@ -19,6 +19,7 @@ import {
   type CompletionPhoto,
 } from "../completionPhotos";
 import { endDriverSession, hasDriverSession, startDriverSession, writeDriverPhone } from "../driverAccess";
+import { notifyDriverOfRequest } from "../driverNotify";
 import { getSiteOrigin } from "../env";
 import { sendTelegramMessage } from "../notify";
 import { getReservation, updateReservation } from "../reservations";
@@ -72,6 +73,7 @@ async function getDriverReservation(id: string) {
 export async function addDriverPhoto(id: string, formData: FormData): Promise<DriverPhotoResult> {
   const reservation = await getDriverReservation(id);
   if (!reservation) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  if (courierAnswer(reservation.request.courier) !== "accepted") return { error: "먼저 [수락]을 눌러 주세요." };
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0 || file.size > MAX_PHOTO_BYTES) return { error: "사진을 읽지 못했어요. 다시 찍어 주세요." };
   const bytes = await file.arrayBuffer();
@@ -112,7 +114,50 @@ export async function removeDriverPhoto(id: string, name: string): Promise<Drive
   }
 }
 
+/**
+ * 기사님 수락·거절 (2026-12-29 사용자 요청) — 수락해야 최종 결정. 매장 텔레그램으로 알림.
+ * 이미 답한 건은 바꾸지 않음 (바꾸려면 매장에 연락 → 매장이 체크를 끄고 다시 부탁)
+ */
+export async function answerCourierRequest(id: string, accept: boolean): Promise<{ error: string | null }> {
+  const reservation = await getDriverReservation(id);
+  if (!reservation?.request.courier) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  if (courierAnswer(reservation.request.courier) !== "waiting") return { error: "이미 답한 요청이에요. 바꾸려면 매장(010-5954-3963)에 연락해 주세요." };
+  const answer = accept ? "accepted" : "declined";
+  try {
+    await updateReservation(id, {
+      request: { ...reservation.request, courier: { ...reservation.request.courier, answer, answeredAt: new Date().toISOString() } },
+    });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 해 주세요." };
+  }
+  const { request } = reservation;
+  const origin = getSiteOrigin();
+  after(() =>
+    sendTelegramMessage(
+      [
+        accept ? "✅ 기사님이 배송 요청을 수락했어요 (확정)" : "❌ 기사님이 배송 요청을 거절했어요 — 다른 방법으로 배송해 주세요",
+        `${formatReceiptNumber(id)} · ${formatAdminDate(request.date)} ${formatAdminTime(request.time)} · ${request.ordererName}`,
+        origin ? `${origin}/admin/${id}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    ).catch(() => {}),
+  );
+  refresh();
+  return { error: null };
+}
+
 /* ── 관리자 ── */
+
+/** 기사님께 새 요청 문자 다시 보내기 (관리자 상세 — 처음에 못 보냈을 때) */
+export async function resendDriverRequestSms(id: string): Promise<DriverAdminState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+  const error = await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.");
+  if (error) return { error };
+  refresh();
+  return { error: null, savedAt: Date.now() };
+}
 
 export type DriverAdminState = { error: string | null; savedAt?: number };
 
