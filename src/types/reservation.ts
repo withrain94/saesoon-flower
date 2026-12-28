@@ -243,6 +243,8 @@ export type CourierRecord = {
   requestedAt: string;
   /** 카카오퀵 비용(원) — 아직 안 적었으면 null */
   cost: number | null;
+  /** 기사님께 전할 특이사항 (기사님 화면 /driver 에 보임, 2026-12-29 사용자 요청) */
+  note?: string;
 };
 
 /** 배송비 확인 기록 */

@@ -1,11 +1,15 @@
 import Link from "next/link";
 import AdminHeader from "@/components/admin/AdminHeader";
+import DriverPhoneForm from "@/components/admin/DriverPhoneForm";
+import { bookingSiteUrl } from "@/data/shop";
+import { formatDriverPhone } from "@/lib/driverJobs";
 import { ko } from "@/i18n/ko";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { cashReceiptMonthKey, formatMonthLabel } from "@/lib/cashReceipts";
 import { buildCourierMonth, courierMonths } from "@/lib/courierSettlement";
 import { formatReceiptNumber } from "@/lib/format";
 import { requireAdmin } from "@/server/auth";
+import { readDriverSettings } from "@/server/driverAccess";
 import { listCourierReservations } from "@/server/reservations";
 
 const won = (amount: number) => ko.format.price(amount);
@@ -17,7 +21,10 @@ const won = (amount: number) => ko.format.price(amount);
 export default async function CourierPage({ searchParams }: PageProps<"/admin/courier">) {
   const email = await requireAdmin();
   const { month } = await searchParams;
-  const reservations = await listCourierReservations().catch(() => null);
+  const [reservations, driverSettings] = await Promise.all([
+    listCourierReservations().catch(() => null),
+    readDriverSettings().catch(() => null),
+  ]);
   const thisMonth = cashReceiptMonthKey(new Date().toISOString());
   const monthKeys = courierMonths(reservations ?? [], thisMonth);
   const activeKey = typeof month === "string" && monthKeys.includes(month) ? month : thisMonth;
@@ -32,6 +39,8 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
           배송 예약 상세의 &ldquo;🛵 기사님께 부탁&rdquo;을 체크하고 카카오퀵 비용을 적으면 여기에 모여요. 날짜는 받는 날(배송한 날) 기준, 실지급 = 그날
           카카오퀵 비용 합계 − 3.3%(소득세 3% + 지방소득세 0.3%, 각각 10원 미만 버림), 실지급도 10원 미만 버림.
         </p>
+
+        <DriverPhoneForm phone={driverSettings ? formatDriverPhone(driverSettings.phone) : null} driverUrl={`${bookingSiteUrl}/driver`} />
 
         <nav aria-label="달 고르기" className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
           {monthKeys.map((key) => (

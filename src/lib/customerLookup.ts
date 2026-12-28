@@ -11,7 +11,7 @@ export function normalizeReceiptNumber(value: string) {
 }
 
 /** 연락처 비교용 숫자 — "+82 10-1234-5678" = "010-1234-5678" = "01012345678" */
-function phoneDigits(value: string) {
+export function phoneDigits(value: string) {
   const digits = value.replace(/[^\d+]/g, "");
   if (digits.startsWith("+82")) return `0${digits.slice(3)}`;
   return digits.replace(/\+/g, "");

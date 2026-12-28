@@ -1,0 +1,97 @@
+import { describeChocolates, describeDeliveryAddress, formatAdminDate, formatAdminItemName, formatAdminTime } from "@/lib/adminFormat";
+import { phoneDigits } from "@/lib/customerLookup";
+import { formatReceiptNumber } from "@/lib/format";
+import type { StoredReservation } from "@/types/reservation";
+
+/**
+ * 기사님 화면(/driver, 2026-12-29 사용자 요청) — "기사님께 부탁"한 배송만, **가격 없이**
+ * 품목·날짜·몇 시까지·특이사항·보내는 분 연락처·받는 분 연락처·주소.
+ */
+
+/** 기사님 특이사항 최대 글자 수 */
+export const DRIVER_NOTE_MAX = 300;
+
+export type DriverStop = {
+  /** 이 받는 분께 가는 품목 — "꽃바구니 10만원 ×2" */
+  items: string[];
+  recipientName: string;
+  recipientPhone: string;
+  address: string;
+};
+
+export type DriverJob = {
+  id: string;
+  receipt: string;
+  dateKey: string;
+  /** "12월 30일(수)" */
+  dateLabel: string;
+  /** "오전 10:00까지" */
+  until: string;
+  note: string;
+  ordererName: string;
+  ordererPhone: string;
+  /** 초콜릿·쇼핑백 등 함께 가는 것 — 없으면 "" */
+  extras: string;
+  stops: DriverStop[];
+};
+
+/** 기사님께 보일 예약인지 — 기사님께 부탁 + 배송 + 취소 아님 + 받는 날이 fromDateKey 이후 */
+export function isDriverJob(reservation: StoredReservation, fromDateKey: string) {
+  return (
+    Boolean(reservation.request.courier) &&
+    reservation.request.receiveMethod === "delivery" &&
+    reservation.status !== "canceled" &&
+    reservation.request.date >= fromDateKey
+  );
+}
+
+export function buildDriverJob(reservation: StoredReservation): DriverJob {
+  const { request } = reservation;
+  // 같은 받는 분(이름+연락처+주소)에게 가는 꽃은 한 곳으로 모음
+  const stops: (DriverStop & { counts: Map<string, number> })[] = [];
+  for (const delivery of request.deliveries) {
+    const address = describeDeliveryAddress(request, delivery) ?? "";
+    const key = [delivery.recipientName.trim(), phoneDigits(delivery.recipientPhone), address.trim()].join("|");
+    let stop = stops.find((candidate) => [candidate.recipientName.trim(), phoneDigits(candidate.recipientPhone), candidate.address.trim()].join("|") === key);
+    if (!stop) {
+      stop = { items: [], recipientName: delivery.recipientName, recipientPhone: delivery.recipientPhone, address, counts: new Map() };
+      stops.push(stop);
+    }
+    const name = formatAdminItemName(delivery);
+    stop.counts.set(name, (stop.counts.get(name) ?? 0) + 1);
+  }
+  return {
+    id: reservation.id,
+    receipt: formatReceiptNumber(reservation.id),
+    dateKey: request.date,
+    dateLabel: formatAdminDate(request.date),
+    until: `${formatAdminTime(request.time)}까지`,
+    note: request.courier?.note?.trim() ?? "",
+    ordererName: request.ordererName,
+    ordererPhone: request.ordererPhone,
+    extras: describeChocolates(request),
+    stops: stops.map(({ counts, ...stop }) => ({
+      ...stop,
+      items: [...counts].map(([name, count]) => (count > 1 ? `${name} ×${count}` : name)),
+    })),
+  };
+}
+
+/** 기사님 화면 목록 — 받는 날·시간 순 */
+export function buildDriverJobs(reservations: StoredReservation[], fromDateKey: string): DriverJob[] {
+  return reservations
+    .filter((reservation) => isDriverJob(reservation, fromDateKey))
+    .sort((a, b) => (a.request.date + a.request.time).localeCompare(b.request.date + b.request.time))
+    .map(buildDriverJob);
+}
+
+/** 기사님 번호 확인 — 휴대폰 번호(숫자 10~11자리)만 저장 */
+export function normalizeDriverPhone(text: string): string | null {
+  const digits = phoneDigits(text);
+  return /^01\d{8,9}$/.test(digits) ? digits : null;
+}
+
+/** "01012345678" → "010-1234-5678" */
+export function formatDriverPhone(digits: string) {
+  return digits.length === 11 ? `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}` : digits;
+}

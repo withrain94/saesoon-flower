@@ -290,7 +290,8 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   if (reservation.request.receiveMethod !== "delivery") return { error: "배송 예약이 아니에요." };
   const request: ReservationRequest = { ...reservation.request };
   if (!requested) delete request.courier;
-  else request.courier = { requestedAt: reservation.request.courier?.requestedAt ?? new Date().toISOString(), cost };
+  // 특이사항(note, 기사님 화면용)은 그대로 둠
+  else request.courier = { ...reservation.request.courier, requestedAt: reservation.request.courier?.requestedAt ?? new Date().toISOString(), cost };
   try {
     await updateReservation(id, { request });
   } catch {

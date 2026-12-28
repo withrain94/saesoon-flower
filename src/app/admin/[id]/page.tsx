@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import AdminHeader from "@/components/admin/AdminHeader";
 import ReservationDetail from "@/components/admin/ReservationDetail";
 import { isReservationId, requireAdmin } from "@/server/auth";
-import { listCompletionPhotos, MAX_COMPLETION_PHOTOS } from "@/server/completionPhotos";
+import { listCompletionPhotos, listDriverPhotos, MAX_COMPLETION_PHOTOS } from "@/server/completionPhotos";
 import { getSmsGateEnv } from "@/server/env";
 import { findInvoiceEmailByBusinessNumber, getReservation } from "@/server/reservations";
 
@@ -17,9 +17,10 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
 
   // undefined = 불러오기 실패 / null = 없는 예약
   // 예약·완성 사진을 동시에 불러옴 (빠르게)
-  const [reservation, photos] = await Promise.all([
+  const [reservation, photos, driverPhotos] = await Promise.all([
     getReservation(id).catch(() => undefined),
     listCompletionPhotos(id).catch(() => []),
+    listDriverPhotos(id).catch(() => []),
   ]);
   if (reservation === null) notFound();
   const completionPhotos = reservation ? photos : [];
@@ -41,6 +42,7 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
             reservation={reservation}
             completionPhotos={completionPhotos}
             maxCompletionPhotos={MAX_COMPLETION_PHOTOS}
+            driverPhotos={reservation.request.courier ? driverPhotos : []}
             smsConfigured={getSmsGateEnv() !== null}
             suggestedInvoiceEmail={suggestedInvoiceEmail}
           />

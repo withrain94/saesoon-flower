@@ -1,0 +1,163 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { headers } from "next/headers";
+import { after } from "next/server";
+import { addDaysToKey } from "@/lib/date";
+import { DRIVER_NOTE_MAX, isDriverJob, normalizeDriverPhone } from "@/lib/driverJobs";
+import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
+import { formatReceiptNumber } from "@/lib/format";
+import { toNowInTimeZone } from "@/lib/time";
+import type { ReservationRequest } from "@/types/reservation";
+import { isReservationId, requireAdmin } from "../auth";
+import {
+  deleteDriverPhoto,
+  isPhotoName,
+  listDriverPhotos,
+  MAX_DRIVER_PHOTOS,
+  uploadDriverPhoto,
+  type CompletionPhoto,
+} from "../completionPhotos";
+import { endDriverSession, hasDriverSession, startDriverSession, writeDriverPhone } from "../driverAccess";
+import { getSiteOrigin } from "../env";
+import { sendTelegramMessage } from "../notify";
+import { getReservation, updateReservation } from "../reservations";
+
+/* ── 기사님 (기사님 화면 /driver) ── */
+
+export type DriverLoginState = { error: string | null };
+
+/** 번호 틀린 횟수 — 같은 곳(IP)에서 10분에 10번까지 (서버 메모리 기준) */
+const attempts = new Map<string, { count: number; since: number }>();
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_ATTEMPTS = 10;
+
+export async function driverLogin(_prev: DriverLoginState, formData: FormData): Promise<DriverLoginState> {
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const record = attempts.get(ip);
+  if (record && now - record.since < WINDOW_MS && record.count >= MAX_ATTEMPTS) {
+    return { error: "여러 번 틀렸어요. 10분 뒤에 다시 해 주세요." };
+  }
+  const phone = normalizeDriverPhone(String(formData.get("phone") ?? ""));
+  const ok = phone ? await startDriverSession(phone).catch(() => false) : false;
+  if (!ok) {
+    const fresh = !record || now - record.since >= WINDOW_MS;
+    attempts.set(ip, { count: fresh ? 1 : record.count + 1, since: fresh ? now : record.since });
+    return { error: "등록된 기사님 번호가 아니에요. 매장(010-5954-3963)에 확인해 주세요." };
+  }
+  attempts.delete(ip);
+  refresh();
+  return { error: null };
+}
+
+export async function driverLogout() {
+  await endDriverSession();
+  refresh();
+}
+
+export type DriverPhotoResult = { error: string; photos?: undefined } | { error: null; photos: CompletionPhoto[] };
+
+const MAX_PHOTO_BYTES = 2_000_000;
+
+/** 기사님이 볼 수 있는 예약인지 (어제 받는 날 예약까지 — 늦게 올리는 사진 대비) */
+async function getDriverReservation(id: string) {
+  if (!isReservationId(id) || !(await hasDriverSession())) return null;
+  const reservation = await getReservation(id).catch(() => null);
+  const yesterday = addDaysToKey(toNowInTimeZone(new Date()).dateKey, -1);
+  return reservation && isDriverJob(reservation, yesterday) ? reservation : null;
+}
+
+/** 배송 완료 사진 올리기 → 매장 텔레그램 알림 */
+export async function addDriverPhoto(id: string, formData: FormData): Promise<DriverPhotoResult> {
+  const reservation = await getDriverReservation(id);
+  if (!reservation) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0 || file.size > MAX_PHOTO_BYTES) return { error: "사진을 읽지 못했어요. 다시 찍어 주세요." };
+  const bytes = await file.arrayBuffer();
+  const head = new Uint8Array(bytes.slice(0, 3));
+  if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) return { error: "사진을 읽지 못했어요. 다시 찍어 주세요." };
+  try {
+    const current = await listDriverPhotos(id);
+    if (current.length >= MAX_DRIVER_PHOTOS) return { error: `사진은 ${MAX_DRIVER_PHOTOS}장까지 올릴 수 있어요.` };
+    await uploadDriverPhoto(id, bytes);
+    const photos = await listDriverPhotos(id);
+    const { request } = reservation;
+    const origin = getSiteOrigin();
+    after(() =>
+      sendTelegramMessage(
+        [
+          `🛵 기사님이 배송 완료 사진을 올렸어요 (${photos.length}장째)`,
+          `${formatReceiptNumber(id)} · ${formatAdminDate(request.date)} ${formatAdminTime(request.time)} · ${request.ordererName}`,
+          origin ? `${origin}/admin/${id}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      ).catch(() => {}),
+    );
+    return { error: null, photos };
+  } catch {
+    return { error: "사진을 저장하지 못했어요. 잠시 후 다시 해 주세요." };
+  }
+}
+
+export async function removeDriverPhoto(id: string, name: string): Promise<DriverPhotoResult> {
+  const reservation = await getDriverReservation(id);
+  if (!reservation || !isPhotoName(name)) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  try {
+    await deleteDriverPhoto(id, name);
+    return { error: null, photos: await listDriverPhotos(id) };
+  } catch {
+    return { error: "사진을 지우지 못했어요. 잠시 후 다시 해 주세요." };
+  }
+}
+
+/* ── 관리자 ── */
+
+export type DriverAdminState = { error: string | null; savedAt?: number };
+
+/** 기사님 번호 저장 (기사님 배송 정산 화면) */
+export async function saveDriverPhone(phoneText: string): Promise<DriverAdminState> {
+  await requireAdmin();
+  const phone = normalizeDriverPhone(phoneText);
+  if (!phone) return { error: "휴대폰 번호를 확인해 주세요. (예: 010-1234-5678)" };
+  try {
+    await writeDriverPhone(phone);
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  refresh();
+  return { error: null, savedAt: Date.now() };
+}
+
+/** 기사님께 전할 특이사항 저장 (예약 상세 "기사님께 부탁" 칸) */
+export async function setCourierNote(id: string, note: string): Promise<DriverAdminState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation) return { error: "예약을 불러오지 못했어요." };
+  if (!reservation.request.courier) return { error: "먼저 '기사님께 부탁'을 체크해 주세요." };
+  const request: ReservationRequest = {
+    ...reservation.request,
+    courier: { ...reservation.request.courier, note: note.trim().slice(0, DRIVER_NOTE_MAX) },
+  };
+  try {
+    await updateReservation(id, { request });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  refresh();
+  return { error: null, savedAt: Date.now() };
+}
+
+/** 관리자 상세에서 기사님 사진 지우기 */
+export async function removeDriverPhotoByAdmin(id: string, name: string): Promise<DriverPhotoResult> {
+  await requireAdmin();
+  if (!isReservationId(id) || !isPhotoName(name)) return { error: "잘못된 요청이에요." };
+  try {
+    await deleteDriverPhoto(id, name);
+    return { error: null, photos: await listDriverPhotos(id) };
+  } catch {
+    return { error: "사진을 지우지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+}

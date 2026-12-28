@@ -7,15 +7,30 @@ import ErrorText from "@/components/ui/ErrorText";
 import { ko } from "@/i18n/ko";
 import { formatAdminDateTime } from "@/lib/adminFormat";
 import { parseCourierCost, withholding } from "@/lib/courierSettlement";
+import { DRIVER_NOTE_MAX } from "@/lib/driverJobs";
 import { setCourier } from "@/server/actions/admin";
+import { removeDriverPhotoByAdmin, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
+import type { CompletionPhoto } from "@/server/completionPhotos";
 import type { ReservationRequest } from "@/types/reservation";
 
 /**
  * 기사님께 부탁 + 카카오퀵 비용 (관리자 상세, 2026-12-29 사용자 요청) — 배송 예약만.
  * 정산(일자별 카카오퀵 비용·3.3% 원천징수·실지급)은 /admin/courier
  */
-export default function CourierPanel({ id, request }: { id: string; request: ReservationRequest }) {
+export default function CourierPanel({
+  id,
+  request,
+  driverPhotos = [],
+}: {
+  id: string;
+  request: ReservationRequest;
+  /** 기사님이 기사님 화면(/driver)에서 올린 배송 완료 사진 */
+  driverPhotos?: CompletionPhoto[];
+}) {
   const courier = request.courier;
+  const [note, setNote] = useState(courier?.note ?? "");
+  const [noteSaved, setNoteSaved] = useState(false);
+  const [photos, setPhotos] = useState(driverPhotos);
   const [costText, setCostText] = useState(courier?.cost != null ? String(courier.cost) : "");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -34,6 +49,25 @@ export default function CourierPanel({ id, request }: { id: string; request: Res
       const result = await setCourier(id, requested, requested ? cost : null);
       if (result.error) setError(result.error);
       else setSaved(true);
+    });
+  };
+
+  const saveNote = () => {
+    setError(null);
+    setNoteSaved(false);
+    startTransition(async () => {
+      const result = await setCourierNote(id, note).catch(() => ({ error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." }));
+      if (result.error) setError(result.error);
+      else setNoteSaved(true);
+    });
+  };
+
+  const removePhoto = (name: string) => {
+    if (!window.confirm("기사님이 올린 이 사진을 지울까요?")) return;
+    startTransition(async () => {
+      const result: DriverPhotoResult = await removeDriverPhotoByAdmin(id, name).catch(() => ({ error: "지우지 못했어요." }));
+      if (result.error !== null) setError(result.error);
+      else setPhotos(result.photos);
     });
   };
 
@@ -76,6 +110,57 @@ export default function CourierPanel({ id, request }: { id: string; request: Res
           ) : (
             <p className="text-[12.5px] font-semibold text-danger">카카오퀵 비용을 아직 안 적었어요.</p>
           )}
+          <div className="space-y-1 pt-1">
+            <label className="block text-[13px] font-semibold text-body">
+              기사님께 전할 특이사항 <span className="font-normal text-sub">(기사님 화면에 보여요 · 가격은 안 보여요)</span>
+              <textarea
+                value={note}
+                maxLength={DRIVER_NOTE_MAX}
+                rows={2}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  setNoteSaved(false);
+                }}
+                placeholder="예: 경비실에 맡기지 말고 직접 전달 / 2층 사무실"
+                className="mt-1 w-full rounded-lg border border-field bg-white px-2 py-1.5 text-[14px] text-ink"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={isPending || note === (courier.note ?? "")}
+              onClick={saveNote}
+              className="rounded-full bg-brand px-3 py-1.5 text-[12.5px] font-bold text-white disabled:opacity-50"
+            >
+              특이사항 저장
+            </button>
+            {noteSaved && !isPending && <span className="ml-2 text-[12px] text-brand-dark">저장했어요.</span>}
+          </div>
+          <div className="pt-1">
+            <p className="text-[13px] font-semibold text-body">
+              🛵 기사님 배송 완료 사진 {photos.length > 0 ? `${photos.length}장` : "— 아직 없어요"}
+            </p>
+            {photos.length > 0 && (
+              <ul className="mt-1 grid grid-cols-3 gap-2">
+                {photos.map((photo) => (
+                  <li key={photo.name} className="relative overflow-hidden rounded-lg bg-white">
+                    <a href={photo.url} target="_blank" rel="noreferrer">
+                      {/* 비공개 보관함 임시 주소 */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photo.url} alt="배송 완료 사진" className="aspect-square w-full object-cover" />
+                    </a>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => removePhoto(photo.name)}
+                      className="absolute right-1 top-1 rounded-md bg-white/90 px-1.5 py-0.5 text-[12px] font-semibold text-danger disabled:opacity-40"
+                    >
+                      지우기
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <Link prefetch={false} href={`/admin/courier?month=${request.date.slice(0, 7)}`} className="text-[12.5px] font-semibold text-brand-dark underline">
             기사님 배송 정산 보기 ›
           </Link>

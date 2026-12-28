@@ -107,3 +107,41 @@ export async function downloadMmsPhoto(reservationId: string, name: string): Pro
   if (error || !data) return null;
   return data.arrayBuffer();
 }
+
+/**
+ * 기사님 배송 완료 사진 (2026-12-29 사용자 요청) — 같은 비공개 보관함 {예약id}/driver/{이름}.jpg.
+ * 기사님 화면(/driver)에서 올리고, 관리자 상세에서 봄
+ */
+export const MAX_DRIVER_PHOTOS = 5;
+
+export async function listDriverPhotos(reservationId: string): Promise<CompletionPhoto[]> {
+  const storage = createDatabaseClient().storage.from(BUCKET);
+  const { data, error } = await storage.list(`${reservationId}/driver`, { limit: 100, sortBy: { column: "name", order: "asc" } });
+  if (error || !data) return [];
+  const names = data.map((file) => file.name).filter(isPhotoName);
+  if (names.length === 0) return [];
+  const { data: signed, error: signError } = await storage.createSignedUrls(
+    names.map((name) => `${reservationId}/driver/${name}`),
+    SIGNED_URL_SECONDS,
+  );
+  if (signError || !signed) return [];
+  return names.flatMap((name, index) => {
+    const url = signed[index]?.signedUrl;
+    return url ? [{ name, url }] : [];
+  });
+}
+
+export async function uploadDriverPhoto(reservationId: string, photo: ArrayBuffer) {
+  await ensureBucket();
+  const name = newPhotoName();
+  const { error } = await createDatabaseClient()
+    .storage.from(BUCKET)
+    .upload(`${reservationId}/driver/${name}`, photo, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error(error.message);
+  return name;
+}
+
+export async function deleteDriverPhoto(reservationId: string, name: string) {
+  const { error } = await createDatabaseClient().storage.from(BUCKET).remove([`${reservationId}/driver/${name}`]);
+  if (error) throw new Error(error.message);
+}

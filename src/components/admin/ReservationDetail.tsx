@@ -46,6 +46,7 @@ export default function ReservationDetail({
   reservation,
   completionPhotos,
   maxCompletionPhotos,
+  driverPhotos = [],
   smsConfigured,
   suggestedInvoiceEmail = null,
 }: {
@@ -53,6 +54,8 @@ export default function ReservationDetail({
   /** 완성 사진 (못 읽었으면 빈 목록) */
   completionPhotos: CompletionPhoto[];
   maxCompletionPhotos: number;
+  /** 기사님이 올린 배송 완료 사진 (2026-12-29) */
+  driverPhotos?: CompletionPhoto[];
   /** 자동 문자 발송(SMS Gate) 설정이 있는지 */
   smsConfigured: boolean;
   /** 기업 후불 계산서 이메일 미리 채울 값 (같은 사업자번호 예전 예약) */
@@ -192,7 +195,7 @@ export default function ReservationDetail({
         </div>
         {/* 기사님께 부탁 + 카카오퀵 비용 (2026-12-29 사용자 요청) — 배송 예약만 */}
         <div className="mt-3 empty:hidden print:hidden">
-          <CourierPanel id={id} request={request} />
+          <CourierPanel id={id} request={request} driverPhotos={driverPhotos} />
         </div>
         {/* 상품·금액 고치기 (2026-12-02 사용자 요청) */}
         <div className="mt-3 print:hidden">
