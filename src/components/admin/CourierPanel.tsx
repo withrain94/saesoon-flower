@@ -7,11 +7,11 @@ import ErrorText from "@/components/ui/ErrorText";
 import { ko } from "@/i18n/ko";
 import { formatAdminDateTime } from "@/lib/adminFormat";
 import { parseCourierCost, withholding } from "@/lib/courierSettlement";
-import { courierAnswer, DRIVER_NOTE_MAX } from "@/lib/driverJobs";
+import { canSendDriverReadySms, courierAnswer, DRIVER_NOTE_MAX, type DriverReadySmsStatus } from "@/lib/driverJobs";
 import { setCourier } from "@/server/actions/admin";
-import { removeDriverPhotoByAdmin, resendDriverRequestSms, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
+import { removeDriverPhotoByAdmin, resendDriverRequestSms, sendDriverReadySms, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
 import type { CompletionPhoto } from "@/server/completionPhotos";
-import type { ReservationRequest } from "@/types/reservation";
+import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
 
 /**
  * 기사님께 부탁 + 카카오퀵 기준 요금 (관리자 상세, 2026-12-29 사용자 요청) — 배송 예약만.
@@ -20,10 +20,14 @@ import type { ReservationRequest } from "@/types/reservation";
 export default function CourierPanel({
   id,
   request,
+  status,
+  readySms,
   driverPhotos = [],
 }: {
   id: string;
   request: ReservationRequest;
+  status: ReservationStatus;
+  readySms: DriverReadySmsStatus | null;
   /** 기사님이 기사님 화면(/driver)에서 올린 배송 완료 사진 */
   driverPhotos?: CompletionPhoto[];
 }) {
@@ -68,6 +72,17 @@ export default function CourierPanel({
   };
 
   const answer = courierAnswer(courier);
+  const showReadySms = canSendDriverReadySms(status, request);
+  const sendReady = () => {
+    const checkOnly = readySms?.state === "sending";
+    if (!checkOnly && !window.confirm("이 배송 건의 제작이 완료되었다고 기사님께 문자 보낼까요?")) return;
+    setError(null);
+    setNotice(null);
+    startTransition(async () => {
+      const result = await sendDriverReadySms(id, checkOnly).catch(() => ({ error: "발송을 확인하지 못했어요. 매장 폰의 보낸 문자함을 확인해 주세요." }));
+      if (result.error) setError(result.error);
+    });
+  };
 
   const saveNote = () => {
     setError(null);
@@ -119,6 +134,21 @@ export default function CourierPanel({
                   {courier.smsSentAt || courier.notifiedAt ? "문자 다시 보내기" : "문자 보내기"}
                 </button>
               </p>
+            </div>
+          )}
+          {showReadySms && (
+            <div className="rounded-lg bg-white px-2.5 py-2 text-[13px]">
+              {readySms?.state === "sent" ? (
+                <p className="font-semibold text-brand-dark">제작 완료 문자 발송 확인 · {formatAdminDateTime(readySms.updatedAt)}</p>
+              ) : (
+                <>
+                  <button type="button" disabled={isPending} onClick={sendReady} className="rounded-full bg-brand px-3 py-1.5 font-semibold text-white disabled:opacity-50">
+                    {readySms?.state === "sending" ? "제작 완료 문자 발송 상태 확인" : readySms?.state === "failed" ? "기사님께 제작 완료 문자 다시 보내기" : "기사님께 제작 완료 문자 보내기"}
+                  </button>
+                  {readySms?.state === "sending" && <p className="mt-1 text-sub">아직 매장 폰에서 발송이 확인되지 않았어요.</p>}
+                  {readySms?.state === "failed" && <p className="mt-1 text-danger">이전 발송에 실패했어요.</p>}
+                </>
+              )}
             </div>
           )}
           <label className="flex flex-wrap items-center gap-2 text-[13px] text-body">
