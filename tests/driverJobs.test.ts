@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildDriverJobs, buildDriverRequestSms, formatDriverPhone, normalizeDriverPhone } from "@/lib/driverJobs";
+import { buildDriverJobs, buildDriverReadySms, buildDriverRequestSms, canSendDriverReadySms, formatDriverPhone, normalizeDriverPhone } from "@/lib/driverJobs";
 import { isCourierRequested } from "@/lib/courierSettlement";
 import type { StoredReservation } from "@/types/reservation";
 
@@ -90,6 +90,26 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
     assert.ok(text.includes("배송지: 전주시 덕진구 1"));
     assert.ok(text.includes("https://example.com/driver"));
     assert.ok(!/원|010-/.test(text), "가격·연락처가 들어가면 안 됨");
+  });
+  it("제작 완료 문자: 제작 완료된 배송을 수락한 기사님에게만", () => {
+    const courier = { requestedAt: "2026-12-29T00:00:00Z", cost: 15000, answer: "accepted" };
+    const r = reservation("aaaaaaaa", "2026-12-30", "15:00", { courier }, "made");
+    assert.equal(canSendDriverReadySms(r.status, r.request), true);
+    for (const status of ["received", "confirmed", "delivered", "canceled"] as const) {
+      assert.equal(canSendDriverReadySms(status, r.request), false);
+    }
+    assert.equal(canSendDriverReadySms("made", { ...r.request, receiveMethod: "pickup" }), false);
+    assert.equal(canSendDriverReadySms("made", { ...r.request, courier: undefined }), false);
+    for (const answer of [undefined, "declined"] as const) {
+      assert.equal(canSendDriverReadySms("made", { ...r.request, courier: { ...r.request.courier!, answer } }), false);
+    }
+    const [job] = buildDriverJobs([r], "2026-12-29");
+    const text = buildDriverReadySms(job, "https://example.com/driver");
+    assert.match(text, /제작이 끝났어요/);
+    assert.match(text, /오후 3:00까지 · AAAAAAAA/);
+    assert.match(text, /전주시 덕진구 1/);
+    assert.ok(text.includes("https://example.com/driver"));
+    assert.doesNotMatch(text, /100,?000|010-|김받음|이보냄/);
   });
   it("기사님 번호 정리", () => {
     assert.equal(normalizeDriverPhone("010-1234-5678"), "01012345678");
