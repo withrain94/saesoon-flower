@@ -110,9 +110,13 @@ export default function CourierPanel({
             <div className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px]">
               <p className="font-bold text-ink">⏳ 기사님 수락 기다리는 중 (아직 확정 아님)</p>
               <p className="text-[12.5px] text-sub">
-                {courier.notifiedAt ? `📱 요청 문자 보냄 · ${formatAdminDateTime(courier.notifiedAt)}` : "📱 요청 문자를 아직 못 보냈어요."}{" "}
+                {courier.smsSentAt
+                  ? `📱 요청 문자 발송 확인 · ${formatAdminDateTime(courier.smsSentAt)}`
+                  : courier.notifiedAt
+                    ? `📱 이전 문자 요청 접수 · ${formatAdminDateTime(courier.notifiedAt)} (발송 미확인)`
+                    : "📱 요청 문자 발송이 아직 확인되지 않았어요."}{" "}
                 <button type="button" disabled={isPending} onClick={resend} className="font-semibold text-brand-dark underline disabled:opacity-50">
-                  {courier.notifiedAt ? "문자 다시 보내기" : "문자 보내기"}
+                  {courier.smsSentAt || courier.notifiedAt ? "문자 다시 보내기" : "문자 보내기"}
                 </button>
               </p>
             </div>
