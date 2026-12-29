@@ -51,7 +51,7 @@ describe("기사님 배송 정산 — 3.3% 원천징수", () => {
       ].map((row, i) => [...row, i === 1 ? 1 : 0]),
     );
     assert.equal(days[0].reservations[0].request.time, "10:00");
-    assert.deepEqual(total, { count: 3, cost: 27000, incomeTax: 810, localTax: 80, tax: 890, net: 26110, missingCost: 1 });
+    assert.deepEqual(total, { count: 3, cost: 27000, incomeTax: 810, localTax: 80, tax: 890, net: 26110, missingCost: 1, paidNet: 0, unpaidNet: 26110, unpaidDays: 2 });
   });
 
   it("달 목록 — 이번 달 + 기사님 배송이 있는 달, 최근 달이 앞", () => {
@@ -60,5 +60,27 @@ describe("기사님 배송 정산 — 3.3% 원천징수", () => {
       "2026-12",
       "2026-10",
     ]);
+  });
+});
+
+describe("기사님 배송비 지급 완료", () => {
+  it("날짜마다 다 드림 / 아직 / 일부(드린 뒤 추가) + 드린 돈·드릴 돈", () => {
+    const paid = (d: ReturnType<typeof delivery>) => {
+      d.request.courier = { ...d.request.courier!, paidAt: "2026-12-06T01:00:00.000Z" };
+      return d;
+    };
+    const list = [
+      paid(delivery("2026-12-05", "10:00", 15000)),
+      paid(delivery("2026-12-05", "12:00", 15000)),
+      paid(delivery("2026-12-06", "10:00", 15000)),
+      delivery("2026-12-06", "12:00", 15000),
+      delivery("2026-12-07", "12:00", 15000),
+    ];
+    const { days, total } = buildCourierMonth(list, "2026-12");
+    assert.deepEqual(days.map((d) => d.paid), ["all", "partial", "none"]);
+    assert.equal(days[0].paidAt, "2026-12-06T01:00:00.000Z");
+    assert.equal(total.paidNet, days[0].net);
+    assert.equal(total.unpaidNet, days[1].net + days[2].net);
+    assert.equal(total.unpaidDays, 2);
   });
 });

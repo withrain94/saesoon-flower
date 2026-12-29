@@ -15,6 +15,20 @@ export function completionPhotoPageUrl(reservationId: string) {
   return `${bookingSiteUrl}/photo/${reservationId}`;
 }
 
+/**
+ * 기사님 배송 완료 문자 (2026-12-30 사용자 요청) — 기사님이 배송 완료 사진을 처음 올리면 주문자에게 사진과 함께.
+ * 날짜는 "12/30"처럼 정확한 날짜 (자동 문자와 같은 규칙)
+ */
+export function buildDriverDeliveredSmsText(request: Pick<ReservationRequest, "ordererName" | "date">, reservationId: string) {
+  const [, month, day] = request.date.split("-").map(Number);
+  const name = request.ordererName.trim();
+  return [
+    `안녕하세요 새순입니다. ${name ? `${name}님, ` : ""}${month}/${day} 예약하신 꽃이 배송 완료되었습니다. 배송 완료 사진 보내드립니다.`,
+    `사진 크게 보기: ${completionPhotoPageUrl(reservationId)}`,
+    "감사합니다.",
+  ].join("\n");
+}
+
 /** 기본 안내 문구 — 완성 사진이 있으면 "준비됐어요" + 사진 보기 링크 (여러 장이면 나머지는 링크에서 보라고) */
 /**
  * 꽃다발 주의사항 — 완성 사진 문자에 같이 (2026-12-23 사용자 요청).

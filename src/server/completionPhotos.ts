@@ -131,17 +131,28 @@ export async function listDriverPhotos(reservationId: string): Promise<Completio
   });
 }
 
-export async function uploadDriverPhoto(reservationId: string, photo: ArrayBuffer) {
+/** 기사님 사진 올리기 — mms(사진 문자용 작은 사진, {예약id}/driver-mms/)가 있으면 같이 (2026-12-30 배송 완료 문자) */
+export async function uploadDriverPhoto(reservationId: string, photo: ArrayBuffer, mms: ArrayBuffer | null = null) {
   await ensureBucket();
   const name = newPhotoName();
-  const { error } = await createDatabaseClient()
-    .storage.from(BUCKET)
-    .upload(`${reservationId}/driver/${name}`, photo, { contentType: "image/jpeg", upsert: false });
+  const storage = createDatabaseClient().storage.from(BUCKET);
+  const { error } = await storage.upload(`${reservationId}/driver/${name}`, photo, { contentType: "image/jpeg", upsert: false });
   if (error) throw new Error(error.message);
+  if (mms) {
+    // 문자용 사진은 못 올려도 사진 올리기는 성공으로 (문자는 글자만 나감)
+    await storage.upload(`${reservationId}/driver-mms/${name}`, mms, { contentType: "image/jpeg", upsert: false }).catch(() => null);
+  }
   return name;
 }
 
+/** 기사님 사진의 사진 문자용 작은 사진 (없으면 null) */
+export async function downloadDriverMmsPhoto(reservationId: string, name: string): Promise<ArrayBuffer | null> {
+  const { data, error } = await createDatabaseClient().storage.from(BUCKET).download(`${reservationId}/driver-mms/${name}`);
+  if (error || !data) return null;
+  return data.arrayBuffer();
+}
+
 export async function deleteDriverPhoto(reservationId: string, name: string) {
-  const { error } = await createDatabaseClient().storage.from(BUCKET).remove([`${reservationId}/driver/${name}`]);
+  const { error } = await createDatabaseClient().storage.from(BUCKET).remove([`${reservationId}/driver/${name}`, `${reservationId}/driver-mms/${name}`]);
   if (error) throw new Error(error.message);
 }

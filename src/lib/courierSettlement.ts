@@ -48,6 +48,10 @@ export type CourierDay<T extends CourierReservation = CourierReservation> = {
   tax: number;
   /** 그날 실지급 금액 */
   net: number;
+  /** 기사님께 드렸는지 — all: 다 드림 / none: 아직 / partial: 드린 뒤 새 배송이 생김(다시 확인) */
+  paid: "all" | "none" | "partial";
+  /** 드린 시각 (가장 최근) */
+  paidAt: string | null;
 };
 
 /** 기사님께 부탁한 배송 예약인지 — 기사님이 거절한 건 빼고 (2026-12-29 수락·거절 추가) */
@@ -76,7 +80,10 @@ export function buildCourierMonth<T extends CourierReservation>(reservations: T[
       const cost = sorted.reduce((sum, r) => sum + (r.request.courier?.cost ?? 0), 0);
       const missingCost = sorted.filter((r) => r.request.courier?.cost == null).length;
       const { incomeTax, localTax, tax, net } = withholding(cost);
-      return { date, reservations: sorted, cost, missingCost, incomeTax, localTax, tax, net };
+      const paidTimes = sorted.map((r) => r.request.courier?.paidAt).filter((at): at is string => Boolean(at));
+      const paid: CourierDay["paid"] = paidTimes.length === 0 ? "none" : paidTimes.length === sorted.length ? "all" : "partial";
+      const paidAt = paidTimes.length > 0 ? [...paidTimes].sort().at(-1)! : null;
+      return { date, reservations: sorted, cost, missingCost, incomeTax, localTax, tax, net, paid, paidAt };
     });
   const total = rows.reduce(
     (sum, row) => ({
@@ -87,8 +94,12 @@ export function buildCourierMonth<T extends CourierReservation>(reservations: T[
       tax: sum.tax + row.tax,
       net: sum.net + row.net,
       missingCost: sum.missingCost + row.missingCost,
+      // 다 드린 날만 "드림", 아직·일부는 "드릴 돈"으로
+      paidNet: sum.paidNet + (row.paid === "all" ? row.net : 0),
+      unpaidNet: sum.unpaidNet + (row.paid === "all" ? 0 : row.net),
+      unpaidDays: sum.unpaidDays + (row.paid === "all" ? 0 : 1),
     }),
-    { count: 0, cost: 0, incomeTax: 0, localTax: 0, tax: 0, net: 0, missingCost: 0 },
+    { count: 0, cost: 0, incomeTax: 0, localTax: 0, tax: 0, net: 0, missingCost: 0, paidNet: 0, unpaidNet: 0, unpaidDays: 0 },
   );
   return { days: rows, total };
 }

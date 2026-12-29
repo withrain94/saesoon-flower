@@ -12,6 +12,7 @@ import type { ReservationRequest } from "@/types/reservation";
 import { isReservationId, requireAdmin } from "../auth";
 import {
   deleteDriverPhoto,
+  downloadDriverMmsPhoto,
   isPhotoName,
   listDriverPhotos,
   MAX_DRIVER_PHOTOS,
@@ -21,6 +22,9 @@ import {
 import { endDriverSession, hasDriverSession, startDriverSession, writeDriverPhone } from "../driverAccess";
 import { notifyDriverOfRequest, notifyDriverReady } from "../driverNotify";
 import { getSiteOrigin } from "../env";
+import { syncReservationToNotionById } from "../notion";
+import { sendSms } from "../sms";
+import { buildDriverDeliveredSmsText, toSmsPhoneNumber } from "@/lib/ordererSms";
 import { sendTelegramMessage } from "../notify";
 import { getReservation, updateReservation } from "../reservations";
 
@@ -57,9 +61,37 @@ export async function driverLogout() {
   refresh();
 }
 
-export type DriverPhotoResult = { error: string; photos?: undefined } | { error: null; photos: CompletionPhoto[] };
+export type DriverPhotoResult =
+  | { error: string; photos?: undefined; deliveredSms?: undefined }
+  | { error: null; photos: CompletionPhoto[]; deliveredSms?: boolean };
 
 const MAX_PHOTO_BYTES = 2_000_000;
+const MAX_MMS_BYTES = 400_000;
+
+function isJpeg(bytes: ArrayBuffer) {
+  const head = new Uint8Array(bytes.slice(0, 3));
+  return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+}
+
+/**
+ * 배송 완료 문자 + 전달 완료 (2026-12-30 사용자 요청) — 기사님이 사진을 처음 올렸을 때 한 번만.
+ * 먼저 "보냄 시작"을 저장해 두 번 안 나가게 하고, 문자는 주문자에게 사진 문자(매장 폰). 결과는 매장 텔레그램으로
+ */
+async function sendDeliveredSms(id: string, photoName: string): Promise<string> {
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation?.request.courier) return "";
+  const { request } = reservation;
+  const phoneNumber = toSmsPhoneNumber(request.ordererPhone);
+  const photo = await downloadDriverMmsPhoto(id, photoName).catch(() => null);
+  if (!phoneNumber) return "📱 주문자 연락처가 휴대폰 번호가 아니라 배송 완료 문자를 못 보냈어요. 직접 연락해 주세요.";
+  const result = await sendSms({ phoneNumber, text: buildDriverDeliveredSmsText(request, id), photo }).catch(() => ({
+    state: "failed" as const,
+    error: "문자 서버에 연결하지 못했어요.",
+  }));
+  if (result.state === "notConfigured") return "📱 문자 설정(SMS Gate)이 없어 배송 완료 문자를 못 보냈어요. 직접 보내 주세요.";
+  if (result.state === "failed") return `📱 배송 완료 문자를 못 보냈어요 (${result.error}) — [지금 문자 보내기]로 직접 보내 주세요.`;
+  return `📱 주문자에게 배송 완료 문자${photo ? "(사진)" : ""}를 ${result.state === "sent" ? "보냈어요" : "보내는 중이에요(폰 대기)"}.`;
+}
 
 /** 기사님이 볼 수 있는 예약인지 (어제 받는 날 예약까지 — 늦게 올리는 사진 대비) */
 async function getDriverReservation(id: string) {
@@ -77,27 +109,46 @@ export async function addDriverPhoto(id: string, formData: FormData): Promise<Dr
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0 || file.size > MAX_PHOTO_BYTES) return { error: "사진을 읽지 못했어요. 다시 찍어 주세요." };
   const bytes = await file.arrayBuffer();
-  const head = new Uint8Array(bytes.slice(0, 3));
-  if (head[0] !== 0xff || head[1] !== 0xd8 || head[2] !== 0xff) return { error: "사진을 읽지 못했어요. 다시 찍어 주세요." };
+  if (!isJpeg(bytes)) return { error: "사진을 읽지 못했어요. 다시 찍어 주세요." };
+  const mmsFile = formData.get("mms");
+  const mmsBytes = mmsFile instanceof File && mmsFile.size > 0 && mmsFile.size <= MAX_MMS_BYTES ? await mmsFile.arrayBuffer() : null;
+  const mms = mmsBytes && isJpeg(mmsBytes) ? mmsBytes : null;
   try {
     const current = await listDriverPhotos(id);
     if (current.length >= MAX_DRIVER_PHOTOS) return { error: `사진은 ${MAX_DRIVER_PHOTOS}장까지 올릴 수 있어요.` };
-    await uploadDriverPhoto(id, bytes);
+    const photoName = await uploadDriverPhoto(id, bytes, mms);
     const photos = await listDriverPhotos(id);
     const { request } = reservation;
     const origin = getSiteOrigin();
-    after(() =>
-      sendTelegramMessage(
+    // 처음 올린 사진이면 배송 완료 문자 + 전달 완료 (한 번만 — 먼저 표시를 저장)
+    let firstDelivered = false;
+    if (!request.courier?.deliveredSmsAt && request.courier) {
+      try {
+        await updateReservation(id, {
+          status: "delivered",
+          request: { ...request, courier: { ...request.courier, deliveredSmsAt: new Date().toISOString() } },
+        });
+        firstDelivered = true;
+      } catch {
+        console.error("[driver] 전달 완료 저장 실패");
+      }
+    }
+    after(async () => {
+      const smsLine = firstDelivered ? await sendDeliveredSms(id, photoName).catch(() => "📱 배송 완료 문자를 못 보냈어요. 직접 보내 주세요.") : "";
+      if (firstDelivered) await syncReservationToNotionById(id).catch(() => {});
+      await sendTelegramMessage(
         [
-          `🛵 기사님이 배송 완료 사진을 올렸어요 (${photos.length}장째)`,
+          `🛵 기사님이 배송 완료 사진을 올렸어요 (${photos.length}장째)${firstDelivered ? " → 전달 완료로 바꿈" : ""}`,
           `${formatReceiptNumber(id)} · ${formatAdminDate(request.date)} ${formatAdminTime(request.time)} · ${request.ordererName}`,
+          smsLine,
           origin ? `${origin}/admin/${id}` : "",
         ]
           .filter(Boolean)
           .join("\n"),
-      ).catch(() => {}),
-    );
-    return { error: null, photos };
+      ).catch(() => {});
+    });
+    if (firstDelivered) refresh();
+    return { error: null, photos, deliveredSms: firstDelivered };
   } catch {
     return { error: "사진을 저장하지 못했어요. 잠시 후 다시 해 주세요." };
   }

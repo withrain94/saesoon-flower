@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { businessInfo } from "@/data/shop";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { isReservationId } from "@/server/auth";
-import { listCompletionPhotos } from "@/server/completionPhotos";
+import { listCompletionPhotos, listDriverPhotos } from "@/server/completionPhotos";
 import { getReservation } from "@/server/reservations";
 
 export const metadata: Metadata = {
@@ -24,7 +24,11 @@ export default async function CompletionPhotoPage({ params }: { params: Promise<
   if (!isReservationId(id)) notFound();
   const reservation = await getReservation(id).catch(() => null);
   if (!reservation || reservation.status === "canceled") notFound();
-  const photos = await listCompletionPhotos(id).catch(() => []);
+  const [photos, deliveredPhotos] = await Promise.all([
+    listCompletionPhotos(id).catch(() => []),
+    // 기사님 배송 완료 사진 (2026-12-30 사용자 요청 — 배송 완료 문자 속 링크)
+    listDriverPhotos(id).catch(() => []),
+  ]);
   const { request } = reservation;
 
   return (
@@ -36,6 +40,21 @@ export default async function CompletionPhotoPage({ params }: { params: Promise<
         {request.receiveMethod === "delivery" ? "배송" : "픽업"} {formatAdminDate(request.date)} {formatAdminTime(request.time)}
       </p>
 
+      {deliveredPhotos.length > 0 && (
+        <section className="mt-4">
+          <h2 className="text-[16px] font-extrabold text-ink">🚚 배송 완료 사진</h2>
+          <ul className="mt-2 space-y-3">
+            {deliveredPhotos.map((photo) => (
+              <li key={photo.name}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo.url} alt="배송 완료 사진" className="w-full rounded-xl" />
+              </li>
+            ))}
+          </ul>
+          {photos.length > 0 && <h2 className="mt-6 text-[16px] font-extrabold text-ink">💐 완성 사진</h2>}
+        </section>
+      )}
+
       {photos.length > 0 ? (
         <ul className="mt-4 space-y-3">
           {photos.map((photo) => (
@@ -46,9 +65,9 @@ export default async function CompletionPhotoPage({ params }: { params: Promise<
             </li>
           ))}
         </ul>
-      ) : (
+      ) : deliveredPhotos.length === 0 ? (
         <p className="mt-6 rounded-xl bg-soft px-4 py-5 text-[14px] text-body">아직 올라온 사진이 없어요.</p>
-      )}
+      ) : null}
 
       <p className="mt-6 text-[13px] text-sub">
         문의: <a href={`tel:${businessInfo.phone}`} className="font-semibold text-brand-dark underline">{businessInfo.phone}</a>

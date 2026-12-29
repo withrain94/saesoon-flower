@@ -116,6 +116,14 @@ export default function CourierPanel({
           {answer === "accepted" ? (
             <p className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px] font-bold text-brand-dark">
               ✅ 기사님 수락 — 확정{courier.answeredAt ? ` · ${formatAdminDateTime(courier.answeredAt)}` : ""}
+              {courier.deliveredSmsAt && (
+                <span className="block text-[12.5px] font-semibold text-body">
+                  📱 배송 완료 사진 올라옴 → 주문자에게 배송 완료 문자 · {formatAdminDateTime(courier.deliveredSmsAt)}
+                </span>
+              )}
+              <span className={`block text-[12.5px] font-semibold ${courier.paidAt ? "text-body" : "text-danger"}`}>
+                {courier.paidAt ? `💸 기사님께 배송비 지급 완료 · ${formatAdminDateTime(courier.paidAt)}` : "💸 기사님께 배송비 아직 안 드림 (기사님 정산 화면에서 날짜별 [지급 완료])"}
+              </span>
             </p>
           ) : answer === "declined" ? (
             <p className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px] font-bold text-danger">

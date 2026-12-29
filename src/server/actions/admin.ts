@@ -12,7 +12,7 @@ import { buildEditedSmsText, buildRefundCompletedSmsText, toKoreanMobile } from 
 import { formatReceiptNumber } from "@/lib/format";
 import { applyProductEdit, productEditErrorText, type ProductEditInput } from "@/lib/productEdit";
 import { toPickupRequest } from "@/lib/deliveryFee";
-import { COURIER_COST_MAX } from "@/lib/courierSettlement";
+import { COURIER_COST_MAX, isCourierRequested } from "@/lib/courierSettlement";
 import { applyPostpaidInput, type PostpaidInput } from "@/lib/postpaid";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
@@ -21,7 +21,7 @@ import { notifyDriverOfRequest } from "../driverNotify";
 import { getAdminEmails, getSupabaseEnv } from "../env";
 import { sendSms } from "../sms";
 import { removeReservationFromNotionDate, syncReservationToNotion, type NotionSyncResult } from "../notion";
-import { getReservation, updateReservation } from "../reservations";
+import { getReservation, listCourierReservations, updateReservation } from "../reservations";
 import { createAuthClient } from "../supabase";
 
 /** 관리자 화면 폼 결과 — 실패하면 화면에 보여줄 문구, notice: 노션 올리기 결과 안내 */
@@ -307,6 +307,33 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
     savedAt: Date.now(),
     notice: newRequest ? (smsError ? `⚠️ 기사님 문자: ${smsError}` : "📱 기사님께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.") : undefined,
   };
+}
+
+/**
+ * 기사님 배송비 지급 완료 (정산 화면 날짜마다, 2026-12-30 사용자 요청) — 그날 기사님 배송 전부에 표시하거나(paid) 지움.
+ * 실지급은 하루 합계로 계산해서 날짜 단위로 체크
+ */
+export async function setCourierDayPaid(dateKey: string, paid: boolean): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return { error: "잘못된 요청이에요." };
+  const reservations = await listCourierReservations().catch(() => null);
+  if (!reservations) return { error: "예약을 불러오지 못했어요." };
+  const targets = reservations.filter((r) => r.request.date === dateKey && isCourierRequested(r.request));
+  if (targets.length === 0) return { error: "그날 기사님 배송이 없어요." };
+  const stamp = new Date().toISOString();
+  try {
+    for (const reservation of targets) {
+      const courier = reservation.request.courier!;
+      const next = { ...courier };
+      if (paid) next.paidAt = courier.paidAt ?? stamp;
+      else delete next.paidAt;
+      await updateReservation(reservation.id, { request: { ...reservation.request, courier: next } });
+    }
+  } catch {
+    return { error: "일부만 저장됐을 수 있어요. 새로고침해서 확인해 주세요." };
+  }
+  refresh();
+  return { error: null, savedAt: Date.now() };
 }
 
 /** 예약 전 안내 문자 보냄 표시 켜기·끄기 (상세 화면 버튼) */

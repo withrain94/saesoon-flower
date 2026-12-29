@@ -1,5 +1,6 @@
 import Link from "next/link";
 import AdminHeader from "@/components/admin/AdminHeader";
+import CourierDayPaidButton from "@/components/admin/CourierDayPaidButton";
 import DriverPhoneForm from "@/components/admin/DriverPhoneForm";
 import { bookingSiteUrl } from "@/data/shop";
 import { formatDriverPhone } from "@/lib/driverJobs";
@@ -80,6 +81,18 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
                 {total.missingCost > 0 && <p className="text-[12px] font-bold text-danger">비용 안 적은 배송 {total.missingCost}건</p>}
               </div>
             </section>
+            {/* 기사님께 드린 돈 / 아직 드릴 돈 (2026-12-30 사용자 요청 — 요금 지불 헷갈리지 않게) */}
+            <section className="mt-2 grid grid-cols-2 gap-2">
+              <div className={`rounded-xl px-4 py-3 ${total.unpaidNet > 0 ? "border-2 border-danger bg-white" : "bg-white"}`}>
+                <p className="text-[12px] text-sub">💸 아직 드릴 돈</p>
+                <p className={`text-[19px] font-extrabold ${total.unpaidNet > 0 ? "text-danger" : "text-ink"}`}>{won(total.unpaidNet)}</p>
+                <p className="text-[12px] text-sub">{total.unpaidDays > 0 ? `${total.unpaidDays}일치` : "다 드렸어요"}</p>
+              </div>
+              <div className="rounded-xl bg-white px-4 py-3">
+                <p className="text-[12px] text-sub">✅ 드린 돈</p>
+                <p className="text-[19px] font-extrabold text-ink">{won(total.paidNet)}</p>
+              </div>
+            </section>
 
             {days.length === 0 ? (
               <p className="mt-5 px-1 text-[13px] text-sub">이 달에는 기사님께 부탁한 배송이 없어요.</p>
@@ -87,14 +100,15 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
               <>
                 <h2 className="mb-2 mt-5 px-1 text-[15px] font-extrabold text-ink">일자별 정산</h2>
                 <div className="overflow-x-auto rounded-xl bg-white">
-                  <table className="w-full min-w-[480px] text-[13px]">
+                  <table className="w-full min-w-[600px] text-[13px]">
                     <thead>
                       <tr className="border-b border-line text-left text-[12px] text-sub">
                         <th className="px-3 py-2 font-semibold">날짜</th>
                         <th className="px-2 py-2 text-right font-semibold">건수</th>
                         <th className="px-2 py-2 text-right font-semibold">카카오퀵 기준 요금</th>
                         <th className="px-2 py-2 text-right font-semibold">3.3%</th>
-                        <th className="px-3 py-2 text-right font-semibold">실지급</th>
+                        <th className="px-2 py-2 text-right font-semibold">실지급</th>
+                        <th className="px-3 py-2 text-right font-semibold">기사님께 지급</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -109,7 +123,10 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
                             {day.missingCost > 0 && <span className="block text-[11.5px] font-bold text-danger">비용 없음 {day.missingCost}건</span>}
                           </td>
                           <td className="px-2 py-2 text-right text-sub">−{won(day.tax)}</td>
-                          <td className="px-3 py-2 text-right font-extrabold text-ink">{won(day.net)}</td>
+                          <td className="px-2 py-2 text-right font-extrabold text-ink">{won(day.net)}</td>
+                          <td className="px-3 py-2 text-right">
+                            <CourierDayPaidButton dateKey={day.date} paid={day.paid} paidAt={day.paidAt} net={day.net} />
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -119,7 +136,8 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
                         <td className="px-2 py-2 text-right">{total.count}</td>
                         <td className="px-2 py-2 text-right">{won(total.cost)}</td>
                         <td className="px-2 py-2 text-right">−{won(total.tax)}</td>
-                        <td className="px-3 py-2 text-right text-brand-dark">{won(total.net)}</td>
+                        <td className="px-2 py-2 text-right text-brand-dark">{won(total.net)}</td>
+                        <td className="px-3 py-2 text-right text-[12px] text-danger">{total.unpaidNet > 0 ? `남은 ${won(total.unpaidNet)}` : "다 드림"}</td>
                       </tr>
                     </tfoot>
                   </table>
@@ -131,6 +149,7 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
                     <section key={day.date} id={`day-${day.date}`} className="rounded-xl bg-white px-4 py-3">
                       <p className="text-[14px] font-extrabold text-ink">
                         {formatAdminDate(day.date)} · 실지급 {won(day.net)}
+                        <span className={`ml-2 text-[12.5px] ${day.paid === "all" ? "text-sub" : "text-danger"}`}>{day.paid === "all" ? "✅ 지급 완료" : "💸 아직 안 드림"}</span>
                       </p>
                       <ul className="mt-1.5 space-y-1">
                         {day.reservations.map((r) => (
