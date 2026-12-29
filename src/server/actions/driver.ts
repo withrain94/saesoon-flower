@@ -19,7 +19,7 @@ import {
   type CompletionPhoto,
 } from "../completionPhotos";
 import { endDriverSession, hasDriverSession, startDriverSession, writeDriverPhone } from "../driverAccess";
-import { notifyDriverOfRequest } from "../driverNotify";
+import { notifyDriverOfRequest, notifyDriverReady } from "../driverNotify";
 import { getSiteOrigin } from "../env";
 import { sendTelegramMessage } from "../notify";
 import { getReservation, updateReservation } from "../reservations";
@@ -157,6 +157,20 @@ export async function resendDriverRequestSms(id: string): Promise<DriverAdminSta
   if (error) return { error };
   refresh();
   return { error: null, savedAt: Date.now() };
+}
+
+/** 제작 완료 안내는 관리자 버튼으로만 보냄. 상태 확인은 다시 발송하지 않음. */
+export async function sendDriverReadySms(id: string, checkOnly: boolean): Promise<DriverAdminState> {
+  await requireAdmin();
+  if (!isReservationId(id) || typeof checkOnly !== "boolean") return { error: "잘못된 요청이에요." };
+  try {
+    const error = await notifyDriverReady(id, checkOnly);
+    return { error };
+  } catch {
+    return { error: "발송 상태를 확인하지 못했어요. 중복 문자가 가지 않도록 매장 폰의 보낸 문자함을 먼저 확인해 주세요." };
+  } finally {
+    refresh();
+  }
 }
 
 export type DriverAdminState = { error: string | null; savedAt?: number };
