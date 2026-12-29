@@ -35,3 +35,50 @@ define(String.prototype, "at", atPolyfill);
 define(Object, "hasOwn", (target: object, key: PropertyKey) =>
   Object.prototype.hasOwnProperty.call(target, key),
 );
+
+/*
+ * 막히면 자동 새로고침 (2026-12-30 사용자 요청).
+ * 사이트를 새로 올린 뒤 열어 둔 옛 화면에서 저장·페이지 넘김이 실패하면 멈춘 채 기다리지 않게 한 번 새로고침한다.
+ * - 서버가 "이 저장 기능(Server Action)을 모른다"고 답할 때 (x-nextjs-action-not-found) — 저장이 실행되지 않은 경우라 다시 해도 안전
+ * - 화면 조각(스크립트) 파일을 못 받을 때 (ChunkLoadError 등)
+ * 새로고침이 되풀이되지 않게 1분에 한 번만. (Vercel Skew Protection이 대부분 막아 주고, 이건 그래도 남는 경우용)
+ */
+const RELOAD_KEY = "saesoon:auto-reload-at";
+const RELOAD_GAP_MS = 60_000;
+
+function reloadOnce() {
+  try {
+    const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+    if (Date.now() - last < RELOAD_GAP_MS) return;
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch {
+    // 저장소를 못 쓰면(사생활 보호 모드 등) 그냥 한 번 새로고침
+  }
+  const notice = document.createElement("div");
+  notice.textContent = "사이트가 업데이트되어 새로고침할게요… · Updating, reloading…";
+  notice.setAttribute("role", "status");
+  notice.style.cssText =
+    "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;padding:10px 16px;border-radius:12px;background:rgba(0,0,0,.8);color:#fff;font-size:14px;";
+  document.body?.appendChild(notice);
+  setTimeout(() => window.location.reload(), 600);
+}
+
+function isStaleChunkError(reason: unknown) {
+  const text = reason instanceof Error ? `${reason.name} ${reason.message}` : String(reason ?? "");
+  return /ChunkLoadError|Loading chunk [\w-]+ failed|Loading CSS chunk|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(text);
+}
+
+if (typeof window !== "undefined") {
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async (...args: Parameters<typeof fetch>) => {
+    const response = await originalFetch(...args);
+    if (response.headers.get("x-nextjs-action-not-found") === "1") reloadOnce();
+    return response;
+  };
+  window.addEventListener("error", (event) => {
+    if (isStaleChunkError(event.error ?? event.message)) reloadOnce();
+  });
+  window.addEventListener("unhandledrejection", (event) => {
+    if (isStaleChunkError(event.reason)) reloadOnce();
+  });
+}
