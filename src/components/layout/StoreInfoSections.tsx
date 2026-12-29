@@ -5,18 +5,26 @@ import { deliveryFreeRules } from "@/data/reservationOptions";
 import { businessInfo, storeContact } from "@/data/shop";
 import { useT } from "@/hooks/useLocale";
 import { useStoreInfoT } from "@/hooks/useStoreInfoT";
+import { ratingStars, type PublicReview } from "@/lib/review";
 import { STORE_INFO_ID, storeTelHref } from "./storeSections";
 
 /**
  * 예약 신청서 아래 — 손님 후기 · 매장 안내(주소·영업·결제·지도·전화·카톡) · 무료배송 기준 · 자주 묻는 질문 · 다시 예약하러 가기.
  * 검색으로 들어온 분이 매장을 알고 믿고 예약하도록 (2026-10-26 사용자 요청, 소개 사이트 내용 참고)
  */
-export default function StoreInfoSections({ bookHref }: { bookHref: string }) {
+export default function StoreInfoSections({
+  bookHref,
+  customerReviews = [],
+}: {
+  bookHref: string;
+  /** 관리자가 첫 화면에 보이기로 고른 손님 후기 (2026-12-30) — 원래 카톡 후기 앞에 */
+  customerReviews?: PublicReview[];
+}) {
   const s = useStoreInfoT();
 
   return (
     <div className="bg-soft px-5 pb-8 pt-8">
-      <Reviews />
+      <Reviews customerReviews={customerReviews} />
       <StoreDetails />
       <FreeDelivery />
       <Faq />
@@ -43,12 +51,30 @@ function SectionTitle({ title, subtitle }: { title: string; subtitle?: string })
   );
 }
 
-function Reviews() {
+function Reviews({ customerReviews }: { customerReviews: PublicReview[] }) {
   const s = useStoreInfoT();
 
   return (
     <section aria-label={s.reviews.title}>
       <SectionTitle title={`💬 ${s.reviews.title}`} subtitle={s.reviews.subtitle} />
+      {customerReviews.length > 0 && (
+        <ul className="mb-2 space-y-2">
+          {customerReviews.map((review) => (
+            <li key={review.id} className="rounded-2xl bg-white px-4 py-3 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[14px] tracking-wide text-brand-dark" aria-label={`${review.rating}/5`}>
+                  {ratingStars(review.rating)}
+                </span>
+                <span className="text-[11.5px] text-sub">
+                  {review.name}
+                  {review.meta ? ` · ${review.meta}` : ""}
+                </span>
+              </div>
+              <p className="mt-1.5 whitespace-pre-line text-[13.5px] leading-snug text-ink">{review.text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
       <ul className="grid grid-cols-2 gap-2">
         {s.reviews.items.map((review) => (
           <li key={review.tag} className="rounded-2xl bg-white px-3.5 py-3 shadow-sm">

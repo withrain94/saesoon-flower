@@ -58,6 +58,25 @@ export const lookupEn: LookupMessages = {
     payment: "Payment",
   },
 
+  review: {
+    title: "⭐ Leave a review",
+    intro: "Did the flowers arrive well? A short review would mean a lot to us.",
+    ratingLabel: "Rating",
+    star: (n) => `${n} star${n > 1 ? "s" : ""}`,
+    textLabel: "Review",
+    textPlaceholder: "How did the recipient react? How were the flowers?",
+    publicNote: "Reviews chosen by the shop may appear on the home page with only your initial (e.g. K○○).",
+    submit: "Send review",
+    sending: "Sending…",
+    done: "Thank you for your review!",
+    mine: "Your review",
+    errors: {
+      rating: "Please choose a rating.",
+      tooShort: "Please write at least 5 characters.",
+      tooLong: "Reviews can be up to 500 characters.",
+      notReviewable: "You can't review this reservation. (Delivered reservations only, once)",
+    },
+  },
   edit: {
     title: "Edit reservation details",
     open: "Edit reservation details",

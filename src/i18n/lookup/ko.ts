@@ -63,6 +63,26 @@ export const lookupKo = {
   },
 
   /** 받는 분 정보 고치기 (2026-11-24) — 칸 이름·검사 문구는 신청서 문구(i18n/ko.ts recipient·orchidDelivery·validation)를 같이 씀 */
+  /** 손님 후기 (2026-12-30 사용자 요청) — 전달 완료된 예약에만 */
+  review: {
+    title: "⭐ 후기 남기기",
+    intro: "꽃은 잘 전해졌나요? 짧은 후기를 남겨 주시면 큰 힘이 돼요.",
+    ratingLabel: "별점",
+    star: (n: number) => `별 ${n}개`,
+    textLabel: "후기",
+    textPlaceholder: "받으신 분의 반응, 꽃의 느낌 등을 자유롭게 적어 주세요.",
+    publicNote: "매장에서 고른 후기는 첫 화면에 성함 첫 글자만(예: 김○○) 보일 수 있어요.",
+    submit: "후기 보내기",
+    sending: "보내는 중…",
+    done: "후기를 남겨 주셔서 감사해요!",
+    mine: "남겨 주신 후기",
+    errors: {
+      rating: "별점을 골라 주세요.",
+      tooShort: "후기를 5자 이상 적어 주세요.",
+      tooLong: "후기는 500자까지 적을 수 있어요.",
+      notReviewable: "이 예약은 후기를 남길 수 없어요. (전달 완료된 예약만, 한 번)",
+    },
+  },
   edit: {
     title: "예약 정보 고치기",
     open: "예약 정보 고치기",

@@ -21,15 +21,19 @@ describe("완성 사진 올리면 제작 완료", () => {
   });
 });
 
-describe("받는 날 2일 지나면 전달 완료", () => {
-  it("11/20 받는 예약은 11/22부터 (11/21엔 아직)", () => {
-    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-20"), "2026-11-21"), false);
-    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-20"), "2026-11-22"), true);
+describe("받는 날 다음 날 전달 완료 (2026-12-30 사용자 요청)", () => {
+  it("11/20 받는 예약은 11/21부터 (받는 날 당일엔 아직)", () => {
+    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-20"), "2026-11-20"), false);
+    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-20"), "2026-11-21"), true);
     assert.equal(shouldAutoDeliver(reservation("confirmed", "2026-11-20"), "2026-12-05"), true);
   });
-  it("달이 바뀌어도 2일로 셈 (11/30 → 12/2)", () => {
-    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-30"), "2026-12-01"), false);
-    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-30"), "2026-12-02"), true);
+  it("달이 바뀌어도 다음 날 (11/30 → 12/1)", () => {
+    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-30"), "2026-11-30"), false);
+    assert.equal(shouldAutoDeliver(reservation("made", "2026-11-30"), "2026-12-01"), true);
+  });
+  it("받는 날짜를 바꾼 예약은 바뀐 날짜 다음 날 (12/30 → 1/5로 옮김)", () => {
+    assert.equal(shouldAutoDeliver(reservation("confirmed", "2027-01-05"), "2026-12-31"), false);
+    assert.equal(shouldAutoDeliver(reservation("confirmed", "2027-01-05"), "2027-01-06"), true);
   });
   it("접수(입금 전)·전달 완료·취소는 바꾸지 않음", () => {
     for (const status of ["received", "delivered", "canceled"] as const) {

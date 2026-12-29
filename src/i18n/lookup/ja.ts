@@ -58,6 +58,25 @@ export const lookupJa: LookupMessages = {
     payment: "お支払い",
   },
 
+  review: {
+    title: "⭐ レビューを書く",
+    intro: "お花は無事に届きましたか？短いレビューをいただけると励みになります。",
+    ratingLabel: "評価",
+    star: (n) => `星${n}つ`,
+    textLabel: "レビュー",
+    textPlaceholder: "受け取った方の反応やお花の印象などを自由にお書きください。",
+    publicNote: "お店が選んだレビューは、お名前の最初の1文字だけ（例：キ○○）でトップページに表示されることがあります。",
+    submit: "レビューを送る",
+    sending: "送信中…",
+    done: "レビューをありがとうございます！",
+    mine: "いただいたレビュー",
+    errors: {
+      rating: "評価を選んでください。",
+      tooShort: "5文字以上で書いてください。",
+      tooLong: "レビューは500文字までです。",
+      notReviewable: "このご予約にはレビューを書けません。（お渡し完了のご予約のみ、1回）",
+    },
+  },
   edit: {
     title: "予約情報を変更",
     open: "予約情報を変更",

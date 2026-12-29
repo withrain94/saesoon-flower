@@ -240,6 +240,18 @@ export type ReservationRequest = {
    * 없으면 배송비 자동 계산 안 함(픽업·행사 꽃·기능 꺼짐·계산 실패 → 예전처럼 매장이 확인)
    */
   deliveryQuote?: DeliveryQuote;
+  /** 손님 후기 (2026-12-30 사용자 요청) — 전달 완료된 예약에 예약자가 예약 조회 화면에서 한 번 씀. 규칙은 lib/review */
+  review?: CustomerReview;
+};
+
+/** 손님 후기 */
+export type CustomerReview = {
+  /** 별점 1~5 */
+  rating: number;
+  text: string;
+  createdAt: string;
+  /** 관리자가 첫 화면 '손님 후기'에 보이기로 한 시각 — 없으면 안 보임 */
+  shownAt?: string | null;
 };
 
 /** 카카오퀵 배송비 계산 결과 */

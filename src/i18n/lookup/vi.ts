@@ -58,6 +58,25 @@ export const lookupVi: LookupMessages = {
     payment: "Thanh toán",
   },
 
+  review: {
+    title: "⭐ Viết đánh giá",
+    intro: "Hoa đã được trao đến nơi chưa? Một đánh giá ngắn sẽ giúp chúng tôi rất nhiều.",
+    ratingLabel: "Số sao",
+    star: (n) => `${n} sao`,
+    textLabel: "Đánh giá",
+    textPlaceholder: "Phản ứng của người nhận, cảm nhận về hoa…",
+    publicNote: "Đánh giá được cửa hàng chọn có thể hiện ở trang chủ, chỉ với chữ cái đầu của tên (ví dụ: K○○).",
+    submit: "Gửi đánh giá",
+    sending: "Đang gửi…",
+    done: "Cảm ơn bạn đã đánh giá!",
+    mine: "Đánh giá của bạn",
+    errors: {
+      rating: "Vui lòng chọn số sao.",
+      tooShort: "Vui lòng viết ít nhất 5 ký tự.",
+      tooLong: "Đánh giá tối đa 500 ký tự.",
+      notReviewable: "Không thể đánh giá đặt hàng này. (Chỉ đơn đã giao, một lần)",
+    },
+  },
   edit: {
     title: "Sửa thông tin đặt hoa",
     open: "Sửa thông tin đặt hoa",

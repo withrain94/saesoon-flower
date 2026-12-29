@@ -20,6 +20,7 @@ import {
   type RecipientEditError,
   type RecipientEditInput,
 } from "@/lib/recipientEdit";
+import { buildReview, buildReviewNotice, canWriteReview, type ReviewError } from "@/lib/review";
 import { toNowInTimeZone } from "@/lib/time";
 import type { CustomerReservationView, StoredReservation } from "@/types/reservation";
 import { ADMIN_HOME_PATH } from "../auth";
@@ -33,6 +34,7 @@ import {
   saveCancelRequest,
   saveTossPayment,
   saveCustomerRecipientEdit,
+  saveCustomerReview,
 } from "../reservations";
 import { cancelTossPayment } from "../toss";
 
@@ -310,5 +312,46 @@ export async function editRecipientsByCustomer(input: {
     return { ok: true, reservation: toView({ ...reservation, request: applied.request }) };
   } catch (error) {
     return failure(error, "받는 분 고치기");
+  }
+}
+
+export type ReviewResult =
+  | { ok: true; reservation: CustomerReservationView }
+  | { ok: false; code: LookupErrorCode | ReviewError | "notReviewable" };
+
+/**
+ * 손님 후기 쓰기 (2026-12-30 사용자 요청, 규칙은 lib/review) — 전달 완료 예약에 한 번.
+ * 조회처럼 예약자 이름 + 연락처 + 고른 예약의 접수번호가 맞아야 함. 저장 뒤 매장 텔레그램 알림
+ */
+export async function submitReviewByCustomer(input: {
+  receipt: string;
+  name: string;
+  phone: string;
+  rating: number;
+  text: string;
+}): Promise<ReviewResult> {
+  if (!getSupabaseEnv()) return { ok: false, code: "unavailable" };
+  const key = throttleKey(input?.phone);
+  if (isBlocked(key)) return slowFail("tooMany");
+  try {
+    const reservation = await findOwnReservation(input?.receipt, input?.name, input?.phone);
+    if (!reservation) {
+      countFail(key);
+      return slowFail("notFound");
+    }
+    if (!canWriteReview(reservation)) return { ok: false, code: "notReviewable" };
+    const built = buildReview({ rating: input.rating, text: input.text }, new Date());
+    if (!built.ok) return { ok: false, code: built.error };
+    const saved = await saveCustomerReview(reservation.id, built.review);
+    if (!saved) return { ok: false, code: "notReviewable" };
+    const origin = getSiteOrigin();
+    after(() =>
+      sendTelegramMessage(
+        buildReviewNotice(reservation, built.review, origin ? `${origin}${ADMIN_HOME_PATH}/reviews` : "/admin/reviews"),
+      ),
+    );
+    return { ok: true, reservation: toView({ ...reservation, request: { ...reservation.request, review: built.review } }) };
+  } catch (error) {
+    return failure(error, "후기 저장");
   }
 }

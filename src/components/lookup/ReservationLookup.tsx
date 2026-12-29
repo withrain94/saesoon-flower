@@ -10,6 +10,7 @@ import { lookupReservations } from "@/server/actions/lookup";
 import type { CustomerReservationView } from "@/types/reservation";
 import LookupCancelPanel from "./LookupCancelPanel";
 import LookupRecipientEditPanel from "./LookupRecipientEditPanel";
+import LookupReviewPanel from "./LookupReviewPanel";
 import LookupReservationDetails from "./LookupReservationDetails";
 import LookupResultList from "./LookupResultList";
 
@@ -23,7 +24,7 @@ export default function ReservationLookup() {
   /** 자세히 보는 예약의 접수번호 (결과가 1건이면 바로 그 예약) */
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<"canceled" | "requested" | "edited" | null>(null);
+  const [done, setDone] = useState<"canceled" | "requested" | "edited" | "reviewed" | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const reservation = results?.find((item) => item.receiptNumber === selected) ?? null;
@@ -134,10 +135,27 @@ export default function ReservationLookup() {
           )}
           {done && (
             <p role="status" className="rounded-xl bg-brand px-4 py-3 text-[14px] font-bold text-white">
-              {done === "canceled" ? l.cancel.canceledDone : done === "edited" ? l.edit.done : l.cancel.requestedDone}
+              {done === "canceled"
+                ? l.cancel.canceledDone
+                : done === "edited"
+                  ? l.edit.done
+                  : done === "reviewed"
+                    ? l.review.done
+                    : l.cancel.requestedDone}
             </p>
           )}
           <LookupReservationDetails reservation={reservation} phone={reservation.request.ordererPhone} />
+          <LookupReviewPanel
+            key={`review-${reservation.receiptNumber}-${reservation.status}`}
+            reservation={reservation}
+            onChange={(next) => {
+              setResults((current) =>
+                (current ?? []).map((item) => (item.receiptNumber === next.receiptNumber ? next : item)),
+              );
+              setDone("reviewed");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
           <LookupRecipientEditPanel
             key={`edit-${reservation.receiptNumber}-${reservation.status}-${reservation.cancelRequestedAt}-${JSON.stringify([reservation.request.ordererName, reservation.request.ordererPhone, reservation.request.deliveries, reservation.request.orchidDelivery])}`}
             reservation={reservation}

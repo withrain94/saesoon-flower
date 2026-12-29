@@ -48,6 +48,7 @@ const adminMenu = [
       { href: "/admin/sales", label: "📈 통합 매출", note: "포스·사이트·네이버 · 대목 예측" },
       { href: "/admin/stats", label: "📊 고객 분석", note: "신규·재구매·경로·인기 상품" },
       { href: "/admin/forecast", label: "🔮 예약 예상", note: "날짜별 최종 몇 건·꽃 몇 개" },
+      { href: "/admin/reviews", label: "⭐ 손님 후기", note: "전달 완료 뒤 후기 · 첫 화면 공개" },
     ],
   },
   {

@@ -7,6 +7,7 @@ import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWin
 import { isSamePhone } from "@/lib/customerLookup";
 import { addDaysToKey } from "@/lib/date";
 import { completionPhotoPageUrl, toSmsPhoneNumber, withBouquetCare } from "@/lib/ordererSms";
+import { reviewRequestSmsText, reviewSmsWindow, wantsReviewSms } from "@/lib/review";
 import { getSlotHour, isPublicHoliday, toNowInTimeZone } from "@/lib/time";
 import type { ReservationStatus, StoredReservation } from "@/types/reservation";
 
@@ -40,7 +41,9 @@ export type AutoSmsKind =
   /** 입금 전 계좌이체 — 입금 기한 3시간 전, 예약자에게 (2026-11-30 사용자 요청, 기한은 lib/autoCancel) */
   | "paymentReminder"
   /** 입금 전 계좌이체 — 접수 1시간 뒤, 예약자에게 입금 요청 (2026-12-15 사용자 요청, 문구는 기한 안내와 같음) */
-  | "paymentRequest";
+  | "paymentRequest"
+  /** 전달 완료 — 받는 날 다음 날 10시~21시, 예약자에게 후기 부탁 (2026-12-30 사용자 요청, 규칙은 lib/review) */
+  | "reviewRequest";
 
 export type AutoSms = {
   kind: AutoSmsKind;
@@ -436,6 +439,17 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
   }
   if (!PAID_STATUSES.includes(reservation.status)) return plans;
 
+  // 전달 완료 → 받는 날 다음 날 후기 부탁 (2026-12-30 사용자 요청)
+  if (orderer && wantsReviewSms(reservation)) {
+    plans.push({
+      kind: "reviewRequest",
+      phoneNumber: orderer,
+      text: reviewRequestSmsText(request.ordererName),
+      withPhoto: false,
+      window: reviewSmsWindow(request),
+    });
+  }
+
   // 입금·결제 확인 안내 — 확인된 뒤 받는 시간 전까지 한 번 (같은 예약·번호는 auto_sms_log로 한 번만)
   if (orderer) {
     const created = new Date(reservation.createdAt);
@@ -598,10 +612,10 @@ export function getDueAutoSms(reservation: AutoSmsReservation, now: Date): AutoS
     }));
 }
 
-/** 자동 문자를 살펴볼 받는 날짜 — 오늘·내일 (전날 저녁 문자 때문에 내일까지) */
+/** 자동 문자를 살펴볼 받는 날짜 — 어제(다음 날 후기 부탁)·오늘·내일 (전날 저녁 문자 때문에 내일까지) */
 export function autoSmsDates(now: Date) {
   const today = toNowInTimeZone(now).dateKey;
-  return [today, addDaysToKey(today, 1)];
+  return [addDaysToKey(today, -1), today, addDaysToKey(today, 1)];
 }
 
 /** 매장 텔레그램에 쓰는 이름 */
@@ -618,6 +632,7 @@ export const autoSmsKindLabel: Record<AutoSmsKind, string> = {
   paymentConfirmed: "입금·결제 확인 안내(예약자)",
   paymentReminder: "입금 기한 안내 — 아직 입금 확인 전(예약자)",
   paymentRequest: "입금 요청 — 접수 1시간 뒤 입금 전(예약자)",
+  reviewRequest: "후기 부탁(예약자)",
 };
 
 /**

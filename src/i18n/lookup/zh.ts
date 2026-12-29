@@ -58,6 +58,25 @@ export const lookupZh: LookupMessages = {
     payment: "付款",
   },
 
+  review: {
+    title: "⭐ 写评价",
+    intro: "花顺利送到了吗？留下简短的评价对我们帮助很大。",
+    ratingLabel: "评分",
+    star: (n) => `${n}星`,
+    textLabel: "评价",
+    textPlaceholder: "请随意写下收花人的反应、花的感觉等。",
+    publicNote: "店铺挑选的评价可能会显示在首页，只显示姓名的第一个字（例：金○○）。",
+    submit: "提交评价",
+    sending: "提交中…",
+    done: "感谢您的评价！",
+    mine: "您的评价",
+    errors: {
+      rating: "请选择评分。",
+      tooShort: "请至少写5个字。",
+      tooLong: "评价最多500字。",
+      notReviewable: "此预约不能写评价。（仅限已送达的预约，一次）",
+    },
+  },
   edit: {
     title: "修改预约信息",
     open: "修改预约信息",

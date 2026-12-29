@@ -5,12 +5,14 @@ import { isReservationStatus } from "@/data/reservationStatus";
 import { AUTO_CANCEL_START } from "@/lib/autoCancel";
 import type {
   CancelRequest,
+  CustomerReview,
   ReservationDelivery,
   ReservationRequest,
   ReservationStatus,
   StoredReservation,
   TossPaymentRecord,
 } from "@/types/reservation";
+import { toPublicReview, type PublicReview } from "@/lib/review";
 import { createDatabaseClient } from "./supabase";
 
 /** supabase/schema.sql 의 reservations 테이블 */
@@ -553,4 +555,62 @@ export async function markReservationPaid(id: string): Promise<boolean> {
     .select("id");
   if (error) throw error;
   return data.length > 0;
+}
+
+/**
+ * 손님 후기 저장 (2026-12-30 사용자 요청, 규칙은 lib/review) — 전달 완료 예약에 한 번만.
+ * 저장 직전 상태를 다시 읽어 후기가 이미 있으면 false
+ */
+export async function saveCustomerReview(id: string, review: CustomerReview): Promise<boolean> {
+  const current = await getReservation(id);
+  if (!current || current.status !== "delivered" || current.request.review) return false;
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .update({ request: { ...current.request, review } })
+    .eq("id", id)
+    .eq("status", "delivered")
+    .select("id");
+  if (error) throw error;
+  return data.length > 0;
+}
+
+/** 후기를 첫 화면에 보이기/숨기기 (관리자). 호출 전에 requireAdmin() 필수 */
+export async function setReviewShown(id: string, shown: boolean): Promise<boolean> {
+  const current = await getReservation(id);
+  if (!current?.request.review) return false;
+  const review = { ...current.request.review, shownAt: shown ? new Date().toISOString() : null };
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .update({ request: { ...current.request, review } })
+    .eq("id", id)
+    .select("id");
+  if (error) throw error;
+  return data.length > 0;
+}
+
+/** 후기가 있는 예약 (최근 후기 먼저) — 관리자 후기 목록·첫 화면 공개 후기 */
+export async function listReviewedReservations(): Promise<StoredReservation[]> {
+  const { data, error } = await createDatabaseClient()
+    .from(TABLE)
+    .select(COLUMNS)
+    .not("request->review", "is", null)
+    .limit(1000);
+  if (error) throw error;
+  return (data as ReservationRow[])
+    .map(fromRow)
+    .sort((a, b) => (b.request.review?.createdAt ?? "").localeCompare(a.request.review?.createdAt ?? ""));
+}
+
+/** 첫 화면 '손님 후기'에 보일 후기 (관리자가 고른 것, 최근 순 최대 6개). 못 읽으면 빈 목록 */
+export async function listPublicReviews(limit = 6): Promise<PublicReview[]> {
+  try {
+    const reservations = await listReviewedReservations();
+    return reservations
+      .filter((reservation) => reservation.request.review?.shownAt && reservation.status !== "canceled")
+      .map(toPublicReview)
+      .filter((review): review is PublicReview => review !== null)
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
 }
