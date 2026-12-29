@@ -305,7 +305,7 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   return {
     error: null,
     savedAt: Date.now(),
-    notice: newRequest ? (smsError ? `⚠️ 기사님께 문자를 못 보냈어요: ${smsError}` : "📱 기사님께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.") : undefined,
+    notice: newRequest ? (smsError ? `⚠️ 기사님 문자: ${smsError}` : "📱 기사님께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.") : undefined,
   };
 }
 
