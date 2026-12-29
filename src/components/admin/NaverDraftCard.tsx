@@ -3,7 +3,8 @@
 import Link from "next/link";
 import ErrorText from "@/components/ui/ErrorText";
 import { getEventOn } from "@/data/events";
-import { NAVER_MAX_QUANTITY, naverProductChoices, type NaverDraft } from "@/lib/naverBooking";
+import { ETC_PRODUCT_ID } from "@/data/products";
+import { fillEtcPrices, NAVER_MAX_QUANTITY, naverProductChoices, type NaverDraft } from "@/lib/naverBooking";
 
 const inputClass =
   "w-full rounded-lg border border-field bg-white px-3 py-2 text-[14px] text-ink placeholder:text-faint focus:border-brand focus:outline-none";
@@ -108,11 +109,21 @@ export default function NaverDraftCard({
         {draft.items.map((item, index) => (
           <li key={index} className="rounded-lg bg-soft p-2">
             {item.label && <p className="mb-1 text-[12px] text-sub">네이버: {item.label}</p>}
+            {item.productId === ETC_PRODUCT_ID && (
+              <p className="mb-1 text-[12px] font-semibold text-brand-dark">
+                사이트에 없는 상품이라 &lsquo;기타&rsquo;로 넣어요 — 1개 금액(원)을 확인해 주세요. 네이버 상품 이름은 메시지 칸에 남아요.
+              </p>
+            )}
             <div className="flex gap-2">
               <select
                 className={`${inputClass} ${item.productId ? "" : "border-danger"}`}
                 value={item.productId}
-                onChange={(e) => updateItem(index, { productId: e.target.value })}
+                onChange={(e) => {
+                  const productId = e.target.value;
+                  // "기타"를 고르면 금액을 실결제 금액의 나머지로 채움 (고칠 수 있음)
+                  const items = draft.items.map((it, i) => (i === index ? { ...it, productId, price: undefined } : it));
+                  onChange({ items: fillEtcPrices(items, draft.paidAmount, draft.shoppingBags) });
+                }}
                 aria-label="사이트 상품"
               >
                 <option value="">맞는 상품을 골라 주세요</option>
@@ -122,6 +133,18 @@ export default function NaverDraftCard({
                   </option>
                 ))}
               </select>
+              {item.productId === ETC_PRODUCT_ID && (
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  className={`${inputClass} w-32`}
+                  value={item.price ?? 0}
+                  onChange={(e) => updateItem(index, { price: Number(e.target.value) })}
+                  aria-label="기타 상품 1개 금액(원)"
+                  title="1개 금액(원)"
+                />
+              )}
               <input
                 type="number"
                 min={1}

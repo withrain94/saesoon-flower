@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { describePayment } from "@/lib/adminFormat";
+import { ETC_PRODUCT_ID } from "@/data/products";
+import { describePayment, formatAdminItemName } from "@/lib/adminFormat";
 import { planAutoSms } from "@/lib/autoSms";
-import { buildNaverReservationRequest, parseNaverBooking, parseNaverBookings as parseNaverBookingsForTest, parseRecipients as parseNaverRecipientsForTest } from "@/lib/naverBooking";
+import { buildNaverReservationRequest, fillEtcPrices, parseNaverBooking, parseNaverBookings as parseNaverBookingsForTest, parseRecipients as parseNaverRecipientsForTest } from "@/lib/naverBooking";
 
 // 네이버 예약 상세 화면을 복사한 글 모양 (이름·번호는 가짜)
 const basketText = `예약자\t홍길동
@@ -143,6 +144,43 @@ describe("네이버 예약 저장 모양", () => {
     assert.equal(noProduct.ok, false);
     const noAddress = buildNaverReservationRequest({ ...draft, recipients: [{ name: "", phone: "", address: "" }] }, "x");
     assert.equal(noAddress.ok, false);
+  });
+});
+
+const potText = `예약자\t박화분
+전화번호\t010-7777-8888
+예약번호\t1400000009
+상품\t개업·승진 축하 화분
+이용일시\t2026. 12. 31.(목) 오후 2:00
+옵션\t
+금전수 대형 화분 1
+요청사항\t리본: 개업을 축하합니다
+결제정보
+결제수단\t네이버페이 머니
+결제금액\t85,000원`;
+
+describe("사이트에 없는 상품은 '기타' (2026-12-30 사용자 요청)", () => {
+  it("화분 → 기타, 금액은 실결제 금액, 네이버 상품 이름은 메시지 칸에", () => {
+    const draft = parseNaverBooking(potText);
+    assert.equal(draft.items[0].productId, ETC_PRODUCT_ID);
+    assert.equal(draft.items[0].price, 85000);
+    const built = buildNaverReservationRequest(draft, "2026-12-30T00:00:00.000Z");
+    assert.ok(built.ok);
+    assert.equal(built.request.totalPrice, 85000);
+    assert.deepEqual(built.request.items, [{ productId: ETC_PRODUCT_ID, category: "basket", price: 85000, quantity: 1 }]);
+    assert.equal(built.request.deliveries[0].memo, "[네이버 상품] 금전수 대형 화분\n[네이버 요청사항] 리본: 개업을 축하합니다");
+    assert.equal(formatAdminItemName(built.request.items[0]), "기타 8.5만원");
+  });
+  it("사이트 상품과 섞이면 나머지 금액만 기타로, 금액 직접 고친 값은 그대로", () => {
+    const items = [
+      { productId: "bouquet-60000", quantity: 1, label: "꽃다발" },
+      { productId: ETC_PRODUCT_ID, quantity: 2, label: "화분" },
+    ];
+    assert.equal(fillEtcPrices(items, 160000, 0)[1].price, 50000);
+    assert.equal(fillEtcPrices([{ ...items[1], price: 30000 }], 160000, 0)[0].price, 30000);
+    const draft = parseNaverBooking(potText);
+    const bad = buildNaverReservationRequest({ ...draft, items: [{ ...draft.items[0], price: -1 }] }, "x");
+    assert.equal(bad.ok, false);
   });
 });
 

@@ -1,6 +1,6 @@
 import { shoppingBag } from "@/data/chocolates";
 import { getEventOn } from "@/data/events";
-import { allProducts, getCategory, type Product, type ProductId } from "@/data/products";
+import { allProducts, ETC_PRODUCT_ID, getCategory, storeProducts, type Product, type ProductId } from "@/data/products";
 import { ko } from "@/i18n/ko";
 import { formatAdminItemName } from "@/lib/adminFormat";
 import type {
@@ -19,11 +19,13 @@ import type {
  */
 
 export type NaverDraftItem = {
-  /** 맞는 사이트 상품 id — 못 찾았으면 "" (관리자가 골라야 저장됨) */
+  /** 맞는 사이트 상품 id — 못 찾았으면 "기타"(ETC_PRODUCT_ID, 2026-12-30 사용자 요청), 비우면 관리자가 골라야 저장됨 */
   productId: string;
   quantity: number;
   /** 네이버 화면의 옵션 이름 그대로 */
   label: string;
+  /** "기타" 상품 1개 금액 (원) — 네이버 실결제 금액에서 사이트 상품·쇼핑백 금액을 뺀 나머지로 채움 */
+  price?: number;
 };
 
 export type NaverRecipient = { name: string; phone: string; address: string };
@@ -60,10 +62,25 @@ const TEXT_MAX = 300;
 const NOTE_MAX = 1500;
 
 /** 고를 수 있는 사이트 상품 — 관리자 화면 선택 칸 */
-export const naverProductChoices = allProducts.map((product) => ({
-  id: product.id,
-  label: formatAdminItemName({ productId: product.id, category: product.category, price: product.price }),
-}));
+export const naverProductChoices = [
+  ...allProducts.map((product) => ({
+    id: product.id,
+    label: formatAdminItemName({ productId: product.id, category: product.category, price: product.price }),
+  })),
+  { id: ETC_PRODUCT_ID, label: "기타 (사이트에 없는 상품 — 금액 직접)" },
+];
+
+/** "기타" 상품 금액을 네이버 실결제 금액에서 나머지로 채움 (사이트 상품 금액·쇼핑백을 뺀 값을 기타 개수로 나눔, 0원 아래는 0) */
+export function fillEtcPrices(items: NaverDraftItem[], paidAmount: number, shoppingBags: number): NaverDraftItem[] {
+  const etcUnits = items.filter((item) => item.productId === ETC_PRODUCT_ID).reduce((sum, item) => sum + item.quantity, 0);
+  if (etcUnits === 0) return items;
+  const known = items.reduce((sum, item) => {
+    const product = allProducts.find((candidate) => candidate.id === item.productId);
+    return sum + (product ? product.price * item.quantity : 0);
+  }, 0);
+  const each = Math.max(0, Math.floor((paidAmount - known - shoppingBags * shoppingBag.price) / etcUnits));
+  return items.map((item) => (item.productId === ETC_PRODUCT_ID && item.price === undefined ? { ...item, price: each } : item));
+}
 
 const PHONE_PATTERN = /(?:\+?82[-\s.]?)?0?1[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/g;
 
@@ -238,7 +255,8 @@ export function parseNaverBooking(text: string): NaverDraft {
         continue;
       }
       const product = matchNaverProduct(label, hint);
-      items.push({ productId: product?.id ?? "", quantity, label });
+      // 사이트에 없는 상품(화분 등)은 "기타"로 (2026-12-30 사용자 요청)
+      items.push({ productId: product?.id ?? ETC_PRODUCT_ID, quantity, label });
     }
   }
 
@@ -265,6 +283,7 @@ export function parseNaverBooking(text: string): NaverDraft {
 
   const recipients = parseRecipients(deliveryText, ordererPhone, requestNote);
   const event = date ? getEventOn(date) : undefined;
+  const paidAmount = amountOf(valueOf(lines, "실결제금액")) || amountOf(valueOf(lines, "결제금액"));
 
   return {
     bookingNumber: digits(valueOf(lines, "예약번호")),
@@ -272,7 +291,7 @@ export function parseNaverBooking(text: string): NaverDraft {
     ordererPhone,
     date,
     time,
-    items,
+    items: fillEtcPrices(items, paidAmount, shoppingBags),
     shoppingBags,
     receiveMethod: deliveryText ? "delivery" : "pickup",
     recipients,
@@ -281,7 +300,7 @@ export function parseNaverBooking(text: string): NaverDraft {
     forEvent: !!event && event.topperCategories.length > 0,
     colorNote,
     requestNote: [requestNote, ...otherAnswers].filter(Boolean).join("\n"),
-    paidAmount: amountOf(valueOf(lines, "실결제금액")) || amountOf(valueOf(lines, "결제금액")),
+    paidAmount,
     paymentLabel: valueOf(lines, "결제수단"),
   };
 }
@@ -303,15 +322,26 @@ export function buildNaverReservationRequest(draft: NaverDraft, submittedAt: str
   }
   if (!/^([01]\d|2[0-3]):00$/.test(draft.time ?? "")) return { ok: false, error: "받는 시간을 골라 주세요." };
 
-  const quantities = new Map<string, number>();
+  // 같은 상품은 한 줄로 — "기타"는 네이버 상품 이름·금액마다 따로
+  const lines = new Map<string, { product: Product; price: number; label: string; quantity: number }>();
   for (const item of draft.items ?? []) {
-    const product = allProducts.find((candidate) => candidate.id === item.productId);
+    const product =
+      item.productId === ETC_PRODUCT_ID
+        ? storeProducts.find((candidate) => candidate.id === ETC_PRODUCT_ID)
+        : allProducts.find((candidate) => candidate.id === item.productId);
     if (!product) return { ok: false, error: `"${item.label || "상품"}"에 맞는 상품을 골라 주세요.` };
     const quantity = Math.floor(Number(item.quantity));
     if (!(quantity >= 1 && quantity <= NAVER_MAX_QUANTITY)) return { ok: false, error: "상품 수량을 확인해 주세요." };
-    quantities.set(product.id, (quantities.get(product.id) ?? 0) + quantity);
+    const etc = product.id === ETC_PRODUCT_ID;
+    const price = etc ? Math.floor(Number(item.price)) : product.price;
+    if (etc && !(price >= 0 && price <= 10_000_000)) return { ok: false, error: `"${item.label || "기타"}" 금액을 확인해 주세요.` };
+    const label = etc ? clip(item.label, 80) : "";
+    const key = etc ? `${product.id}|${price}|${label}` : product.id;
+    const line = lines.get(key);
+    if (line) line.quantity += quantity;
+    else lines.set(key, { product, price, label, quantity });
   }
-  if (quantities.size === 0) return { ok: false, error: "상품을 하나 이상 넣어 주세요." };
+  if (lines.size === 0) return { ok: false, error: "상품을 하나 이상 넣어 주세요." };
   const bags = Math.floor(Number(draft.shoppingBags) || 0);
   if (bags < 0 || bags > NAVER_MAX_QUANTITY) return { ok: false, error: "쇼핑백 수량을 확인해 주세요." };
 
@@ -344,23 +374,27 @@ export function buildNaverReservationRequest(draft: NaverDraft, submittedAt: str
 
   const items: ReservationItem[] = [];
   const deliveries: ReservationDelivery[] = [];
-  for (const [productId, quantity] of quantities) {
-    const product = allProducts.find((candidate) => candidate.id === productId)!;
-    items.push({ productId, category: product.category, price: product.price, quantity });
+  for (const { product, price, label, quantity } of lines.values()) {
+    const productId = product.id;
+    items.push({ productId, category: product.category, price, quantity });
+    // "기타"는 네이버 상품 이름을 메시지 칸 맨 앞에 남김 (어떤 상품인지 알 수 있게)
+    const memo = [label ? `[네이버 상품] ${label}` : "", requestNote ? `[네이버 요청사항] ${requestNote}` : ""]
+      .filter(Boolean)
+      .join("\n");
     const topper = forEvent && !!event && event.topperCategories.includes(product.category);
     for (let unitNo = 1; unitNo <= quantity; unitNo += 1) {
       deliveries.push({
         productId,
         category: product.category,
-        price: product.price,
+        price,
         unitNo,
         recipientName: recipientFor(deliveries.length).name,
         recipientPhone: recipientFor(deliveries.length).phone,
         recipientAddress: product.category === "orchid" ? "" : recipientFor(deliveries.length).address,
         topperSender: topper ? sender : "",
         topperCourse: topper && event?.topperAsksCourse ? course : "",
-        messageType: requestNote ? "memo" : "none",
-        memo: requestNote ? `[네이버 요청사항] ${requestNote}` : "",
+        messageType: memo ? "memo" : "none",
+        memo,
         ribbonLeft: "",
         ribbonRight: "",
         blackboard: "",

@@ -413,17 +413,24 @@ export const allProducts: Product[] = productCategories.flatMap((category) => ca
  * 매장 예약 넣기(관리자)에서만 고르는 상품 — 손님 화면·탭에는 안 나옴 (2026-12-02 사용자 요청: 기관 단체 주문 꽃다발 3만원, 2026-12-08 꽃다발 4만원 추가).
  * 이름은 저장된 예약에서 "꽃다발 3만원"(getSavedItemName의 종류+금액)으로 보임. 면세(꽃).
  */
+/** 사이트에 없는 상품을 넣을 때 쓰는 "기타" (금액은 예약마다 다름) */
+export const ETC_PRODUCT_ID = "etc-0";
+
 export const storeOnlyProducts: Product[] = [
   { id: "bouquet-30000", category: "bouquet", price: 30000, cover: 0, images: [] },
   { id: "bouquet-40000", category: "bouquet", price: 40000, cover: 0, images: [] },
   // 난 화분 10만원 (2026-12-26 사용자 요청 — 경조사 난 화분 매장 주문). 리본 문구가 들어가서 리본을 고를 수 있는 꽃바구니 종류로 둠
   // (호접난 종류는 블랙보드만 되고 식당 칸이 붙음). 이름은 아래 storeOnlyItemNames로 "난 화분"
   { id: "orchidpot-100000", category: "basket", price: 100000, cover: 0, images: [] },
+  // 기타 (2026-12-30 사용자 요청 — 네이버 예약의 화분 등 사이트에 없는 상품). 금액은 예약마다 직접(네이버 실결제 금액),
+  // 네이버 상품 이름은 메시지 칸에 "[네이버 상품] …"으로 남김. 리본을 고를 수 있게 꽃바구니 종류로 둠
+  { id: ETC_PRODUCT_ID, category: "basket", price: 0, cover: 0, images: [] },
 ];
 
 /** 매장 전용 상품 중 종류 이름 대신 따로 부르는 이름 (관리자·노션·텔레그램·서류 — 한국어만) */
 export const storeOnlyItemNames: Readonly<Record<string, string>> = {
   "orchidpot-100000": "난 화분",
+  [ETC_PRODUCT_ID]: "기타",
 };
 
 /** 매장 예약 넣기에서 고를 수 있는 전체 상품 */
