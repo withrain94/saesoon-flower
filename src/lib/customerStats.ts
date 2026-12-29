@@ -1,5 +1,6 @@
 import { formatAdminItemName } from "@/lib/adminFormat";
 import { getInstituteEvent, toKoreanMobile } from "@/lib/autoSms";
+import { deliveryFeeOf } from "@/lib/deliveryQuote";
 import { getSlotHour, toNowInTimeZone } from "@/lib/time";
 import type { StoredReservation } from "@/types/reservation";
 
@@ -104,7 +105,8 @@ export function buildCustomerStats(all: StoredReservation[]): CustomerStats {
   for (const reservation of reservations) {
     const { request } = reservation;
     const key = customerKey(request.ordererPhone);
-    const price = request.totalPrice;
+    // 카카오퀵 배송비는 매출이 아니라서 뺌 (2026-12-30 사용자 요청 A안)
+    const price = request.totalPrice - deliveryFeeOf(request);
     const source = bookingSourceOf(reservation);
 
     // 고객
@@ -195,7 +197,7 @@ export function buildCustomerStats(all: StoredReservation[]): CustomerStats {
 
   return {
     reservations: reservations.length,
-    revenue: reservations.reduce((sum, reservation) => sum + reservation.request.totalPrice, 0),
+    revenue: reservations.reduce((sum, reservation) => sum + reservation.request.totalPrice - deliveryFeeOf(reservation.request), 0),
     customers: customerList.length,
     repeatCustomers: customerList.filter((customer) => customer.orders >= 2).length,
     marketingAgreed: customerList.filter((customer) => customer.marketingAgreed).length,

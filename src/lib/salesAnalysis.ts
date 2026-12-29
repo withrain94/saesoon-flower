@@ -1,5 +1,6 @@
 import { bookingSourceOf } from "@/lib/customerStats";
 import { addDaysToKey, parseDateKey, toDateKey } from "@/lib/date";
+import { deliveryFeeOf } from "@/lib/deliveryQuote";
 import type { PosDay, PosSalesData } from "@/lib/posSales";
 import type { StoredReservation } from "@/types/reservation";
 
@@ -11,6 +12,8 @@ import type { StoredReservation } from "@/types/reservation";
  * - 사이트·매장 예약 중 **카드 결제(토스 온라인 결제 제외)** 는 매장이 페이히어 단말기로 결제하므로 포스 매출에 이미 들어 있다고 보고 뺌.
  * - 네이버 예약은 네이버에서 결제하므로 포스에 없음 → 더함 (손님이 실제로 낸 금액).
  * 예약 매출의 날짜 = 꽃 받는 날. 취소·입금 전(접수) 예약은 뺌.
+ * 카카오퀵 배송비(신청 때 함께 결제, request.deliveryQuote)는 퀵 회사에 그대로 내는 돈이라 **매출에서 빼고 따로** 모음
+ * (2026-12-30 사용자 요청 A안 — 세무 처리는 세무사 확인). 네이버 예약에는 퀵 배송비가 없음.
  */
 
 export type SourceId = "kiosk" | "counter" | "site" | "naver";
@@ -44,7 +47,34 @@ export function reservationSale(reservation: StoredReservation): { source: "site
     return { source: "naver", amount: request.naver?.paidAmount || request.totalPrice };
   }
   if (request.paymentMethod === "card" && !request.tossPayment) return "pos";
-  return { source: "site", amount: request.totalPrice };
+  return { source: "site", amount: request.totalPrice - deliveryFeeOf(request) };
+}
+
+/** 매출에서 빼고 따로 모은 카카오퀵 배송비 — 취소·입금 전은 뺌. 0이면 null */
+export function reservationDeliveryFee(reservation: StoredReservation): number | null {
+  if (reservation.status === "canceled" || reservation.status === "received") return null;
+  if (bookingSourceOf(reservation) === "naver") return null;
+  const fee = deliveryFeeOf(reservation.request);
+  return fee > 0 ? fee : null;
+}
+
+/** 배송비 모음 — 날짜(받는 날)별 금액 */
+export type DeliveryFeeBook = {
+  /** 날짜 → 배송비 합계·건수 */
+  days: Map<string, { amount: number; count: number }>;
+  /** 그중 매장 단말기(포스)로 결제한 카드 예약에 든 배송비 — 포스 매출에는 들어 있음 */
+  inPos: { count: number; amount: number };
+};
+
+/** from~to(포함) 배송비 합계 */
+export function sumDeliveryFees(book: DeliveryFeeBook, from: string, to: string) {
+  const out = { amount: 0, count: 0 };
+  for (const [date, day] of book.days) {
+    if (date < from || date > to) continue;
+    out.amount += day.amount;
+    out.count += day.count;
+  }
+  return out;
 }
 
 export type SalesBook = {
@@ -56,6 +86,8 @@ export type SalesBook = {
   posLast: string | null;
   /** 포스로 결제했다고 보고 뺀 카드 예약 (건수·금액) */
   cardInPos: { count: number; amount: number };
+  /** 매출에서 뺀 카카오퀵 배송비 (2026-12-30) */
+  deliveryFees: DeliveryFeeBook;
 };
 
 export function buildSalesBook(pos: PosSalesData, reservations: StoredReservation[]): SalesBook {
@@ -75,9 +107,21 @@ export function buildSalesBook(pos: PosSalesData, reservations: StoredReservatio
     sales.counter += counter;
   }
   const cardInPos = { count: 0, amount: 0 };
+  const deliveryFees: DeliveryFeeBook = { days: new Map(), inPos: { count: 0, amount: 0 } };
   for (const reservation of reservations) {
     const sale = reservationSale(reservation);
     if (!sale) continue;
+    const fee = reservationDeliveryFee(reservation);
+    if (fee) {
+      const day = deliveryFees.days.get(reservation.request.date) ?? { amount: 0, count: 0 };
+      day.amount += fee;
+      day.count += 1;
+      deliveryFees.days.set(reservation.request.date, day);
+      if (sale === "pos") {
+        deliveryFees.inPos.count += 1;
+        deliveryFees.inPos.amount += fee;
+      }
+    }
     if (sale === "pos") {
       cardInPos.count += 1;
       cardInPos.amount += reservation.request.totalPrice;
@@ -92,6 +136,7 @@ export function buildSalesBook(pos: PosSalesData, reservations: StoredReservatio
     posFirst: posDates[0] ?? null,
     posLast: posDates[posDates.length - 1] ?? null,
     cardInPos,
+    deliveryFees,
   };
 }
 

@@ -20,6 +20,7 @@ import {
   sameDayLastYear,
   sourceLabels,
   sourceOrder,
+  sumDeliveryFees,
   sumRange,
   totalOf,
   weekDaily,
@@ -134,6 +135,15 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   const partialMonth = addDaysToKey(end, 1).slice(5, 7) === end.slice(5, 7) ? Number(end.slice(5, 7)) - 1 : null;
   const previousYear = years[years.length - 2];
 
+  // 매출에서 뺀 카카오퀵 배송비 (2026-12-30 사용자 요청 A안) — 받는 날 기준
+  const feeRows = [
+    { label: `주간 (${range(safeWeek, weekEnd)})`, ...sumDeliveryFees(book.deliveryFees, safeWeek, weekEnd) },
+    { label: "이번 달", ...sumDeliveryFees(book.deliveryFees, `${end.slice(0, 7)}-01`, end) },
+    { label: "올해 누적", ...sumDeliveryFees(book.deliveryFees, `${end.slice(0, 4)}-01-01`, end) },
+    { label: "앞으로 받을 예약", ...sumDeliveryFees(book.deliveryFees, addDaysToKey(end, 1), "9999-12-31") },
+  ];
+  const feeAll = sumDeliveryFees(book.deliveryFees, "0000-01-01", "9999-12-31");
+
   // 대목 예측 — 고른 대목(없으면 가장 먼저 다가오는 대목)
   const peak = forecastPeak(book, resolvePeak(params, end), end);
   const peakBands = peak.base ? flowerPriceBands(pos, peak.base.from, peak.base.to) : [];
@@ -187,6 +197,36 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         <p className="text-[11.5px] text-sub">
           진행 중인 주·달·해는 같은 날짜까지만 비교해요(예: 이번 주가 수요일까지면 지난주도 수요일까지). 작년 같은 주 = 52주 전 같은 요일.
         </p>
+
+        <Card
+          title="🚚 카카오퀵 배송비 (매출에서 뺌)"
+          note="손님이 예약할 때 함께 결제한 퀵 배송비예요. 퀵 회사에 그대로 내는 돈이라 위 매출·아래 그래프·고객 분석에 넣지 않고 여기 따로 모아요. 받는 날 기준, 취소·입금 전 예약은 빼요."
+        >
+          {feeAll.count === 0 ? (
+            <p className="text-[13px] text-sub">아직 배송비를 함께 결제한 예약이 없어요.</p>
+          ) : (
+            <table className="w-full text-[12.5px]">
+              <tbody>
+                {feeRows.map((row) => (
+                  <tr key={row.label} className="border-b border-line last:border-0">
+                    <td className="py-1 text-body">{row.label}</td>
+                    <td className="py-1 text-right text-sub">{row.count}건</td>
+                    <td className="py-1 text-right font-bold text-ink">{won(row.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {book.deliveryFees.inPos.count > 0 && (
+            <p className="mt-2 text-[11.5px] font-semibold text-danger">
+              ⚠️ 매장 단말기(포스)로 카드 결제한 예약 {book.deliveryFees.inPos.count}건의 배송비 {won(book.deliveryFees.inPos.amount)}은 포스 매출 안에
+              들어 있어서 위 매출에서 빼지 못했어요.
+            </p>
+          )}
+          <p className="mt-2 text-[11.5px] text-sub">
+            세금 신고 때 이 돈을 매출로 볼지(대신 받은 돈으로 뺄 수 있는지)는 세무사님께 확인해 주세요. 토스 결제창에는 면세 금액으로 보내고 있어요.
+          </p>
+        </Card>
 
         <Card
           title={`주간 매출 · ${range(safeWeek, weekEnd)}`}

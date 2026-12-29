@@ -6,7 +6,11 @@ import {
   compareMonth,
   compareWeek,
   compareYear,
+  reservationDeliveryFee,
   reservationSale,
+  sumDeliveryFees,
+  sumRange,
+  totalOf,
   sameDayLastYear,
   weekStartOf,
   yearlyMonthly,
@@ -142,5 +146,25 @@ describe("통합 매출 분석", () => {
   it("작년 같은 날 (윤년)", () => {
     assert.equal(sameDayLastYear("2028-02-29"), "2027-02-28");
     assert.equal(weekStartOf("2026-12-13"), "2026-12-07");
+  });
+});
+
+describe("카카오퀵 배송비는 매출에서 빼고 따로 (2026-12-30 사용자 요청 A안)", () => {
+  const quote = (fee: number) => ({ deliveryQuote: { pickupTime: "13:00", fee, legs: [], estimated: false, sandbox: false, quotedAt: "" } });
+  it("사이트 예약 매출 = 합계 − 배송비, 배송비는 받는 날 기준으로 따로", () => {
+    const withFee = reservation("2026-12-10", 74100, quote(14100) as Partial<StoredReservation["request"]>);
+    assert.deepEqual(reservationSale(withFee), { source: "site", amount: 60000 });
+    assert.equal(reservationDeliveryFee(withFee), 14100);
+    assert.equal(reservationDeliveryFee(reservation("2026-12-10", 60000)), null);
+    assert.equal(reservationDeliveryFee({ ...withFee, status: "canceled" }), null);
+    assert.equal(reservationDeliveryFee({ ...withFee, status: "received" }), null);
+
+    const keyin = reservation("2026-12-11", 70000, { paymentMethod: "card", ...quote(10000) } as Partial<StoredReservation["request"]>);
+    const book = buildSalesBook(emptyPosSales, [withFee, keyin, reservation("2026-12-12", 50000)]);
+    assert.deepEqual(sumDeliveryFees(book.deliveryFees, "2026-12-01", "2026-12-31"), { amount: 24100, count: 2 });
+    assert.deepEqual(sumDeliveryFees(book.deliveryFees, "2026-12-11", "2026-12-31"), { amount: 10000, count: 1 });
+    // 매장 단말기 카드 결제 예약의 배송비는 포스 매출 안에 있어 따로 알림
+    assert.deepEqual(book.deliveryFees.inPos, { count: 1, amount: 10000 });
+    assert.equal(totalOf(sumRange(book, "2026-12-01", "2026-12-31")), 110000);
   });
 });
