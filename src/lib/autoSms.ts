@@ -498,7 +498,9 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
         },
       );
     }
-    if (orderer) {
+    // 기사님이 배송하면(수락) 기사님 배송 완료 사진 문자가 대신 나감 — 두 번 안 가게 (2026-12-30 사용자 요청)
+    const driverSends = request.courier?.answer === "accepted" || Boolean(request.courier?.deliveredSmsAt);
+    if (orderer && !driverSends) {
       plans.push({
         kind: "instituteOrdererDone",
         phoneNumber: orderer,
