@@ -790,7 +790,7 @@ export const en: Messages = {
       },
       card: {
         label: "Card",
-        description: "Card number by phone",
+        description: "Corporate card (by phone) · pay at shop",
         complete: "When the shop calls you, please tell us your card number and expiry date. Your reservation is complete once payment is made.",
       },
       paypal: {
@@ -996,7 +996,7 @@ export const en: Messages = {
   toss: {
     testNotice: "🧪 This is a Toss Payments review test checkout. No real payment is made and the shop will not process this reservation.",
     bankDescription: "Your own account · auto-confirmed",
-    cardDescription: "Personal card now · corporate card",
+    cardDescription: "Personal card now · corporate card · pay at shop",
     bankGuide: [
       "When you tap [Reserve], a deposit account just for this reservation is created.",
       "Your transfer to that account is confirmed automatically. The sender name doesn't need to match.",
@@ -1006,6 +1006,13 @@ export const en: Messages = {
     cardKinds: {
       online: { label: "Personal card", description: "The card payment window opens when you tap [Reserve]" },
       keyin: { label: "Corporate card (manual entry)", description: "We'll call you — please tell us the card number and expiry date" },
+      store: { label: "Pay at the shop", description: "Come to the shop after booking and pay at the card terminal" },
+    },
+    storePay: {
+      title: "Please pay at the shop",
+      rule: "Please pay within 24 hours of booking (or at least 3 hours before pickup/delivery if sooner). Unpaid reservations are canceled automatically.",
+      where: (address) => `Saesoon shop: ${address} (open 24h unmanned; staff Mon–Fri 9am–5pm)`,
+      deadline: (deadline) => `⏰ Please pay at the shop by ${deadline}. Reservations not paid by then are canceled automatically.`,
     },
     payNow: "Pay by card",
     payNowBank: "Get deposit account",

@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { inputClassName } from "@/components/ui/Field";
 import {
-  cardKinds,
+  availableCardKinds,
   cardPayerTypes,
   cashReceiptOptions,
   paymentMethodOptions,
 } from "@/data/reservationOptions";
+import { businessInfo } from "@/data/shop";
 import { DEFAULT_LOCALE } from "@/i18n";
 import { useLocale, useT } from "@/hooks/useLocale";
 import { getPaypalAmount, getPaypalFee, PAYPAL_FEE_PERCENT } from "@/lib/payment";
@@ -35,7 +36,9 @@ export default function PaymentMethodField({
   const t = useT();
   const locale = useLocale();
   const [method, setMethod] = useState<PaymentMethod>(paymentMethodOptions[0].value);
-  const [cardKind, setCardKind] = useState<CardKind>(cardKinds[0]);
+  const kinds = availableCardKinds(tossEnabled);
+  const [pickedCardKind, setCardKind] = useState<CardKind>(kinds[0]);
+  const cardKind = kinds.includes(pickedCardKind) ? pickedCardKind : kinds[0];
   const description = (value: PaymentMethod) =>
     tossEnabled && value === "bank"
       ? t.toss.bankDescription
@@ -106,12 +109,15 @@ export default function PaymentMethodField({
           </>
         )}
 
-        {method === "card" && tossEnabled && <CardKindField value={cardKind} onChange={setCardKind} />}
-        {method === "card" && (!tossEnabled || cardKind === "keyin") && (
+        {method === "card" && <CardKindField kinds={kinds} value={cardKind} onChange={setCardKind} />}
+        {method === "card" && cardKind === "keyin" && (
           <>
             <GuideList lines={t.payment.cardGuide} />
             <CardPayerField />
           </>
+        )}
+        {method === "card" && cardKind === "store" && (
+          <GuideList lines={[t.toss.storePay.where(businessInfo.address), t.toss.storePay.rule]} />
         )}
 
         {method === "paypal" && <PaypalField totalPrice={totalPrice} />}
@@ -148,14 +154,14 @@ function GuideList({ lines }: { lines: readonly string[] }) {
 }
 
 /** 카드 종류 — 개인카드(결제창 바로 결제) / 법인카드(매장이 연락해 키인 결제) */
-function CardKindField({ value, onChange }: { value: CardKind; onChange: (value: CardKind) => void }) {
+function CardKindField({ kinds, value, onChange }: { kinds: CardKind[]; value: CardKind; onChange: (value: CardKind) => void }) {
   const t = useT();
 
   return (
     <div className="rounded-xl bg-white px-4 py-3">
       <p className="text-[14px] font-bold text-ink">{t.toss.cardKindTitle}</p>
       <div role="radiogroup" aria-label={t.toss.cardKindTitle} className="mt-2 grid gap-1.5">
-        {cardKinds.map((kind) => {
+        {kinds.map((kind) => {
           const active = kind === value;
           return (
             <label

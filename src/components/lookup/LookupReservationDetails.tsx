@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import BankAccountCard from "@/components/reservation/BankAccountCard";
+import StorePayCard from "@/components/reservation/StorePayCard";
 import DocumentsPanel from "@/components/reservation/DocumentsPanel";
 import TossPaymentCard from "@/components/reservation/TossPaymentCard";
 import { getAddOnIcon, type ChocolateId } from "@/data/chocolates";
@@ -167,7 +168,12 @@ export default function LookupReservationDetails({
               : t.complete.cashReceipt(t.payment.cashReceiptOptions[request.cashReceiptType], request.cashReceiptNumber)}
           </p>
         )}
-        {request.paymentMethod === "card" && !request.tossPayment && (
+        {request.paymentMethod === "card" && request.cardKind === "store" && status === "received" && !cancelRequestedAt && (
+          <div className="mt-2 rounded-xl bg-panel p-2">
+            <StorePayCard deadline={reservation.paymentDeadline} />
+          </div>
+        )}
+        {request.paymentMethod === "card" && !request.tossPayment && request.cardKind !== "store" && (
           <p className="mt-1 text-[13px] text-body">
             {t.complete.cardPayer(request.cardPayer === "other" ? request.cardPayerContact : t.complete.cardPayerSame)}
           </p>

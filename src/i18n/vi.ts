@@ -781,7 +781,7 @@ export const vi: Messages = {
       },
       card: {
         label: "Thẻ",
-        description: "Báo số thẻ qua điện thoại",
+        description: "Thẻ công ty (qua điện thoại) · trả tại cửa hàng",
         complete: "Khi tiệm gọi điện, vui lòng cho biết số thẻ và ngày hết hạn. Đơn đặt hoàn tất sau khi thanh toán.",
       },
       paypal: {
@@ -987,7 +987,7 @@ export const vi: Messages = {
   toss: {
     testNotice: "🧪 Đây là trang thanh toán thử để Toss Payments xét duyệt. Không trừ tiền thật và cửa hàng sẽ không xử lý đặt hoa này.",
     bankDescription: "Tài khoản riêng · tự xác nhận",
-    cardDescription: "Thẻ cá nhân trả ngay · thẻ công ty",
+    cardDescription: "Thẻ cá nhân trả ngay · thẻ công ty · trả tại cửa hàng",
     bankGuide: [
       "Khi bấm [Đặt], một tài khoản nhận tiền dành riêng cho lượt đặt này sẽ được tạo.",
       "Chuyển khoản vào tài khoản đó sẽ được xác nhận tự động. Tên người chuyển khác cũng không sao.",
@@ -997,6 +997,13 @@ export const vi: Messages = {
     cardKinds: {
       online: { label: "Thẻ cá nhân", description: "Cửa sổ thanh toán thẻ mở ngay khi bấm [Đặt]" },
       keyin: { label: "Thẻ công ty (nhập tay)", description: "Cửa hàng sẽ liên hệ — vui lòng cho biết số thẻ và ngày hết hạn" },
+      store: { label: "Thanh toán tại cửa hàng", description: "Sau khi đặt, vui lòng đến cửa hàng thanh toán bằng máy quẹt thẻ" },
+    },
+    storePay: {
+      title: "Vui lòng thanh toán tại cửa hàng",
+      rule: "Vui lòng thanh toán trong 24 giờ sau khi đặt (nếu gần giờ nhận thì trước giờ nhận 3 tiếng). Quá hạn, đặt hoa sẽ tự động bị hủy.",
+      where: (address) => `Cửa hàng Saesoon: ${address} (mở 24h không người; nhân viên T2–T6 9–17h)`,
+      deadline: (deadline) => `⏰ Vui lòng thanh toán tại cửa hàng trước ${deadline}. Quá hạn, đặt hoa sẽ tự động bị hủy.`,
     },
     payNow: "Thanh toán bằng thẻ",
     payNowBank: "Nhận tài khoản chuyển khoản",

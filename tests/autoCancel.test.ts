@@ -254,3 +254,21 @@ describe("중복 접수 — 같은 예약자·같은 날 입금된 예약이 있
     assert.equal(skipsForDuplicate({ ...auto, adminMemo: "" }, { kind: "canceled" }), false);
   });
 });
+
+describe("매장 결제 (2026-12-30 사용자 요청) — 계좌이체처럼 기한 지나면 자동 취소", () => {
+  const base = { date: "2027-01-09", time: "14:00", createdAt: "2027-01-07T14:00:00+09:00" };
+  const store = reservation({ ...base, paymentMethod: "card", extra: { cardKind: "store" } });
+  it("자동 취소 대상 (키인은 아님)", () => {
+    assert.equal(isAutoCancelTarget(store), true);
+    assert.equal(isAutoCancelTarget(reservation({ ...base, paymentMethod: "card", extra: { cardKind: "keyin" } })), false);
+    assert.equal(deadlineOf(store), deadlineOf(reservation(base)));
+  });
+  it("결제 요청 문자는 매장 주소 + '결제', 자동 취소 문자도 '결제 기한'", () => {
+    const sms = getDueAutoSms(store, new Date("2027-01-07T15:10:00+09:00")).find((item) => item.kind === "paymentRequest")!;
+    assert.match(sms.text, /결제가 아직 확인되지 않았어요/);
+    assert.match(sms.text, /매장에 오셔서 카드 단말기로 결제해 주세요/);
+    assert.doesNotMatch(sms.text, /입금 계좌/);
+    const canceled = { ...store, status: "canceled" as const, adminMemo: autoCancelMemoLine(store), updatedAt: "2027-01-08T14:00:00+09:00" };
+    assert.match(getDueAutoSms(canceled, new Date("2027-01-08T14:05:00+09:00"))[0].text, /결제 기한\(.+\)까지 결제가 확인되지 않아/);
+  });
+});

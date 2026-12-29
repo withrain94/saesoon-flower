@@ -242,3 +242,23 @@ describe("서버에서 다시 검사 (lib/reservationValidation)", () => {
     assert.equal(buildBusinessDocument("quote", { ...base, documentItemNames: [""] }).rows[0].name, defaults[0]);
   });
 });
+
+describe("카드 종류 — 매장 결제 (2026-12-30 사용자 요청)", () => {
+  const kindOf = (cardKind: string, tossEnabled: boolean) => {
+    const result = validateReservationRequest(
+      { ...request({ paymentMethod: "card" }), cardKind },
+      now,
+      submittedAt,
+      { tossEnabled },
+    );
+    assert.equal(result.ok, true);
+    return result.ok ? [result.request.cardKind, result.request.tossPayment] : null;
+  };
+  it("온라인 결제를 켜든 안 켜든 매장 결제를 고를 수 있고, 온라인 결제가 아님", () => {
+    assert.deepEqual(kindOf("store", true), ["store", false]);
+    assert.deepEqual(kindOf("store", false), ["store", false]);
+    assert.deepEqual(kindOf("online", true), ["online", true]);
+    // 온라인 결제가 꺼져 있으면 개인카드는 못 골라 키인으로
+    assert.deepEqual(kindOf("online", false), ["keyin", false]);
+  });
+});

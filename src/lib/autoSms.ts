@@ -7,6 +7,7 @@ import { formatDeadline, isAutoCancelTarget, paymentDeadline, paymentReminderWin
 import { isSamePhone } from "@/lib/customerLookup";
 import { addDaysToKey } from "@/lib/date";
 import { completionPhotoPageUrl, toSmsPhoneNumber, withBouquetCare } from "@/lib/ordererSms";
+import { isStorePayment } from "@/lib/payment";
 import { reviewRequestSmsText, reviewSmsWindow, wantsReviewSms } from "@/lib/review";
 import { getSlotHour, isPublicHoliday, toNowInTimeZone } from "@/lib/time";
 import type { ReservationStatus, StoredReservation } from "@/types/reservation";
@@ -318,6 +319,14 @@ export function unpaidGuide(reservation: Pick<StoredReservation, "request"> & Pa
   const { request } = reservation;
   const amount = `금액: ${request.totalPrice.toLocaleString("ko-KR")}원`;
   const ask = `문의: ${businessInfo.phone}`;
+  // 매장 결제 — 매장에 와서 단말기로 (2026-12-30 사용자 요청)
+  if (isStorePayment(request)) {
+    return {
+      verb: "결제",
+      lines: `매장에 오셔서 카드 단말기로 결제해 주세요.\n매장: ${businessInfo.address} (24시간, 직원 있는 시간 월~금 9~17시)\n${amount}`,
+      tail: `이미 결제하셨다면 ${businessInfo.phone}으로 알려 주세요.`,
+    };
+  }
   if (request.tossPayment) {
     const account = reservation.payment?.status === "WAITING_FOR_DEPOSIT" ? reservation.payment.virtualAccount : null;
     if (account) {
@@ -405,7 +414,7 @@ export function planAutoSms(reservation: AutoSmsReservation): Planned[] {
               request.time,
               reservation.id.slice(0, 8).toUpperCase(),
               formatDeadline(paymentDeadline(reservation)),
-              request.tossPayment && request.paymentMethod !== "bank" ? "결제" : "입금",
+              (request.tossPayment || isStorePayment(request)) && request.paymentMethod !== "bank" ? "결제" : "입금",
             )
           : autoSmsText.canceled(
               request.ordererName,

@@ -34,8 +34,9 @@ export type CashReceiptType = "none" | "income" | "expense" | "taxInvoice";
 /**
  * 카드 종류 — online: 개인카드, 신청 직후 토스페이먼츠 결제창에서 바로 결제 /
  * keyin: 법인카드 등, 매장이 연락해 카드번호를 받아 키인 결제 (온라인 결제를 안 켰으면 카드는 모두 keyin)
+ * store: 매장 결제 — 손님이 예약 후 매장에 와서 단말기로 결제 (2026-12-30 사용자 요청, 기한 지나면 자동 취소)
  */
-export type CardKind = "online" | "keyin";
+export type CardKind = "online" | "keyin" | "store";
 
 /** 카드 결제하실 분 — 예약자와 동일 / 다름(연락처 직접 입력). 키인 카드 결제일 때만 */
 export type CardPayerType = "same" | "other";

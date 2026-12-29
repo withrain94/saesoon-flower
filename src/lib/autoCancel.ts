@@ -1,4 +1,5 @@
 import { addDaysToKey } from "@/lib/date";
+import { isStorePayment } from "@/lib/payment";
 import { getSlotHour, toNowInTimeZone } from "@/lib/time";
 import type { StoredReservation } from "@/types/reservation";
 
@@ -48,7 +49,8 @@ export function isAutoCancelTarget(reservation: AutoCancelReservation) {
   const { request } = reservation;
   return (
     reservation.status === "received" &&
-    (request.paymentMethod === "bank" || request.tossPayment) &&
+    // 매장 결제(손님이 매장에 와서 단말기로)도 같은 기한 (2026-12-30 사용자 요청)
+    (request.paymentMethod === "bank" || request.tossPayment || isStorePayment(request)) &&
     // 토스 결제는 됐는데 금액이 달라 접수에 머문 예약은 매장이 확인 (자동 취소 안 함)
     reservation.payment?.status !== "DONE" &&
     !request.naver &&

@@ -164,6 +164,7 @@ export function describePayment(request: ReservationRequest) {
         : `${label} · 현금영수증 ${payment.cashReceiptOptions[request.cashReceiptType]} ${request.cashReceiptNumber}`;
     case "card":
       if (request.tossPayment) return `${label} · 개인카드 온라인 결제`;
+      if (request.cardKind === "store") return `${label} · 매장 결제(손님이 매장에 와서 단말기)`;
       return request.cardPayer === "other"
         ? `${label} · 키인(전화) · 결제하실 분 ${request.cardPayerContact}`
         : `${label} · 키인(전화)`;

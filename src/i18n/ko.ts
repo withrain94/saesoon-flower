@@ -830,7 +830,7 @@ export const ko = {
       },
       card: {
         label: "카드 결제",
-        description: "전화로 카드번호 전달",
+        description: "법인카드(전화로 카드번호) · 매장 결제",
         complete: "매장에서 연락드리면 카드번호와 유효기간을 알려주세요. 결제가 되어야 예약이 완료됩니다.",
       },
       paypal: {
@@ -1045,7 +1045,7 @@ export const ko = {
   toss: {
     testNotice: "🧪 토스페이먼츠 심사용 시험 결제 화면이에요. 실제로 돈이 나가지 않고, 예약도 매장에서 처리하지 않아요.",
     bankDescription: "전용 계좌 · 자동 확인",
-    cardDescription: "개인카드 바로 결제 · 법인카드",
+    cardDescription: "개인카드 바로 결제 · 법인카드 · 매장 결제",
     bankGuide: [
       "[예약하기]를 누르면 이 예약만을 위한 입금 계좌가 만들어져요.",
       "그 계좌로 입금하시면 자동으로 확인돼요. 입금자명은 달라도 괜찮아요.",
@@ -1055,6 +1055,14 @@ export const ko = {
     cardKinds: {
       online: { label: "개인카드", description: "[예약하기]를 누르면 카드 결제창이 바로 열려요" },
       keyin: { label: "법인카드 (키인 결제)", description: "매장에서 연락드리면 카드번호·유효기간을 알려주세요" },
+      store: { label: "매장 결제", description: "예약 후 매장에 오셔서 카드 단말기로 결제해 주세요" },
+    },
+    /** 매장 결제 (2026-12-30 사용자 요청) — 완료·조회 화면 안내 */
+    storePay: {
+      title: "매장에 오셔서 결제해 주세요",
+      rule: "접수 후 24시간 안에 결제해 주세요(받는 시간이 가까우면 받는 시간 3시간 전까지). 기한이 지나면 예약이 자동 취소돼요.",
+      where: (address: string) => `새순 매장: ${address} (24시간 무인, 직원 있는 시간 월~금 9~17시)`,
+      deadline: (deadline: string) => `⏰ ${deadline}까지 매장에서 결제해 주세요. 기한이 지나면 예약이 자동 취소돼요.`,
     },
     payNow: "카드 결제하기",
     payNowBank: "입금 계좌 받기",

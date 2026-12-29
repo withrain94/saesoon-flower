@@ -782,7 +782,7 @@ export const ja: Messages = {
       },
       card: {
         label: "カード決済",
-        description: "電話でカード番号を伝える",
+        description: "法人カード（電話）・店頭決済",
         complete: "お店からご連絡した際に、カード番号と有効期限をお伝えください。決済をもって予約完了となります。",
       },
       paypal: {
@@ -988,7 +988,7 @@ export const ja: Messages = {
   toss: {
     testNotice: "🧪 トスペイメンツ審査用のテスト決済画面です。実際には決済されず、店舗でも予約として扱いません。",
     bankDescription: "専用口座・自動確認",
-    cardDescription: "個人カードは即時決済・法人カード",
+    cardDescription: "個人カードは即時決済・法人カード・店頭決済",
     bankGuide: [
       "［予約する］を押すと、このご予約専用の入金口座が作られます。",
       "その口座にお振込みいただくと自動で確認されます。振込名義が違っても大丈夫です。",
@@ -998,6 +998,13 @@ export const ja: Messages = {
     cardKinds: {
       online: { label: "個人カード", description: "［予約する］を押すとカード決済画面がすぐに開きます" },
       keyin: { label: "法人カード（手入力決済）", description: "店からご連絡しますので、カード番号と有効期限をお知らせください" },
+      store: { label: "店頭決済", description: "ご予約後、お店に来てカード端末でお支払いください" },
+    },
+    storePay: {
+      title: "お店でお支払いください",
+      rule: "受付から24時間以内にお支払いください（受け取りが近い場合は受け取り3時間前まで）。期限を過ぎると予約は自動キャンセルされます。",
+      where: (address) => `セスン店舗：${address}（24時間無人、スタッフ在店 月〜金 9〜17時）`,
+      deadline: (deadline) => `⏰ ${deadline}までにお店でお支払いください。期限を過ぎると予約は自動的にキャンセルされます。`,
     },
     payNow: "カードで支払う",
     payNowBank: "入金口座を受け取る",

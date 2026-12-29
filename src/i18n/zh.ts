@@ -742,7 +742,7 @@ export const zh: Messages = {
       },
       card: {
         label: "刷卡付款",
-        description: "电话告知卡号",
+        description: "公司卡（电话告知）·到店付款",
         complete: "店家联系您时，请告知卡号和有效期。付款完成后预约才算完成。",
       },
       paypal: {
@@ -948,7 +948,7 @@ export const zh: Messages = {
   toss: {
     testNotice: "🧪 这是 Toss Payments 审核用的测试支付页面。不会实际扣款，花店也不会处理此预约。",
     bankDescription: "专属账户·自动确认",
-    cardDescription: "个人卡即时支付·公司卡",
+    cardDescription: "个人卡即时支付·公司卡·到店付款",
     bankGuide: [
       "点击【预约】后，会生成一个仅用于本次预约的收款账户。",
       "转账到该账户后会自动确认。汇款人姓名不同也没关系。",
@@ -958,6 +958,13 @@ export const zh: Messages = {
     cardKinds: {
       online: { label: "个人卡", description: "点击【预约】后会立即打开刷卡支付页面" },
       keyin: { label: "公司卡（手动输入支付）", description: "店铺联系您时，请告知卡号和有效期" },
+      store: { label: "到店付款", description: "预约后请到店里用刷卡机付款" },
+    },
+    storePay: {
+      title: "请到店付款",
+      rule: "请在预约后24小时内付款（如收花时间较近，请在收花3小时前付款）。超过期限预约将自动取消。",
+      where: (address) => `新芽花店：${address}（24小时无人值守，店员在店时间 周一至周五 9~17点）`,
+      deadline: (deadline) => `⏰ 请在${deadline}前到店付款。超过期限预约将自动取消。`,
     },
     payNow: "刷卡支付",
     payNowBank: "领取收款账户",

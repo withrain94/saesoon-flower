@@ -2,7 +2,7 @@ import { getChocolate, MAX_CHOCOLATE_QUANTITY } from "@/data/chocolates";
 import { getEventOn } from "@/data/events";
 import { allProducts, getCategory } from "@/data/products";
 import {
-  cardKinds,
+  availableCardKinds,
   BUSINESS_NUMBER_PATTERN,
   cardPayerTypes,
   cashReceiptOptions,
@@ -211,9 +211,9 @@ export function validateReservationRequest(
   // 결제
   const paymentMethods = paymentMethodOptions.map((option) => option.value);
   const paymentMethod = oneOf(raw.paymentMethod, paymentMethods, paymentMethods[0]);
-  // 카드 종류 — 온라인 결제를 안 켰으면 카드는 모두 전화(키인) 결제
-  const cardKind =
-    paymentMethod === "card" && options.tossEnabled ? oneOf(raw.cardKind, cardKinds, cardKinds[0]) : "keyin";
+  // 카드 종류 — 온라인 결제를 안 켰으면 전화(키인) 또는 매장 결제
+  const allowedCardKinds = availableCardKinds(options.tossEnabled);
+  const cardKind = paymentMethod === "card" ? oneOf(raw.cardKind, allowedCardKinds, allowedCardKinds[0]) : "keyin";
   const tossPayment = options.tossEnabled && (paymentMethod === "bank" || (paymentMethod === "card" && cardKind === "online"));
   const cashReceiptTypes = cashReceiptOptions.map((option) => option.value);
   const cashReceiptType =

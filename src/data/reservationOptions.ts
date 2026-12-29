@@ -81,7 +81,12 @@ export const paymentMethodOptions: { value: PaymentMethod; label: string }[] = [
 export const PAYPAL_FEE_RATE = 0.1;
 
 /** 카드 종류 (온라인 결제를 켰을 때만 고름) — 첫 번째가 기본값: 개인카드 바로 결제 / 법인카드 키인 결제 */
-export const cardKinds: CardKind[] = ["online", "keyin"];
+export const cardKinds: CardKind[] = ["online", "keyin", "store"];
+
+/** 고를 수 있는 카드 종류 — 온라인 결제를 안 켰으면 개인카드(결제창) 빼고 (매장 결제는 2026-12-30 사용자 요청) */
+export function availableCardKinds(tossEnabled: boolean): CardKind[] {
+  return tossEnabled ? cardKinds : cardKinds.filter((kind) => kind !== "online");
+}
 
 /**
  * 계좌이체(예약마다 전용 입금 계좌) 입금 기한 최대 시간 — 기한은 매장 입금 기한(lib/autoCancel)에 맞춤(lib/tossPayment), 최소 1시간.

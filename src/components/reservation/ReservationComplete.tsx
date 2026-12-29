@@ -13,6 +13,7 @@ import {
   type ResolvedUnit,
 } from "@/lib/units";
 import BankAccountCard from "./BankAccountCard";
+import StorePayCard from "./StorePayCard";
 import DocumentsPanel from "./DocumentsPanel";
 import OrderSummary from "./OrderSummary";
 import ShareReservationButtons from "./ShareReservationButtons";
@@ -53,7 +54,7 @@ export default function ReservationComplete({
       <section className="mt-4 space-y-2 rounded-2xl border-2 border-brand bg-white p-3 text-left">
         <p className="px-1 text-[15px] font-extrabold text-ink">👉 {t.complete.nextTitle}</p>
         <p className="px-1 text-[13px] font-bold text-brand-dark">{t.complete.paymentMethod(payment.label)}</p>
-        {!reservation.tossPayment && <p className="px-1 text-[14px] text-body">{payment.complete}</p>}
+        {!reservation.tossPayment && reservation.cardKind !== "store" && <p className="px-1 text-[14px] text-body">{payment.complete}</p>}
         {reservation.tossPayment && (
           <TossPaymentCard
             reservationId={submitted.id}
@@ -78,7 +79,10 @@ export default function ReservationComplete({
             )}
           </>
         )}
-        {reservation.paymentMethod === "card" && !reservation.tossPayment && (
+        {reservation.paymentMethod === "card" && reservation.cardKind === "store" && (
+          <StorePayCard deadline={submitted.paymentDeadline} />
+        )}
+        {reservation.paymentMethod === "card" && !reservation.tossPayment && reservation.cardKind !== "store" && (
           <p className="px-1 text-[13px] text-body">
             {t.complete.cardPayer(
               reservation.cardPayer === "other" ? reservation.cardPayerContact : t.complete.cardPayerSame,
