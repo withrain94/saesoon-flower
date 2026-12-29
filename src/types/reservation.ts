@@ -276,8 +276,10 @@ export type CourierRecord = {
   /** 기사님 답 (기사님 화면에서 수락·거절, 2026-12-29 사용자 요청) — 없으면 아직 답 전. 수락해야 최종 결정 */
   answer?: "accepted" | "declined";
   answeredAt?: string;
-  /** 기사님께 새 요청 문자를 보낸 시각 — 없으면 못 보냄(번호 없음·폰 오류) */
+  /** 예전 문자 요청 접수 기록 — 매장 폰 발송 여부는 이 값으로 확인할 수 없음 */
   notifiedAt?: string;
+  /** 기사님께 요청 문자를 매장 폰에서 실제로 보낸 것이 확인된 시각 */
+  smsSentAt?: string;
 };
 
 /** 배송비 확인 기록 */
