@@ -2,8 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdminHeader from "@/components/admin/AdminHeader";
 import ReservationDetail from "@/components/admin/ReservationDetail";
+import { canSendDriverReadySms } from "@/lib/driverJobs";
 import { isReservationId, requireAdmin } from "@/server/auth";
 import { listCompletionPhotos, listDriverPhotos, MAX_COMPLETION_PHOTOS } from "@/server/completionPhotos";
+import { getDriverReadySmsStatus } from "@/server/driverNotify";
 import { getSmsGateEnv } from "@/server/env";
 import { findInvoiceEmailByBusinessNumber, getReservation } from "@/server/reservations";
 
@@ -24,6 +26,10 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
   ]);
   if (reservation === null) notFound();
   const completionPhotos = reservation ? photos : [];
+  const courier = reservation?.request.courier;
+  const driverReadySms = reservation && courier && canSendDriverReadySms(reservation.status, reservation.request)
+    ? await getDriverReadySmsStatus(id, courier.requestedAt).catch(() => null)
+    : null;
   // 기업 후불 계산서 이메일 — 같은 사업자번호로 예전에 적어 둔 값 (2026-12-04 사용자 요청)
   const suggestedInvoiceEmail =
     reservation && !reservation.request.postpaid?.invoiceEmail && reservation.request.documentBusinessNumber
@@ -44,6 +50,7 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
             maxCompletionPhotos={MAX_COMPLETION_PHOTOS}
             driverPhotos={reservation.request.courier ? driverPhotos : []}
             smsConfigured={getSmsGateEnv() !== null}
+            driverReadySms={driverReadySms}
             suggestedInvoiceEmail={suggestedInvoiceEmail}
           />
         ) : (

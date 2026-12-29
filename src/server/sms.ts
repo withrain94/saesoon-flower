@@ -22,7 +22,7 @@ export type SmsResult =
   | { state: "sent"; id?: string }
   /** 폰에 전달은 됐거나 기다리는 중 — 곧 나갈 수도 있음 */
   | { state: "pending"; id?: string }
-  | { state: "failed"; error: string }
+  | { state: "failed"; error: string; uncertain?: boolean }
   /** 설정(SMS_GATE_…)이 없음 */
   | { state: "notConfigured" };
 
@@ -89,7 +89,7 @@ export async function sendSms({
     if (!response.ok) return { state: "failed", error: `문자 요청이 거절됐어요. (${response.status})` };
     created = (await response.json()) as GatewayMessage;
   } catch {
-    return { state: "failed", error: "문자 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." };
+    return { state: "failed", error: "문자 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.", uncertain: true };
   }
 
   const immediate = toResult(created);
@@ -110,6 +110,20 @@ export async function sendSms({
     }
   }
   return { state: "pending", id: created.id };
+}
+
+/** 저장해 둔 요청의 현재 상태만 조회 (새 문자를 보내지 않음). */
+export async function getSmsMessageStatus(id: string): Promise<SmsResult | null> {
+  const env = getSmsGateEnv();
+  if (!env) return null;
+  try {
+    const headers = { Authorization: authHeader(env.username, env.password) };
+    const response = await fetch(`${API}/${encodeURIComponent(id)}`, { headers, cache: "no-store" });
+    if (!response.ok) return null;
+    return toResult((await response.json()) as GatewayMessage) ?? { state: "pending", id };
+  } catch {
+    return null;
+  }
 }
 
 /**

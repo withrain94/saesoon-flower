@@ -2,7 +2,7 @@ import { describeChocolates, describeDeliveryAddress, describeDeliveryMessage, f
 import { phoneDigits } from "@/lib/customerLookup";
 import { formatReceiptNumber } from "@/lib/format";
 import { getSavedItemKindName } from "@/lib/selection";
-import type { CourierRecord, StoredReservation } from "@/types/reservation";
+import type { CourierRecord, ReservationStatus, StoredReservation } from "@/types/reservation";
 
 /**
  * 기사님 화면(/driver, 2026-12-29 사용자 요청) — "기사님께 부탁"한 배송만, **가격 없이**
@@ -28,6 +28,13 @@ export type CourierAnswer = "waiting" | "accepted" | "declined";
 export function courierAnswer(courier: CourierRecord | undefined): CourierAnswer {
   return courier?.answer ?? "waiting";
 }
+
+/** 제작 완료 문자는 배송을 수락한 기사님에게만 보냄. */
+export function canSendDriverReadySms(status: ReservationStatus, request: Pick<StoredReservation["request"], "receiveMethod" | "courier">) {
+  return status === "made" && request.receiveMethod === "delivery" && courierAnswer(request.courier) === "accepted";
+}
+
+export type DriverReadySmsStatus = { state: "sending" | "sent" | "failed"; updatedAt: string };
 
 export type DriverJob = {
   id: string;
@@ -130,4 +137,15 @@ export function buildDriverRequestSms(job: DriverJob, driverUrl: string) {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** 제작 완료 알림: 기사님이 맡은 배송을 구분할 수 있게, 가격·손님 연락처는 제외. */
+export function buildDriverReadySms(job: DriverJob, driverUrl: string) {
+  const places = [...new Set(job.stops.map((stop) => stop.address).filter(Boolean))];
+  return [
+    "[새순꽃집] 기사님, 맡으신 배송 건 제작이 끝났어요. 매장에서 픽업하실 수 있어요.",
+    `배송: ${job.dateLabel} ${job.until} · ${job.receipt}`,
+    places.length ? `배송지: ${places.join(" / ")}` : "",
+    `배송 상세: ${driverUrl}`,
+  ].filter(Boolean).join("\n");
 }
