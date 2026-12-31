@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { specialEvents } from "@/data/events";
-import { noSameDayDates } from "@/data/reservationOptions";
+import { closedDates, noSameDayDates } from "@/data/reservationOptions";
 import { addDaysToKey } from "@/lib/date";
 import { isSlotBookable, toNowInTimeZone } from "@/lib/time";
 
@@ -14,10 +14,10 @@ describe("예약 가능한 시간 (lib/time)", () => {
     assert.equal(isSlotBookable("15:00", "2026-11-10", at("2026-11-10T12:01")), false);
   });
 
-  it("당일 예약 불가 날짜(noSameDayDates)만 당일에 막힘, 전날엔 가능 (2026-12-23 사용자 요청)", () => {
+  it("당일 예약 불가 날짜는 당일에 막힘, 전체 마감이 아니면 전날엔 가능 (2026-12-23 사용자 요청)", () => {
     for (const dateKey of noSameDayDates) {
       assert.equal(isSlotBookable("19:00", dateKey, at(`${dateKey}T09:30`)), false, dateKey);
-      assert.equal(isSlotBookable("19:00", dateKey, at(`${addDaysToKey(dateKey, -1)}T16:00`)), true, dateKey);
+      assert.equal(isSlotBookable("19:00", dateKey, at(`${addDaysToKey(dateKey, -1)}T16:00`)), !closedDates.includes(dateKey), dateKey);
     }
     assert.ok(noSameDayDates.includes("2026-12-30") && noSameDayDates.includes("2027-01-07"));
     // 목록에 없는 날은 당일도 3시간 전까지 가능 (예전 기간 12/24~2/20 풀림)

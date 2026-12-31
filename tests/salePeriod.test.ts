@@ -4,7 +4,8 @@ import { allProducts, getCategory, shownCategories } from "@/data/products";
 import { getSaleEndedText, getSalePeriodNoticeText, isSaleEnded } from "@/lib/salePeriod";
 import { getMinPriceConflict, getSalePeriodConflict, getSelectionIssue } from "@/lib/selection";
 import { validateReservationRequest } from "@/lib/reservationValidation";
-import { toNowInTimeZone } from "@/lib/time";
+import { hasBookableSlot, toNowInTimeZone } from "@/lib/time";
+import { ko } from "@/i18n/ko";
 import type { ReservationRequest, Selection } from "@/types/reservation";
 
 const mini = allProducts.find((product) => product.id === "xmastree-poinsettia-mini")!;
@@ -121,5 +122,50 @@ describe("크리스마스 식물트리 기간 한정 (lib/salePeriod)", () => {
     const result = validateReservationRequest(request(mini, "2026-12-24"), now, submittedAt);
     assert.equal(result.ok, false);
     if (!result.ok) assert.match(result.message, /품절/);
+  });
+});
+
+describe("12/31 전체 마감과 호접난 받는 날짜 제한", () => {
+  const orchid = allProducts.find((product) => product.id === "orchid-120000")!;
+  const bouquet = allProducts.find((product) => product.id === "bouquet-60000")!;
+  const orderedAt = new Date("2026-12-30T10:00+09:00");
+  const orderedNow = toNowInTimeZone(orderedAt);
+  const validate = (product: typeof orchid, date: string) =>
+    validateReservationRequest(request(product, date), orderedNow, orderedAt);
+
+  it("12/31은 사전 주문도 모든 상품·시간대를 마감하고 1/1은 일반 상품 그대로", () => {
+    for (const product of [orchid, bouquet]) {
+      const result = validate(product, "2026-12-31");
+      assert.deepEqual(result, { ok: false, message: ko.validation.scheduleClosed });
+    }
+    assert.equal(hasBookableSlot("2026-12-31", orderedNow, "any"), false);
+    assert.equal(hasBookableSlot("2027-01-01", orderedNow, "any"), true);
+    assert.equal(validate(bouquet, "2027-01-01").ok, true);
+  });
+
+  it("호접난은 1/10(포함)까지 막고 1/11부터 평소 규칙으로 받음", () => {
+    for (let day = 1; day <= 10; day++) {
+      const date = `2027-01-${String(day).padStart(2, "0")}`;
+      assert.match(getSalePeriodNoticeText("orchid", date)!, /1월 11일/);
+      assert.equal(getSelectionIssue(selection(orchid.id, date), orderedNow), "period");
+      const result = validate(orchid, date);
+      assert.equal(result.ok, false);
+      if (!result.ok) assert.match(result.message, /호접난.*1월 11일/);
+      assert.equal(validate(bouquet, date).ok, true);
+    }
+    assert.equal(getSalePeriodNoticeText("orchid", "2026-12-30"), null);
+    assert.equal(getSalePeriodNoticeText("orchid", "2027-01-11"), null);
+    assert.equal(getSelectionIssue(selection(orchid.id, "2027-01-11"), orderedNow), null);
+    assert.equal(validate(orchid, "2027-01-11").ok, true);
+  });
+
+  it("호접난을 다른 꽃과 함께 담아도 같은 제한 적용", () => {
+    const date = "2027-01-10";
+    const mixed = request(bouquet, date);
+    mixed.items.push(...request(orchid, date).items);
+    mixed.deliveries.push(...request(orchid, date).deliveries);
+    const result = validateReservationRequest(mixed, orderedNow, orderedAt);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.match(result.message, /호접난.*1월 11일/);
   });
 });

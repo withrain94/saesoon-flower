@@ -1061,6 +1061,7 @@ export const ja: Messages = {
       `${period}は、追加商品を含む合計が${price}以上、またはお花の商品が${count}点以上でご予約できます。`,
   },
   salePeriod: {
+    receiptResumes: (name: string, month: number, day: number) => `${name}は${month}月${day}日からお受け取りいただけます。日付を変更するか、この商品を外してください。`,
     ended: (month: number, day: number) => `販売は終了しました。（${month}月${day}日お受け取り分まで）`,
     endedBadge: "販売終了",
     soldOutBadge: "品切れ",

@@ -1126,6 +1126,7 @@ export const ko = {
   },
   /** 기간 한정 종류(크리스마스 식물트리 등 — data/products의 lastDate) */
   salePeriod: {
+    receiptResumes: (name: string, month: number, day: number) => `${name}은(는) ${month}월 ${day}일부터 받는 예약이 가능해요. 날짜를 바꾸거나 해당 상품을 빼 주세요.`,
     /** 판매 기간이 끝났을 때 — 탭은 남기고 상품 칸·탭 위에 안내, 수량은 못 늘림 */
     ended: (month: number, day: number) => `판매가 종료되었어요. (${month}월 ${day}일 받는 예약까지 판매)`,
     /** 탭·입구 카드의 작은 표시 */
