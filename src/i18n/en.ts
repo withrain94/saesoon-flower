@@ -1069,6 +1069,7 @@ export const en: Messages = {
       `During ${period}, your order must total at least ${price} including add-ons, or contain at least ${count} flower items.`,
   },
   salePeriod: {
+    receiptResumes: (name: string, month: number, day: number) => `${name} can be received from ${month}/${day}. Please choose a later date or remove this item.`,
     ended: (month: number, day: number) => `Sales have ended. (Available for dates up to ${month}/${day})`,
     endedBadge: "Sold out",
     soldOutBadge: "Sold out",

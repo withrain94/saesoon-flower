@@ -22,7 +22,7 @@ import { hasFreeTopper } from "@/lib/events";
 import { countGraduationToppers, isGraduationTopperDate } from "@/lib/graduationTopper";
 import { getPaypalAmount } from "@/lib/payment";
 import { describeMinPricePeriod, getBlockedByMinPrice, getMinPricePeriodOn } from "@/lib/minPrice";
-import { getOutOfSalePeriod, monthDayOf } from "@/lib/salePeriod";
+import { getOutOfSalePeriod, getReceiptPauseNoticeText, monthDayOf } from "@/lib/salePeriod";
 import { getSavedItemName } from "@/lib/selection";
 import { isSlotBookable, slotAudienceOf, type Now } from "@/lib/time";
 import { needsDeliveryAddress } from "@/lib/units";
@@ -124,6 +124,10 @@ export function validateReservationRequest(
   if (!DATE_KEY.test(date) || !SLOT.test(time)) return fail(validation.schedule);
   // 인재개발원 행사 날: 행사 꽃("예")은 그날 정해진 시간, 일반 예약은 평소 시간 (2026-12-15 사용자 요청)
   if (!isSlotBookable(time, date, now, slotAudienceOf(raw.forEvent === true))) return fail(validation.scheduleClosed);
+  for (const item of items) {
+    const pauseText = getReceiptPauseNoticeText(item.category, date, messages[locale]);
+    if (pauseText) return fail(pauseText);
+  }
   // 기간 한정 종류(크리스마스 식물트리 등) — 받는 날이 마지막 날 이후면 안 됨
   const outOfPeriod = getOutOfSalePeriod(items, date)[0];
   const outOfPeriodLast = outOfPeriod ? getCategory(outOfPeriod.category).lastDate : undefined;

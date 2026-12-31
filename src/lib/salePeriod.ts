@@ -1,4 +1,5 @@
 import { getCategory, type ProductCategory } from "@/data/products";
+import { categoryReceiptPauses } from "@/data/reservationOptions";
 import { ko, type Messages } from "@/i18n/ko";
 import type { Now } from "@/lib/time";
 import type { ProductCategoryId } from "@/types/reservation";
@@ -22,6 +23,13 @@ export function getSaleEndedText(categoryId: ProductCategoryId, now: Now | null,
   return t.salePeriod.ended(...monthDayOf(category.lastDate));
 }
 
+/** 종류별로 받지 않는 기간의 안내 — 상품·장바구니·서버가 같은 규칙을 사용. */
+export function getReceiptPauseNoticeText(category: ProductCategoryId, date: string | null, t: Messages = ko) {
+  const pause = categoryReceiptPauses[category];
+  if (!pause || date === null || date < pause.start || date >= pause.resumes) return null;
+  return t.salePeriod.receiptResumes(t.categories[category].name, ...monthDayOf(pause.resumes));
+}
+
 /** 그 날짜에 받을 수 있는 종류인지 */
 export function isCategoryBookableOn(categoryId: ProductCategoryId, dateKey: string) {
   const lastDate = getCategory(categoryId).lastDate;
@@ -41,6 +49,8 @@ export function monthDayOf(dateKey: string): [number, number] {
 
 /** 상품 칸 안내 — 고른 날짜가 판매 기간 밖이면 문구, 아니면 null */
 export function getSalePeriodNoticeText(categoryId: ProductCategoryId, dateKey: string | null, t: Messages = ko) {
+  const pauseText = getReceiptPauseNoticeText(categoryId, dateKey, t);
+  if (pauseText) return pauseText;
   const lastDate = getCategory(categoryId).lastDate;
   if (!lastDate || dateKey === null || dateKey <= lastDate) return null;
   return t.salePeriod.blocked(...monthDayOf(lastDate));

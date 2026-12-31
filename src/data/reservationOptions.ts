@@ -223,7 +223,12 @@ export const fullCloseDates: string[] = ["2026-12-05"];
  * 지금 바로 마감하는 날 — 전날 오후 5시를 기다리지 않고 바로 그날 시간대 전부 예약 불가.
  * 2026-12-11: 12/11(금)~12/13(일) 전부 마감 (2026-12-11 사용자 요청). 지난 날짜는 지워도 됨
  */
-export const closedDates: string[] = ["2026-12-11", "2026-12-12", "2026-12-13"];
+export const closedDates: string[] = ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-31"];
+
+/** 손님 예약에서 종류별로 받지 않는 기간 — 시작일 포함, 재개일 제외 (한국 날짜). */
+export const categoryReceiptPauses: Partial<Record<ProductCategoryId, { start: string; resumes: string }>> = {
+  orchid: { start: "2026-12-31", resumes: "2027-01-11" },
+};
 
 /**
  * 바쁜 시기 최소 금액 — 받는 날짜가 기간 안이면 꽃과 유료 추가 상품의 합계(배송비 제외)에 적용.

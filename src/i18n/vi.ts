@@ -1060,6 +1060,7 @@ export const vi: Messages = {
       `Trong ${period}, tổng tiền gồm sản phẩm mua thêm phải đạt ít nhất ${price}, hoặc đơn phải có ít nhất ${count} sản phẩm hoa.`,
   },
   salePeriod: {
+    receiptResumes: (name: string, month: number, day: number) => `Có thể nhận ${name} từ ngày ${day}/${month}. Vui lòng chọn ngày khác hoặc bỏ sản phẩm này.`,
     ended: (month: number, day: number) => `Đã ngừng bán. (Chỉ nhận đơn đến ngày ${day}/${month})`,
     endedBadge: "Ngừng bán",
     soldOutBadge: "Hết hàng",

@@ -1021,6 +1021,7 @@ export const zh: Messages = {
       `在${period}，订单总额（含加购商品）须满${price}，或订购至少${count}件鲜花商品，方可预约。`,
   },
   salePeriod: {
+    receiptResumes: (name: string, month: number, day: number) => `${name}从${month}月${day}日起可取货或配送。请选择其他日期或移除该商品。`,
     ended: (month: number, day: number) => `已停止销售。（仅限${month}月${day}日前取花/送达的预约）`,
     endedBadge: "已停售",
     soldOutBadge: "已售罄",
