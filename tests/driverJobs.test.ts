@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildDriverJobs, buildDriverReadySms, buildDriverRequestSms, canSendDriverReadySms, formatDriverPhone, normalizeDriverPhone } from "@/lib/driverJobs";
+import { buildDriverJobs, buildDriverReadySms, buildDriverSettlementDays, buildDriverRequestSms, canSendDriverReadySms, formatDriverPhone, normalizeDriverPhone } from "@/lib/driverJobs";
 import { isCourierRequested } from "@/lib/courierSettlement";
 import type { StoredReservation } from "@/types/reservation";
 
@@ -119,10 +119,57 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
     assert.ok(text.includes("https://example.com/driver"));
     assert.doesNotMatch(text, /100,?000|010-|김받음|이보냄/);
   });
+  it("지난 배송 정산 여부 — 날짜별, 금액 없이, 거절·오늘 이후·31일 전은 빼고", () => {
+    const c = (extra = {}) => ({ courier: { requestedAt: "2026-12-20T00:00:00Z", cost: 15000, ...extra } });
+    const list = [
+      reservation("aaaaaaaa", "2026-12-30", "09:00", c({ paidAt: "2026-12-31T00:00:00Z" })),
+      reservation("bbbbbbbb", "2026-12-30", "10:00", c()),
+      reservation("cccccccc", "2026-12-29", "10:00", c({ paidAt: "2026-12-31T00:00:00Z" })),
+      reservation("dddddddd", "2026-12-28", "10:00", c()),
+      reservation("eeeeeeee", "2026-12-28", "11:00", c({ answer: "declined" })),
+      reservation("ffffffff", "2027-01-01", "10:00", c()),
+      reservation("gggggggg", "2026-11-20", "10:00", c()),
+    ];
+    const days = buildDriverSettlementDays(list, "2027-01-01");
+    assert.deepEqual(days.map((d) => [d.dateKey, d.count, d.state]), [
+      ["2026-12-30", 2, "partial"],
+      ["2026-12-29", 1, "done"],
+      ["2026-12-28", 1, "waiting"],
+    ]);
+    assert.ok(!/15000|원/.test(JSON.stringify(days)), "금액이 들어가면 안 됨");
+  });
   it("기사님 번호 정리", () => {
     assert.equal(normalizeDriverPhone("010-1234-5678"), "01012345678");
     assert.equal(normalizeDriverPhone("+82 10 1234 5678"), "01012345678");
     assert.equal(normalizeDriverPhone("1234"), null);
     assert.equal(formatDriverPhone("01012345678"), "010-1234-5678");
+  });
+});
+
+describe("기사님 배송 확인 문자 (전날 저녁·3시간 전)", async () => {
+  const { dueDriverReminders } = await import("@/lib/driverJobs");
+  const job = (time: string, extra: Record<string, unknown> = {}, status = "confirmed") =>
+    ({
+      status,
+      request: { date: "2027-01-05", time, receiveMethod: "delivery", courier: { requestedAt: "r", cost: null, answer: "accepted", ...extra } },
+    }) as unknown as Parameters<typeof dueDriverReminders>[0];
+  const at = (text: string) => new Date(`${text}+09:00`);
+  it("전날 18시~23시, 받는 시간 3시간 전부터", () => {
+    assert.deepEqual(dueDriverReminders(job("14:00"), at("2027-01-04T17:50")), []);
+    assert.deepEqual(dueDriverReminders(job("14:00"), at("2027-01-04T18:00")), ["eve"]);
+    assert.deepEqual(dueDriverReminders(job("14:00"), at("2027-01-05T10:50")), []);
+    assert.deepEqual(dueDriverReminders(job("14:00"), at("2027-01-05T11:00")), ["before3h"]);
+    assert.deepEqual(dueDriverReminders(job("14:00"), at("2027-01-05T14:00")), []);
+  });
+  it("아침 배송은 7시부터", () => {
+    assert.deepEqual(dueDriverReminders(job("08:00"), at("2027-01-05T05:00")), []);
+    assert.deepEqual(dueDriverReminders(job("08:00"), at("2027-01-05T07:00")), ["before3h"]);
+  });
+  it("수락 전·배송 완료 사진 올라옴·전달 완료·취소면 안 보냄", () => {
+    const now = at("2027-01-05T11:30");
+    assert.deepEqual(dueDriverReminders(job("14:00", { answer: undefined }), now), []);
+    assert.deepEqual(dueDriverReminders(job("14:00", { deliveredSmsAt: "x" }), now), []);
+    assert.deepEqual(dueDriverReminders(job("14:00", {}, "delivered"), now), []);
+    assert.deepEqual(dueDriverReminders(job("14:00", {}, "canceled"), now), []);
   });
 });

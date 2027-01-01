@@ -1,12 +1,24 @@
 import "server-only";
 
 import { bookingSiteUrl } from "@/data/shop";
-import { buildDriverJob, buildDriverReadySms, buildDriverRequestSms, canSendDriverReadySms, courierAnswer, type DriverReadySmsStatus } from "@/lib/driverJobs";
+import {
+  buildDriverJob,
+  buildDriverReadySms,
+  buildDriverReminderSms,
+  buildDriverRequestSms,
+  canSendDriverReadySms,
+  courierAnswer,
+  driverReminderLogKind,
+  dueDriverReminders,
+  type DriverReadySmsStatus,
+} from "@/lib/driverJobs";
 import { courierDriverId } from "@/lib/drivers";
+import { formatReceiptNumber } from "@/lib/format";
 import { toSmsPhoneNumber } from "@/lib/ordererSms";
 import type { CourierRecord } from "@/types/reservation";
 import { findDriver } from "./driverAccess";
-import { getReservation, updateReservation } from "./reservations";
+import { sendTelegramMessage } from "./notify";
+import { getReservation, listCourierReservations, updateReservation } from "./reservations";
 import { getSmsMessageStatus, sendSms } from "./sms";
 import { createDatabaseClient } from "./supabase";
 
@@ -122,4 +134,46 @@ export async function notifyDriverReady(id: string, checkOnly: boolean): Promise
   const failure = result.state === "failed" ? result.error : "문자 보내기(SMS Gate) 설정이 없어요.";
   await update("failed", failure);
   return failure;
+}
+
+/**
+ * 기사님 배송 확인 문자 — 전날 저녁 + 배송 3시간 전 (2027-01-01 사용자 요청, 규칙 lib/driverJobs dueDriverReminders).
+ * 10분마다 자동 문자 실행에서 부름. auto_sms_log 고유 키(예약·종류·번호)로 한 번만, 실패하면 매장 텔레그램
+ */
+export async function sendDueDriverReminders(now = new Date()): Promise<{ sent: number; failed: number }> {
+  const reservations = await listCourierReservations();
+  const log = () => createDatabaseClient().from(READY_LOG);
+  let sent = 0;
+  const failures: string[] = [];
+  for (const reservation of reservations) {
+    const courier = reservation.request.courier;
+    if (!courier) continue;
+    const kinds = dueDriverReminders(reservation, now);
+    if (kinds.length === 0) continue;
+    // 그 배송을 맡은 기사님 번호 (기사님 여러 명, lib/drivers)
+    const driver = await findDriver(courierDriverId(courier)).catch(() => null);
+    const phone = driver ? toSmsPhoneNumber(driver.phone) : null;
+    // 번호가 없으면 건너뜀 (10분마다 텔레그램이 쌓이지 않게 — 기사님 번호는 정산 화면에서 저장)
+    if (!phone) continue;
+    for (const kind of kinds) {
+      const key = { reservation_id: reservation.id, kind: driverReminderLogKind(kind, courier.requestedAt), phone };
+      // 먼저 기록 — 이미 있으면(보냈거나 보내는 중) 건너뜀
+      const { error: insertError } = await log().insert({ ...key, state: "sending" });
+      if (insertError) {
+        if (insertError.code !== "23505") console.error("[driver-remind] 기록 실패");
+        continue;
+      }
+      const text = buildDriverReminderSms(buildDriverJob(reservation), kind, `${bookingSiteUrl}/driver`);
+      const result = await sendSms({ phoneNumber: phone, text, waitForResult: false }).catch(() => ({ state: "failed" as const, error: "문자 서버에 연결하지 못했어요." }));
+      const ok = result.state === "sent" || result.state === "pending";
+      const errorText = ok ? ("id" in result && result.id ? `gateway:${result.id}` : null) : result.state === "failed" ? result.error : "문자 설정(SMS Gate)이 없어요.";
+      await log().update({ state: ok ? "sent" : "failed", error: errorText, updated_at: new Date().toISOString() }).match(key);
+      if (ok) sent += 1;
+      else failures.push(`${formatReceiptNumber(reservation.id)} ${kind === "eve" ? "전날" : "3시간 전"} — ${errorText}`);
+    }
+  }
+  if (failures.length > 0) {
+    await sendTelegramMessage(["⚠️ 기사님 배송 확인 문자를 못 보냈어요 — 기사님께 직접 연락해 주세요", ...failures].join("\n")).catch(() => {});
+  }
+  return { sent, failed: failures.length };
 }

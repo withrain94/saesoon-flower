@@ -2,6 +2,8 @@ import { describeChocolates, describeDeliveryAddress, describeDeliveryMessage, f
 import { phoneDigits } from "@/lib/customerLookup";
 import { courierDriverId } from "@/lib/drivers";
 import { formatReceiptNumber } from "@/lib/format";
+import { isCourierRequested } from "@/lib/courierSettlement";
+import { addDaysToKey } from "@/lib/date";
 import { getSavedItemKindName } from "@/lib/selection";
 import type { CourierRecord, ReservationStatus, StoredReservation } from "@/types/reservation";
 
@@ -140,6 +142,62 @@ export function buildDriverRequestSms(job: DriverJob, driverUrl: string) {
     .join("\n");
 }
 
+/**
+ * 기사님 배송 잊지 않게 확인 문자 (2027-01-01 사용자 요청) — 기사님이 [수락]한 배송만.
+ *  eve: 받는 날 전날 오후 6시~밤 11시 / before3h: 받는 시간 3시간 전~받는 시간 (아침 7시 전이면 7시부터)
+ * 이미 배송 완료 사진이 올라왔거나 취소·전달 완료면 안 보냄. kind는 부탁마다 다르게(다시 부탁하면 또 보냄)
+ */
+export type DriverReminderKind = "eve" | "before3h";
+
+const DRIVER_EVE_FROM_HOUR = 18;
+const DRIVER_EVE_UNTIL_HOUR = 23;
+const DRIVER_LEAD_HOURS = 3;
+const DRIVER_EARLIEST_HOUR = 7;
+
+function kstAt(dateKey: string, hour: number, minute = 0) {
+  return new Date(`${dateKey}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+09:00`);
+}
+
+function previousDateKey(dateKey: string) {
+  const date = new Date(`${dateKey}T12:00:00+09:00`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+export function driverReminderLogKind(kind: DriverReminderKind, requestedAt: string) {
+  return `driver_remind_${kind}:${requestedAt}`;
+}
+
+export function dueDriverReminders(reservation: Pick<StoredReservation, "status" | "request">, now: Date): DriverReminderKind[] {
+  const { request } = reservation;
+  if (request.receiveMethod !== "delivery" || courierAnswer(request.courier) !== "accepted" || request.courier?.deliveredSmsAt) return [];
+  if (reservation.status === "canceled" || reservation.status === "delivered") return [];
+  const [hour, minute] = request.time.split(":").map(Number);
+  if (!Number.isFinite(hour)) return [];
+  const deliveryAt = kstAt(request.date, hour, minute || 0);
+  const due: DriverReminderKind[] = [];
+  const eve = previousDateKey(request.date);
+  if (now >= kstAt(eve, DRIVER_EVE_FROM_HOUR) && now < kstAt(eve, DRIVER_EVE_UNTIL_HOUR)) due.push("eve");
+  const leadFrom = new Date(deliveryAt.getTime() - DRIVER_LEAD_HOURS * 60 * 60 * 1000);
+  const earliest = kstAt(request.date, DRIVER_EARLIEST_HOUR);
+  const from = leadFrom < earliest ? earliest : leadFrom;
+  if (now >= from && now < deliveryAt) due.push("before3h");
+  return due;
+}
+
+export function buildDriverReminderSms(job: DriverJob, kind: DriverReminderKind, driverUrl: string) {
+  const places = [...new Set(job.stops.map((stop) => stop.address).filter(Boolean))];
+  return [
+    kind === "eve" ? "[새순꽃집] 기사님, 내일 배송 잊지 말아 주세요 🙏" : "[새순꽃집] 기사님, 오늘 배송 시간이 다가와요 (약 3시간 전)",
+    `배송: ${job.dateLabel} ${job.until} · ${job.receipt}`,
+    `품목: ${job.stops.flatMap((stop) => stop.items).join(", ")}`,
+    places.length ? `배송지: ${places.join(" / ")}` : "",
+    job.note ? `특이사항: ${job.note}` : "",
+    "배송하신 뒤 배송 완료 사진을 올려 주세요.",
+    `배송 상세: ${driverUrl}`,
+  ].filter(Boolean).join("\n");
+}
+
 /** 제작 완료 알림: 기사님이 맡은 배송을 구분할 수 있게, 가격·손님 연락처는 제외. */
 export function buildDriverReadySms(job: DriverJob, driverUrl: string) {
   const places = [...new Set(job.stops.map((stop) => stop.address).filter(Boolean))];
@@ -149,4 +207,42 @@ export function buildDriverReadySms(job: DriverJob, driverUrl: string) {
     places.length ? `배송지: ${places.join(" / ")}` : "",
     `배송 상세: ${driverUrl}`,
   ].filter(Boolean).join("\n");
+}
+
+/** 기사님 화면 정산 여부 — 금액 없이 날짜별로 (2027-01-01 사용자 요청) */
+export type DriverSettlementDay = {
+  dateKey: string;
+  /** "12월 30일(수)" */
+  dateLabel: string;
+  /** 그날 기사님 배송 건수 */
+  count: number;
+  /** done = 그날 전부 정산 완료 · partial = 일부만 · waiting = 정산 전 */
+  state: "done" | "partial" | "waiting";
+};
+
+export const DRIVER_SETTLEMENT_DAYS = 31;
+
+/**
+ * 오늘 전 최근 DRIVER_SETTLEMENT_DAYS일의 기사님 배송을 날짜별로 묶어 정산(지급 완료) 여부만.
+ * 어떤 배송을 세는지는 관리자 정산 화면과 같은 isCourierRequested (거절 빼고, 취소여도 체크돼 있으면 포함)
+ */
+export function buildDriverSettlementDays(reservations: StoredReservation[], todayKey: string): DriverSettlementDay[] {
+  const fromKey = addDaysToKey(todayKey, -DRIVER_SETTLEMENT_DAYS);
+  const days = new Map<string, { count: number; paid: number }>();
+  for (const reservation of reservations) {
+    const { request } = reservation;
+    if (!isCourierRequested(request) || request.date >= todayKey || request.date < fromKey) continue;
+    const day = days.get(request.date) ?? { count: 0, paid: 0 };
+    day.count += 1;
+    if (request.courier?.paidAt) day.paid += 1;
+    days.set(request.date, day);
+  }
+  return [...days]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([dateKey, { count, paid }]) => ({
+      dateKey,
+      dateLabel: formatAdminDate(dateKey),
+      count,
+      state: paid === count ? "done" : paid > 0 ? "partial" : "waiting",
+    }));
 }

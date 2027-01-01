@@ -4,6 +4,7 @@ import { sendDueAutoSms } from "@/server/autoSms";
 import { autoDeliverOldReservations } from "@/server/autoStatus";
 import { getCronSecret } from "@/server/env";
 import { checkSmsGateHealth } from "@/server/smsHealth";
+import { sendDueDriverReminders } from "@/server/driverNotify";
 
 /**
  * 자동 문자 — Supabase pg_cron이 10분마다 부름 (schema.sql 2026-11-18 추가 SQL).
@@ -34,6 +35,11 @@ export async function GET(request: Request) {
 
   // 매장 폰(SMS Gate)이 멈춰 문자가 쌓여 있으면 텔레그램으로 알림 (예외 안 던짐)
   await checkSmsGateHealth();
+
+  // 기사님 배송 확인 문자 (전날 저녁·3시간 전) — 실패해도 손님 자동 문자는 보냄
+  await sendDueDriverReminders().catch((error) => {
+    console.error("[cron] 기사님 확인 문자 실패", error instanceof Error ? error.message : "unknown");
+  });
 
   try {
     const result = await sendDueAutoSms();
