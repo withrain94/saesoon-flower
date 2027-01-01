@@ -4,13 +4,14 @@ import CourierDayPaidButton from "@/components/admin/CourierDayPaidButton";
 import DriverPhoneForm from "@/components/admin/DriverPhoneForm";
 import { bookingSiteUrl } from "@/data/shop";
 import { formatDriverPhone } from "@/lib/driverJobs";
+import { courierDriverId, DEFAULT_DRIVER_ID, driverLabel } from "@/lib/drivers";
 import { ko } from "@/i18n/ko";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { cashReceiptMonthKey, formatMonthLabel } from "@/lib/cashReceipts";
 import { buildCourierMonth, courierMonths } from "@/lib/courierSettlement";
 import { formatReceiptNumber } from "@/lib/format";
 import { requireAdmin } from "@/server/auth";
-import { readDriverSettings } from "@/server/driverAccess";
+import { readDrivers } from "@/server/driverAccess";
 import { listCourierReservations } from "@/server/reservations";
 
 const won = (amount: number) => ko.format.price(amount);
@@ -18,14 +19,17 @@ const won = (amount: number) => ko.format.price(amount);
 /**
  * 기사님 배송 정산 (2026-12-29 사용자 요청) — 배송 예약 상세에서 "기사님께 부탁"을 체크하고 카카오퀵 기준 요금을 적은 건.
  * 받는 날(배송한 날) 기준 일자별 카카오퀵 기준 요금 · 3.3% 원천징수 · 실지급 + 달 합계. 규칙 lib/courierSettlement
+ * 기사님이 여러 명이면 기사님마다 따로 정산 (원천징수·지급이 사람마다라서, 2027-01-01 사용자 요청)
  */
 export default async function CourierPage({ searchParams }: PageProps<"/admin/courier">) {
   const email = await requireAdmin();
-  const { month } = await searchParams;
-  const [reservations, driverSettings] = await Promise.all([
+  const { month, driver } = await searchParams;
+  const [allReservations, drivers] = await Promise.all([
     listCourierReservations().catch(() => null),
-    readDriverSettings().catch(() => null),
+    readDrivers(true).catch(() => []),
   ]);
+  const driverId = drivers.find((candidate) => candidate.id === driver)?.id ?? drivers[0]?.id ?? DEFAULT_DRIVER_ID;
+  const reservations = allReservations?.filter((r) => courierDriverId(r.request.courier) === driverId) ?? null;
   const thisMonth = cashReceiptMonthKey(new Date().toISOString());
   const monthKeys = courierMonths(reservations ?? [], thisMonth);
   const activeKey = typeof month === "string" && monthKeys.includes(month) ? month : thisMonth;
@@ -41,14 +45,35 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
           카카오퀵 기준 요금 합계 − 3.3%(소득세 3% + 지방소득세 0.3%, 각각 10원 미만 버림), 실지급도 10원 미만 버림. 여기 적는 요금은 기록용이라 실제 카카오퀵 주문·결제는 되지 않아요.
         </p>
 
-        <DriverPhoneForm phone={driverSettings ? formatDriverPhone(driverSettings.phone) : null} driverUrl={`${bookingSiteUrl}/driver`} />
+        <DriverPhoneForm
+          drivers={drivers.map(({ id, name, phone }) => ({ id, name, phone: formatDriverPhone(phone) }))}
+          driverUrl={`${bookingSiteUrl}/driver`}
+        />
+
+        {drivers.length > 1 && (
+          <nav aria-label="기사님 고르기" className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+            {drivers.map(({ id, name }) => (
+              <Link
+                key={id}
+                prefetch={false}
+                href={`/admin/courier?month=${activeKey}&driver=${id}`}
+                aria-current={id === driverId ? "page" : undefined}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-bold ${
+                  id === driverId ? "bg-ink text-white" : "border border-line bg-white text-body hover:border-brand"
+                }`}
+              >
+                🛵 {driverLabel(name)}
+              </Link>
+            ))}
+          </nav>
+        )}
 
         <nav aria-label="달 고르기" className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
           {monthKeys.map((key) => (
             <Link
               key={key}
               prefetch={false}
-              href={`/admin/courier?month=${key}`}
+              href={`/admin/courier?month=${key}&driver=${driverId}`}
               className={`shrink-0 rounded-full px-3 py-1.5 text-[13px] font-bold ${
                 key === activeKey ? "bg-brand text-white" : "border border-line bg-white text-body hover:border-brand"
               }`}
@@ -125,7 +150,7 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
                           <td className="px-2 py-2 text-right text-sub">−{won(day.tax)}</td>
                           <td className="px-2 py-2 text-right font-extrabold text-ink">{won(day.net)}</td>
                           <td className="px-3 py-2 text-right">
-                            <CourierDayPaidButton dateKey={day.date} paid={day.paid} paidAt={day.paidAt} net={day.net} />
+                            <CourierDayPaidButton dateKey={day.date} driverId={driverId} paid={day.paid} paidAt={day.paidAt} net={day.net} />
                           </td>
                         </tr>
                       ))}
