@@ -676,10 +676,14 @@ export const ko = {
     addressGuide: "꽃다발·꽃바구니 배송지는 아래 '받는 분' 칸에 적어주세요.",
   },
 
-  /** 카카오퀵 배송비 계산 (2026-12-29 사용자 요청) — 배송지·픽업 시간으로 계산해 예약할 때 함께 결제 */
+  /** 배송비 계산 (2026-12-29 사용자 요청, 2027-01-01 새순 요금표 — 거리·평일/주말) — 예약할 때 함께 결제 */
   deliveryQuote: {
-    title: "배송비 (카카오퀵 소형차)",
-    intro: "배송지와 픽업 시간으로 배송비를 계산해요. 배송비는 예약할 때 상품 금액과 함께 결제돼요.",
+    title: "배송비",
+    intro: "배송지까지 거리로 배송비를 계산해요. 주소와 날짜·시간을 고르면 자동으로 나오고, 예약할 때 상품 금액과 함께 결제돼요.",
+    tableLine: (rows: string, perKm: string, redDay: string) =>
+      `매장에서 거리 기준 (평일) ${rows} · 17km 넘으면 1km마다 +${perKm} · 토·일·공휴일은 +${redDay}`,
+    tableRow: (km: number, price: string) => `${km}km까지 ${price}`,
+    legKm: (km: number) => `약 ${km}km`,
     pickupLabel: "픽업 시간 (기사님이 매장에서 꽃을 가져가는 시간)",
     pickupOption: (time: string, minutesBefore: number) =>
       `${time} — 받는 시간 ${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}시간` : ""}${minutesBefore % 60 ? ` ${minutesBefore % 60}분` : ""} 전`,

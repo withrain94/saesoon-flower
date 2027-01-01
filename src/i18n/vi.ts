@@ -641,8 +641,12 @@ export const vi: Messages = {
   },
 
   deliveryQuote: {
-    title: "Phí giao hàng (Kakao Quick, xe nhỏ)",
-    intro: "Phí giao hàng được tính theo địa chỉ và giờ lấy hàng. Phí này được thanh toán cùng đơn khi đặt.",
+    title: "Phí giao hàng",
+    intro: "Phí giao hàng tính theo khoảng cách từ cửa hàng. Phí tự hiện khi bạn nhập địa chỉ, ngày và giờ, và được thanh toán cùng đơn khi đặt.",
+    tableLine: (rows, perKm, redDay) =>
+      `Theo khoảng cách từ cửa hàng (ngày thường): ${rows} · trên 17km: +${perKm} mỗi km · cuối tuần & ngày lễ: +${redDay}`,
+    tableRow: (km, price) => `đến ${km}km ${price}`,
+    legKm: (km) => `khoảng ${km}km`,
     pickupLabel: "Giờ lấy hàng (lúc tài xế đến cửa hàng lấy hoa)",
     pickupOption: (time, minutesBefore) =>
       `${time} — trước giờ nhận ${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)} giờ` : ""}${minutesBefore % 60 ? ` ${minutesBefore % 60} phút` : ""}`,

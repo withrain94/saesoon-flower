@@ -602,8 +602,12 @@ export const zh: Messages = {
   },
 
   deliveryQuote: {
-    title: "配送费（Kakao 快送·小型车）",
-    intro: "根据配送地址和取件时间计算配送费。配送费在预约时与商品金额一起支付。",
+    title: "配送费",
+    intro: "配送费按与本店的距离计算。填写地址和日期时间后会自动显示，预约时与商品金额一起支付。",
+    tableLine: (rows, perKm, redDay) =>
+      `按与本店的距离（工作日）${rows} · 超过17km每公里+${perKm} · 周末及公休日+${redDay}`,
+    tableRow: (km, price) => `${km}km以内${price}`,
+    legKm: (km) => `约${km}km`,
     pickupLabel: "取件时间（骑手到店取花的时间）",
     pickupOption: (time, minutesBefore) =>
       `${time} — 送达时间前${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}小时` : ""}${minutesBefore % 60 ? `${minutesBefore % 60}分钟` : ""}`,

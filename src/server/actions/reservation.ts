@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { DEFAULT_LOCALE, isLocale, messages } from "@/i18n";
 import { isAutoCancelTarget, paymentDeadline } from "@/lib/autoCancel";
 import { TOSS_CHECKOUT_PAUSED } from "@/data/reservationOptions";
-import { isPickupTimeAllowed, needsDeliveryQuote, quoteAddresses, quoteAddressTotals, withDeliveryQuote } from "@/lib/deliveryQuote";
+import { courierPickupTime, needsDeliveryQuote, quoteAddresses, quoteAddressTotals, withDeliveryQuote } from "@/lib/deliveryQuote";
 import { validateReservationRequest } from "@/lib/reservationValidation";
 import { toNowInTimeZone } from "@/lib/time";
 import { buildTossCheckout, readyPaymentRecord, toTossOrderId, type TossCheckout } from "@/lib/tossPayment";
@@ -50,12 +50,10 @@ export async function submitReservation(input: unknown): Promise<SubmitReservati
   let request = result.request;
   const quick = getKakaoQuickEnv();
   const extra = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
-  if (quick && (quick.live || extra.quickReview === true) && needsDeliveryQuote(request)) {
-    const pickupTime = typeof extra.deliveryPickupTime === "string" ? extra.deliveryPickupTime : "";
+  // 새순 요금표(2027-01-01 사용자 결정)라 카카오퀵 운영 연동 없이 모든 손님 — 픽업 시간은 받는 시간 1시간 전(관리자 안내용)
+  if (quick && needsDeliveryQuote(request)) {
+    const pickupTime = courierPickupTime(request.time);
     const now = toNowInTimeZone(submittedAt);
-    if (!isPickupTimeAllowed(request.date, request.time, pickupTime, now)) {
-      return { ok: false, message: t.deliveryQuote.pickupInvalid };
-    }
     const quoted = await computeDeliveryQuote({
       date: request.date,
       receiveTime: request.time,

@@ -7,8 +7,9 @@ import {
   classifyFreeRule,
   courierPickupTime,
   courierWishTime,
+  distanceKm,
   legFeeOf,
-  pickupWishTime,
+  tableFeeOf,
   quickCostFromQuote,
   quoteAddresses,
   type GeocodedPlace,
@@ -157,7 +158,11 @@ export type DeliveryQuoteResult =
   | { ok: false; reason: "notConfigured" | "failed" }
   | { ok: false; reason: "address"; address: string };
 
-/** 배송지들의 배송비 계산 (무료 지역 판단 포함) — 서버 신청 검사·손님 화면 계산이 같은 함수 */
+/**
+ * 배송지들의 배송비 계산 (무료 지역 판단 포함) — 서버 신청 검사·손님 화면 계산이 같은 함수.
+ * 2027-01-01 사용자 결정: 손님 배송비는 새순 요금표(매장 ↔ 배송지 직선거리 + 평일/토·일·공휴일, lib/deliveryQuote tableFeeOf).
+ * 카카오 API는 주소 → 좌표만 씀(KAKAO_REST_API_KEY). pickupTime은 관리자 안내용(받는 시간 1시간 전)
+ */
 export async function computeDeliveryQuote(input: {
   date: string;
   receiveTime: string;
@@ -174,22 +179,22 @@ export async function computeDeliveryQuote(input: {
   try {
     const shop = await geocodeAddress(businessInfo.address, env.restKey);
     if (!shop) return { ok: false, reason: "failed" };
-    const wishTime = pickupWishTime(input.date, input.pickupTime, input.now);
     const legs: DeliveryQuote["legs"] = [];
     for (const [index, address] of input.addresses.entries()) {
       const place = await geocodeAddress(address, env.restKey);
       if (!place) return { ok: false, reason: "address", address };
       const freeRule = classifyFreeRule(place, address);
-      const quickPriceWon = await quickPrice(env, shop, place, wishTime);
+      const km = Math.round(distanceKm(shop, place) * 10) / 10;
+      const baseFee = tableFeeOf(km, input.date);
       const { fee, storeCovered } = legFeeOf({
         rule: freeRule,
         orderTotal: input.orderTotal,
         addressTotal: input.addressTotals?.[index],
         receiveTime: input.receiveTime,
         institution: isInstitutionAddress(`${address} ${place.buildingName}`),
-        quickPrice: quickPriceWon,
+        quickPrice: baseFee,
       });
-      legs.push({ address, fee, quickPrice: quickPriceWon, freeRule, storeCovered });
+      legs.push({ address, fee, quickPrice: baseFee, km, freeRule, storeCovered });
     }
     return {
       ok: true,
@@ -197,8 +202,9 @@ export async function computeDeliveryQuote(input: {
         pickupTime: input.pickupTime,
         fee: legs.reduce((sum, leg) => sum + leg.fee, 0),
         legs,
-        estimated: wishTime === null,
-        sandbox: !env.live,
+        pricing: "table",
+        estimated: false,
+        sandbox: false,
         quotedAt: new Date().toISOString(),
       },
     };

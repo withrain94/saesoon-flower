@@ -649,8 +649,12 @@ export const en: Messages = {
   },
 
   deliveryQuote: {
-    title: "Delivery fee (Kakao Quick, small car)",
-    intro: "We calculate the delivery fee from the address and pickup time. It's paid together with your order.",
+    title: "Delivery fee",
+    intro: "The delivery fee is based on the distance from our shop. It appears automatically once you enter the address, date and time, and is paid together with your order.",
+    tableLine: (rows, perKm, redDay) =>
+      `By distance from the shop (weekdays): ${rows} · over 17km: +${perKm} per km · weekends & holidays: +${redDay}`,
+    tableRow: (km, price) => `up to ${km}km ${price}`,
+    legKm: (km) => `about ${km}km`,
     pickupLabel: "Pickup time (when the driver picks up the flowers at the shop)",
     pickupOption: (time, minutesBefore) =>
       `${time} — ${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}h` : ""}${minutesBefore % 60 ? ` ${minutesBefore % 60}min` : ""} before delivery time`,

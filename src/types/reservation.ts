@@ -268,13 +268,17 @@ export type DeliveryQuote = {
     address: string;
     /** 이 배송지 배송비 (무료면 0) */
     fee: number;
-    /** 카카오퀵 금액 (무료여도 참고로) */
+    /** 무료·새순 부담 전 배송비 — 카카오퀵 금액, pricing "table"이면 새순 요금표 금액 (무료여도 참고로) */
     quickPrice: number;
+    /** 매장에서 직선거리(km, 소수 첫째 자리) — 새순 요금표로 계산했을 때 */
+    km?: number;
     /** 무료배송 기준 지역 (data/reservationOptions deliveryFreeRules id) — 해당 없으면 null */
     freeRule: "institute" | "nearby" | "jeonju" | null;
     /** 새순이 대신 낸 배송비 — 이 배송지 꽃 10만원 이상이면 1.5만원까지 (2027-01-01 사용자 요청). 없으면 0 */
     storeCovered?: number;
   }[];
+  /** 어떻게 계산했나 — "table": 새순 요금표(거리·평일/주말, 2027-01-01 사용자 결정), 없으면 카카오퀵 금액 (예전 기록) */
+  pricing?: "table";
   /** 14일보다 먼 예약이라 지금 시각 기준 예상 금액인지 */
   estimated: boolean;
   /** 카카오 시험 서버 금액인지 (운영 연동 전) */

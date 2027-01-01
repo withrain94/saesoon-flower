@@ -2,7 +2,7 @@ import { deliveryFreeRules } from "@/data/reservationOptions";
 import { addDaysToKey } from "@/lib/date";
 import { isInstitutionAddress, isNightDelivery } from "@/lib/deliveryFee";
 import { getPaypalAmount } from "@/lib/payment";
-import type { Now } from "@/lib/time";
+import { isRedDay, type Now } from "@/lib/time";
 import type { DeliveryQuote, ReservationRequest } from "@/types/reservation";
 
 /**
@@ -14,6 +14,41 @@ import type { DeliveryQuote, ReservationRequest } from "@/types/reservation";
  * - 받는 분 배송지마다 한 번씩 (같은 주소는 한 번). 호접난(식당 배송)·인재개발원 행사 꽃(매장이 직접 전달)은 빼고
  * 카카오 API 호출은 server/kakaoQuick, 화면은 components/reservation/DeliveryQuoteField
  */
+
+/**
+ * 새순 배송비 요금표 (2027-01-01 사용자 결정 — 카카오퀵 비즈니스 소형차·오전 10시 예약 금액을 조회해 천 원 단위로 올리고 칸마다 +1,000원).
+ * 카카오퀵 운영 연동 승인 전이라 손님 배송비는 이 표로 계산. 기사님 정산은 따로 카카오퀵 금액(관리자 기사님 칸).
+ * 거리 = 매장 ↔ 배송지 지도상 직선거리. 토·일·공휴일(isRedDay)은 +4,000원
+ */
+export const SAESOON_FEE_TABLE = [
+  { maxKm: 2, fee: 8000 },
+  { maxKm: 5, fee: 11000 },
+  { maxKm: 10, fee: 13000 },
+  { maxKm: 13, fee: 15000 },
+  { maxKm: 17, fee: 18000 },
+] as const;
+/** 17km 넘으면 1km마다 */
+export const FEE_PER_KM_BEYOND = 1100;
+/** 토·일·공휴일 더하는 금액 */
+export const RED_DAY_EXTRA = 4000;
+
+/** 두 지점 사이 직선거리(km) */
+export function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const rad = Math.PI / 180;
+  const dLat = (b.latitude - a.latitude) * rad;
+  const dLng = (b.longitude - a.longitude) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+/** 요금표 금액 — km는 소수 첫째 자리로 반올림해 비교 (화면에 보이는 거리와 같게) */
+export function tableFeeOf(km: number, date: string) {
+  const rounded = Math.round(km * 10) / 10;
+  const last = SAESOON_FEE_TABLE[SAESOON_FEE_TABLE.length - 1];
+  const row = SAESOON_FEE_TABLE.find((item) => rounded <= item.maxKm);
+  const base = row ? row.fee : last.fee + Math.ceil(rounded - last.maxKm) * FEE_PER_KM_BEYOND;
+  return base + (isRedDay(date) ? RED_DAY_EXTRA : 0);
+}
 
 export type FreeRuleId = (typeof deliveryFreeRules)[number]["id"];
 
@@ -179,8 +214,15 @@ export function deliveryFeeOf(request: Pick<ReservationRequest, "deliveryQuote">
   return request.deliveryQuote?.fee ?? 0;
 }
 
-/** 관리자·알림용 한 줄 — "카카오퀵(소형차) 픽업 13:00 · 배송비 12,200원" */
+/** 관리자·알림용 한 줄 — "새순 배송비표 · 배송비 13,000원(결제에 포함) · 카카오 T 픽업 13:00" */
 export function describeDeliveryQuote(quote: DeliveryQuote) {
+  if (quote.pricing === "table") {
+    const fee = quote.fee > 0 ? `배송비 ${quote.fee.toLocaleString("ko-KR")}원(결제에 포함)` : "무료배송";
+    const covered = quote.legs.reduce((sum, leg) => sum + (leg.storeCovered ?? 0), 0);
+    const coveredText = covered > 0 ? ` · 새순 부담 ${covered.toLocaleString("ko-KR")}원` : "";
+    const km = quote.legs.map((leg) => (leg.km === undefined ? "" : `${leg.km}km`)).filter(Boolean).join("·");
+    return `새순 배송비표${km ? `(${km})` : ""} · ${fee}${coveredText}`;
+  }
   const fee = quote.fee > 0 ? `배송비 ${quote.fee.toLocaleString("ko-KR")}원(결제에 포함)` : "무료배송";
   const covered = quote.legs.reduce((sum, leg) => sum + (leg.storeCovered ?? 0), 0);
   const coveredText = covered > 0 ? ` · 새순 부담 ${covered.toLocaleString("ko-KR")}원` : "";
@@ -201,9 +243,10 @@ export function courierWishTime(date: string, pickupTime: string, now: Now) {
   return pickupWishTime(date, pickupTime, now);
 }
 
-/** 손님이 신청 때 받은 카카오퀵 금액 합계 (무료배송이어도 카카오퀵 금액) — 없으면 null */
+/** 손님이 신청 때 받은 카카오퀵 금액 합계 (무료배송이어도 카카오퀵 금액) — 없으면 null.
+ * 새순 요금표로 계산한 배송비(pricing "table")는 카카오퀵 금액이 아니라 null → 기사님 요금은 카카오퀵으로 따로 조회 (2027-01-01 사용자 결정) */
 export function quickCostFromQuote(quote: DeliveryQuote | undefined) {
-  if (!quote || quote.legs.length === 0) return null;
+  if (!quote || quote.legs.length === 0 || quote.pricing === "table") return null;
   return quote.legs.reduce((sum, leg) => sum + leg.quickPrice, 0);
 }
 

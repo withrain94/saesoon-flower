@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale, useT } from "@/hooks/useLocale";
 import { useNow } from "@/hooks/useNow";
 import { removeStoredText, useStoredText, writeStoredText } from "@/hooks/useStoredText";
@@ -27,7 +27,7 @@ import { hasBookableSlot, isSlotBookable, slotAudienceOf, toNowInTimeZone } from
 import { submitReservation } from "@/server/actions/reservation";
 import { quoteDeliveryFee, type DeliveryQuoteResponse } from "@/server/actions/deliveryQuote";
 import { getEventOn } from "@/data/events";
-import { deliveryQuoteKey, isPickupTimeAllowed, pickupTimeOptions, quoteAddresses, quoteAddressTotals } from "@/lib/deliveryQuote";
+import { courierPickupTime, deliveryQuoteKey, quoteAddresses, quoteAddressTotals } from "@/lib/deliveryQuote";
 import { fullRecipientAddress, needsDeliveryAddress } from "@/lib/units";
 import {
   defaultUnitDetail,
@@ -78,9 +78,6 @@ export type UnitActions = {
 /** tossReview: 토스 심사용 주소(?toss=test)로 들어와 시험 결제창을 쓰는지 — 서버가 시험 키일 때만 온라인 결제를 켜는 데 씀 */
 /** 신청서 카카오퀵 배송비 칸에 넘기는 값 */
 export type DeliveryQuoteState = {
-  pickupOptions: { time: string; minutesBefore: number }[];
-  pickupTime: string | null;
-  setPickupTime: (time: string) => void;
   hasAddress: boolean;
   hasSchedule: boolean;
   result: DeliveryQuoteResponse | null;
@@ -132,7 +129,6 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
   /** 이미 한 번 물어봤으면 다시 묻지 않음 */
   const [chocolateAsked, setChocolateAsked] = useState(false);
   /** 카카오퀵 픽업 시간 (손님이 고른 값 — 못 고르는 값이 되면 기본값 1시간 전으로) */
-  const [pickupChoice, setPickupChoice] = useState<string | null>(null);
   /** 마지막 배송비 계산 결과 + 그때의 주소·시간·금액 (key가 지금과 다르면 다시 계산해야 함) */
   const [quoteState, setQuoteState] = useState<{ key: string; result: DeliveryQuoteResponse } | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -154,15 +150,8 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
   const quoteAddressList = quoteAddresses(quoteDeliveries);
   // 배송지마다 꽃 금액 — 10만원 무료배송·새순 부담은 배송지 한 곳 기준 (2027-01-01 사용자 요청)
   const quoteTotals = quoteAddressTotals(quoteDeliveries, summary.totalPrice);
-  const pickupOptions =
-    selection.date !== null && selection.time !== null && now !== null
-      ? pickupTimeOptions(selection.time).filter((option) =>
-          isPickupTimeAllowed(selection.date!, selection.time!, option.time, now),
-        )
-      : [];
-  const pickupTime = pickupOptions.some((option) => option.time === pickupChoice)
-    ? pickupChoice
-    : (pickupOptions[0]?.time ?? null);
+  // 새순 요금표(2027-01-01 사용자 결정)라 픽업 시간은 손님이 안 고름 — 받는 시간 1시간 전(관리자 안내용)
+  const pickupTime = selection.time !== null ? courierPickupTime(selection.time) : null;
   const quoteKey = deliveryQuoteKey({
     addresses: quoteAddressList.map((address, index) => `${address}#${quoteTotals[index]}`),
     date: selection.date,
@@ -172,6 +161,18 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
   });
   const currentQuote = quoteState?.key === quoteKey ? quoteState.result : null;
   const quoteReady = quoteShown && quoteAddressList.length > 0 && pickupTime !== null;
+
+  // 주소·날짜·시간·상품이 정해지면 잠깐 뒤 자동으로 배송비 계산 (2027-01-01 사용자 요청 "자동으로 배송비가 떠야") — 같은 값은 한 번만
+  const calculateRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    calculateRef.current = calculateDeliveryFee;
+  });
+  const autoQuoteKey = quoteReady && currentQuote === null && !quoting ? quoteKey : null;
+  useEffect(() => {
+    if (autoQuoteKey === null) return;
+    const timer = setTimeout(() => void calculateRef.current(), 900);
+    return () => clearTimeout(timer);
+  }, [autoQuoteKey]);
 
   async function calculateDeliveryFee() {
     if (!quoteReady || quoting || selection.date === null || selection.time === null || pickupTime === null) return;
@@ -454,9 +455,6 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
     /** 카카오퀵 배송비 칸 (안 보이면 null) */
     deliveryQuote: quoteShown
       ? ({
-          pickupOptions,
-          pickupTime,
-          setPickupTime: setPickupChoice,
           hasAddress: quoteAddressList.length > 0,
           hasSchedule: selection.date !== null && selection.time !== null,
           result: currentQuote,
@@ -464,7 +462,7 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
           quoting,
           calculate: calculateDeliveryFee,
           orderTotal: summary.totalPrice,
-          testMode: quick.review,
+          testMode: false,
         } satisfies DeliveryQuoteState)
       : null,
     /** 결제 금액에 더해질 배송비 (계산된 경우만) */

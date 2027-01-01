@@ -73,7 +73,7 @@ export default async function Home() {
             <StoreQuickInfo />
             <ReservationPage
               tossMode={!toss ? "off" : toss.testMode || TOSS_CHECKOUT_PAUSED ? "test" : "live"}
-              quickMode={!quick ? "off" : quick.live ? "live" : "test"}
+              quickMode={!quick ? "off" : "live"}
             />
           </div>
           <StoreInfoSections bookHref={bookHref} customerReviews={customerReviews} />

@@ -55,13 +55,17 @@ export default function DeliveryFeePanel({
           <ul className="space-y-0.5 text-[12.5px]">
             {request.deliveryQuote.legs.map((leg) => (
               <li key={leg.address}>
-                · {leg.address} — {leg.fee > 0 ? `${leg.fee.toLocaleString("ko-KR")}원` : `무료 (카카오퀵 ${leg.quickPrice.toLocaleString("ko-KR")}원)`}
+                · {leg.address}{leg.km !== undefined ? ` (${leg.km}km)` : ""} —{" "}
+                {leg.fee > 0
+                  ? `${leg.fee.toLocaleString("ko-KR")}원`
+                  : `무료 (${request.deliveryQuote?.pricing === "table" ? "배송비표" : "카카오퀵"} ${leg.quickPrice.toLocaleString("ko-KR")}원)`}
               </li>
             ))}
           </ul>
           <p className="text-[12px] font-semibold text-danger">
             📌 카카오 T에서 픽업 {request.deliveryQuote.pickupTime} · 소형차(승용차)로 접수해 주세요.
             {request.deliveryQuote.sandbox ? " (시험 서버 금액)" : ""}
+            {request.deliveryQuote.pricing === "table" ? " 손님 배송비는 새순 배송비표 금액이고, 기사님 정산은 아래 기사님 칸의 카카오퀵 요금이에요." : ""}
           </p>
         </div>
       )}

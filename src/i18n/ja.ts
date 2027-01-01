@@ -642,8 +642,12 @@ export const ja: Messages = {
   },
 
   deliveryQuote: {
-    title: "配送料（カカオクイック・小型車）",
-    intro: "配送先とピックアップ時間で配送料を計算します。配送料はご予約時に商品代金と一緒にお支払いいただきます。",
+    title: "配送料",
+    intro: "配送料は店舗からの距離で計算します。住所と日時を入力すると自動で表示され、ご予約時に商品代金と一緒にお支払いいただきます。",
+    tableLine: (rows, perKm, redDay) =>
+      `店舗からの距離（平日）${rows}・17km超は1kmごとに+${perKm}・土日祝は+${redDay}`,
+    tableRow: (km, price) => `${km}kmまで${price}`,
+    legKm: (km) => `約${km}km`,
     pickupLabel: "ピックアップ時間（ドライバーが店舗で花を受け取る時間）",
     pickupOption: (time, minutesBefore) =>
       `${time} — お届け時間の${minutesBefore >= 60 ? `${Math.floor(minutesBefore / 60)}時間` : ""}${minutesBefore % 60 ? `${minutesBefore % 60}分` : ""}前`,

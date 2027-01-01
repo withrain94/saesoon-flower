@@ -1,10 +1,11 @@
+import { FEE_PER_KM_BEYOND, RED_DAY_EXTRA, SAESOON_FEE_TABLE } from "@/lib/deliveryQuote";
 import { useT } from "@/hooks/useLocale";
 import { DELIVERY_QUOTE_ID } from "./sections";
 import type { DeliveryQuoteState } from "./useReservation";
 
 /**
- * 카카오퀵 배송비 칸 (2026-12-29 사용자 요청) — 받는 분 칸 아래. 픽업 시간(받는 시간 1~3시간 전)을 고르고 [배송비 계산하기] →
- * 배송지마다 금액(무료 지역이면 무료배송) + 결제 금액 합계. 상태는 useReservation, 계산은 server/actions/deliveryQuote
+ * 배송비 칸 (2026-12-29 사용자 요청, 2027-01-01 새순 요금표로) — 받는 분 칸 아래. 주소·날짜·시간이 정해지면 자동 계산 →
+ * 배송지마다 거리·금액(무료 지역이면 무료배송) + 결제 금액 합계. 상태는 useReservation, 계산은 server/actions/deliveryQuote
  */
 export default function DeliveryQuoteField({ quote }: { quote: DeliveryQuoteState }) {
   const t = useT();
@@ -16,37 +17,21 @@ export default function DeliveryQuoteField({ quote }: { quote: DeliveryQuoteStat
       <p className="text-[15px] font-bold text-ink">🚚 {copy.title}</p>
       <p className="mt-1 text-[13px] text-body">{copy.intro}</p>
       {quote.testMode && <p className="mt-1 text-[12.5px] font-bold text-danger">{copy.testBadge}</p>}
+      <p className="mt-2 text-[12.5px] leading-relaxed text-sub">
+        {copy.tableLine(
+          SAESOON_FEE_TABLE.map((row) => copy.tableRow(row.maxKm, t.format.price(row.fee))).join(" · "),
+          t.format.price(FEE_PER_KM_BEYOND),
+          t.format.price(RED_DAY_EXTRA),
+        )}
+      </p>
 
-      {!quote.hasSchedule ? (
-        <p className="mt-3 text-[13px] font-semibold text-brand-dark">{copy.needSchedule}</p>
-      ) : quote.pickupOptions.length === 0 ? (
-        <p className="mt-3 text-[13px] font-semibold text-danger">{copy.noPickupOptions}</p>
-      ) : (
-        <div className="mt-3">
-          <label htmlFor="delivery-pickup-time" className="text-[13.5px] font-bold text-ink">
-            {copy.pickupLabel}
-          </label>
-          <select
-            id="delivery-pickup-time"
-            value={quote.pickupTime ?? ""}
-            onChange={(event) => quote.setPickupTime(event.target.value)}
-            className="mt-1.5 h-12 w-full rounded-lg border border-field bg-white px-3 text-[15px] text-ink focus:border-brand focus:outline-none"
-          >
-            {quote.pickupOptions.map((option) => (
-              <option key={option.time} value={option.time}>
-                {copy.pickupOption(option.time, option.minutesBefore)}
-              </option>
-            ))}
-          </select>
-          <p className="mt-1 text-[12.5px] text-sub">{copy.pickupNote}</p>
-        </div>
-      )}
+      {!quote.hasSchedule && <p className="mt-3 text-[13px] font-semibold text-brand-dark">{copy.needSchedule}</p>}
 
       {quote.hasSchedule && !quote.hasAddress && (
         <p className="mt-3 text-[13px] font-semibold text-brand-dark">{copy.needAddress}</p>
       )}
 
-      {quote.hasSchedule && quote.hasAddress && quote.pickupTime !== null && (
+      {quote.hasSchedule && quote.hasAddress && !result?.ok && (
         <button
           type="button"
           onClick={() => void quote.calculate()}
@@ -65,7 +50,10 @@ export default function DeliveryQuoteField({ quote }: { quote: DeliveryQuoteStat
             {result.quote.legs.map((leg) => (
               <li key={leg.address}>
                 <div className="flex justify-between gap-3">
-                  <span className="min-w-0 break-words">{leg.address}</span>
+                  <span className="min-w-0 break-words">
+                    {leg.address}
+                    {leg.km !== undefined && <span className="ml-1 text-sub">({copy.legKm(leg.km)})</span>}
+                  </span>
                   <span className="shrink-0 font-bold text-ink">{leg.fee > 0 ? t.format.price(leg.fee) : copy.legFree}</span>
                 </div>
                 {/* 10만원 이상인데 배송비가 1.5만원을 넘으면 — 넘는 돈만 손님 부담 (2027-01-01 사용자 요청) */}

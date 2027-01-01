@@ -1,6 +1,6 @@
 "use server";
 
-import { isPickupTimeAllowed } from "@/lib/deliveryQuote";
+import { courierPickupTime } from "@/lib/deliveryQuote";
 import { toNowInTimeZone } from "@/lib/time";
 import type { DeliveryQuote } from "@/types/reservation";
 import { getKakaoQuickEnv } from "../env";
@@ -26,15 +26,14 @@ const isTime = (value: unknown): value is string => typeof value === "string" &&
 export async function quoteDeliveryFee(input: unknown): Promise<DeliveryQuoteResponse> {
   const env = getKakaoQuickEnv();
   const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
-  // 시험 서버(운영 연동 전)는 ?quick=test 주소에서만
-  if (!env || (!env.live && raw.quickReview !== true)) return { ok: false, reason: "notConfigured" };
+  // 새순 요금표라 카카오퀵 운영 연동 없이도 모든 손님에게 (2027-01-01 사용자 결정) — 주소 찾기 키만 있으면 됨
+  if (!env) return { ok: false, reason: "notConfigured" };
 
-  const { date, time, pickupTime, addresses, orderTotal, addressTotals } = raw;
+  const { date, time, addresses, orderTotal, addressTotals } = raw;
   if (
     typeof date !== "string" ||
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
     !isTime(time) ||
-    !isTime(pickupTime) ||
     !Array.isArray(addresses) ||
     addresses.length === 0 ||
     addresses.length > 10 ||
@@ -50,7 +49,6 @@ export async function quoteDeliveryFee(input: unknown): Promise<DeliveryQuoteRes
     return { ok: false, reason: "invalid" };
   }
   const now = toNowInTimeZone(new Date());
-  if (!isPickupTimeAllowed(date, time, pickupTime, now)) return { ok: false, reason: "pickup" };
 
   const at = Date.now();
   if (at - windowStart > WINDOW_MS) {
@@ -63,7 +61,7 @@ export async function quoteDeliveryFee(input: unknown): Promise<DeliveryQuoteRes
   return computeDeliveryQuote({
     date,
     receiveTime: time,
-    pickupTime,
+    pickupTime: courierPickupTime(time),
     addresses: addresses as string[],
     orderTotal,
     addressTotals: addressTotals as number[] | undefined,
