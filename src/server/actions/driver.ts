@@ -176,13 +176,14 @@ export async function removeDriverPhoto(id: string, name: string): Promise<Drive
  */
 export async function answerCourierRequest(id: string, accept: boolean): Promise<{ error: string | null }> {
   const found = await getDriverReservation(id);
-  if (!found?.reservation.request.courier) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  const courier = found?.reservation.request.courier;
+  if (!found || !courier) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
   const { reservation, driver } = found;
-  if (courierAnswer(reservation.request.courier) !== "waiting") return { error: "이미 답한 요청이에요. 바꾸려면 매장(010-5954-3963)에 연락해 주세요." };
+  if (courierAnswer(courier) !== "waiting") return { error: "이미 답한 요청이에요. 바꾸려면 매장(010-5954-3963)에 연락해 주세요." };
   const answer = accept ? "accepted" : "declined";
   try {
     await updateReservation(id, {
-      request: { ...reservation.request, courier: { ...reservation.request.courier, answer, answeredAt: new Date().toISOString() } },
+      request: { ...reservation.request, courier: { ...courier, answer, answeredAt: new Date().toISOString() } },
     });
   } catch {
     return { error: "저장하지 못했어요. 잠시 후 다시 해 주세요." };
