@@ -280,6 +280,8 @@ export type DeliveryQuote = {
 
 /** 기사님께 부탁한 배송 기록 */
 export type CourierRecord = {
+  /** 부탁한 기사님 (lib/drivers, 2027-01-01 사용자 요청) — 없으면 처음 등록한 기사님(기사님이 한 명일 때 기록) */
+  driverId?: string;
   /** 기사님께 부탁 체크한 시각 */
   requestedAt: string;
   /** 카카오퀵 비용(원) — 아직 안 적었으면 null */
