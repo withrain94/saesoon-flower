@@ -288,6 +288,8 @@ export type CourierRecord = {
   requestedAt: string;
   /** 카카오퀵 비용(원) — 아직 안 적었으면 null */
   cost: number | null;
+  /** cost를 카카오퀵으로 자동 계산했으면 그 기록 (2027-01-01 사용자 요청) — 관리자가 손으로 다른 값을 저장하면 지움 */
+  costQuote?: CourierCostQuote;
   /** 기사님께 전할 특이사항 (기사님 화면 /driver 에 보임, 2026-12-29 사용자 요청) */
   note?: string;
   /** 기사님 답 (기사님 화면에서 수락·거절, 2026-12-29 사용자 요청) — 없으면 아직 답 전. 수락해야 최종 결정 */
@@ -301,6 +303,23 @@ export type CourierRecord = {
   deliveredSmsAt?: string;
   /** 기사님께 배송비(실지급)를 드린 시각 — 정산 화면에서 날짜마다 [지급 완료] (2026-12-30 사용자 요청) */
   paidAt?: string;
+};
+
+/** 기사님 요금 자동 계산 기록 */
+export type CourierCostQuote = {
+  /** 계산한 금액 (원) */
+  cost: number;
+  /** 카카오퀵 픽업 시각 "13:00" */
+  pickupTime: string;
+  /** customer = 손님이 신청 때 받은 카카오퀵 금액 / kakao = 관리자 화면에서 새로 조회 */
+  source: "customer" | "kakao";
+  /** 지난 예약·14일보다 먼 예약이라 지금 시각 기준 금액인지 */
+  estimated: boolean;
+  /** 카카오 시험 서버 금액인지 (운영 연동 전 — 실제 금액과 다를 수 있음) */
+  sandbox: boolean;
+  /** 계산한 배송지 수 */
+  legs: number;
+  quotedAt: string;
 };
 
 /** 배송비 확인 기록 */
