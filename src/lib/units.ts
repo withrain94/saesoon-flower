@@ -80,8 +80,13 @@ export function emptyMessage(product: Product): UnitMessage {
   };
 }
 
+/** 배송지 한 줄 = 주소 + 상세주소 (2027-01-01 상세주소 칸 추가 — 저장·관리자·기사님 화면은 예전처럼 한 줄) */
+export function fullRecipientAddress(recipient: Pick<Recipient, "address" | "addressDetail">) {
+  return [recipient.address.trim(), (recipient.addressDetail ?? "").trim()].filter(Boolean).join(" ");
+}
+
 export function isEmptyRecipient(recipient: Recipient) {
-  return !recipient.name.trim() && !recipient.phone.trim() && !recipient.address.trim();
+  return !recipient.name.trim() && !recipient.phone.trim() && !fullRecipientAddress(recipient);
 }
 
 export function isEmptyTopper(topper: Topper) {
@@ -198,7 +203,7 @@ export function resolveUnits(
  * withAddress: 배송지까지 붙임 — "홍길동 · 010-1234-5678 · 전주시 …"
  */
 export function describeRecipient(recipient: Recipient, t: Messages = ko, withAddress = false) {
-  const text = [recipient.name, recipient.phone, withAddress && recipient.address.trim()].filter(Boolean).join(" · ");
+  const text = [recipient.name, recipient.phone, withAddress && fullRecipientAddress(recipient)].filter(Boolean).join(" · ");
   return text || t.recipient.describeEmpty;
 }
 

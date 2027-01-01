@@ -7,6 +7,7 @@ import {
   describeMessage,
   describeRecipient,
   describeTopper,
+  fullRecipientAddress,
   getUnitLabel,
   needsDeliveryAddress,
   type ResolvedUnit,
@@ -83,7 +84,7 @@ export default function UnitDetailCard({
         </div>
         {recipientCopied ? (
           <CopiedValue>
-            {withAddress && !recipient.name && !recipient.phone && !recipient.address.trim()
+            {withAddress && !recipient.name && !recipient.phone && !fullRecipientAddress(recipient)
               ? t.recipient.copiedEmptyDelivery
               : describeRecipient(recipient, t, withAddress)}
           </CopiedValue>
@@ -130,7 +131,7 @@ export default function UnitDetailCard({
                   id={`${idPrefix}-recipient-address`}
                   type="text"
                   required
-                  maxLength={200}
+                  maxLength={140}
                   value={own.recipient.address}
                   onChange={(event) => actions.setRecipient(target, { address: event.target.value })}
                   aria-label={t.recipient.addressAria}
@@ -139,18 +140,23 @@ export default function UnitDetailCard({
                 />
                 <AddressSearchButton
                   onSelect={(address) => {
-                    actions.setRecipient(target, { address: `${address} ` });
-                    // 고른 뒤 바로 동·호수를 이어 적도록 칸 끝으로
-                    requestAnimationFrame(() => {
-                      const input = document.getElementById(`${idPrefix}-recipient-address`);
-                      if (input instanceof HTMLInputElement) {
-                        input.focus();
-                        input.setSelectionRange(input.value.length, input.value.length);
-                      }
-                    });
+                    actions.setRecipient(target, { address });
+                    // 고른 뒤 바로 상세주소 칸으로
+                    requestAnimationFrame(() => document.getElementById(`${idPrefix}-recipient-address-detail`)?.focus());
                   }}
                 />
-                <p className="basis-full px-1 text-[12.5px] text-sub">{t.recipient.addressSearchHint}</p>
+                {/* 상세주소 따로 칸 (2027-01-01 사용자 요청) — 선택, 저장할 땐 주소 뒤에 붙임 */}
+                <input
+                  id={`${idPrefix}-recipient-address-detail`}
+                  type="text"
+                  maxLength={59}
+                  value={own.recipient.addressDetail ?? ""}
+                  onChange={(event) => actions.setRecipient(target, { addressDetail: event.target.value })}
+                  aria-label={t.recipient.addressDetailAria}
+                  placeholder={t.recipient.addressDetailPlaceholder}
+                  className={`basis-full ${inputClassName}`}
+                />
+                <p className="basis-full px-1 text-[12.5px] text-sub">{t.recipient.addressDetailHint}</p>
               </div>
             )}
           </div>

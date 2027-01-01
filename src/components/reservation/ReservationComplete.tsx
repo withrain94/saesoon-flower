@@ -8,6 +8,7 @@ import {
   describeMessage,
   describeRecipient,
   describeTopper,
+  fullRecipientAddress,
   getUnitLabel,
   needsDeliveryAddress,
   type ResolvedUnit,
@@ -144,7 +145,7 @@ export default function ReservationComplete({
             </p>
             <p className="mt-1 text-body">{t.complete.recipient(describeRecipient(recipient, t))}</p>
             {needsDeliveryAddress(reservation.receiveMethod, unit.product.category) && (
-              <p className="text-body">{t.complete.address(recipient.address.trim())}</p>
+              <p className="text-body">{t.complete.address(fullRecipientAddress(recipient))}</p>
             )}
             {topperAvailable && <p className="text-body">{describeTopper(topper, t)}</p>}
             <p className="text-body">{t.complete.message(describeMessage(message, t))}</p>

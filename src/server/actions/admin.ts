@@ -21,6 +21,8 @@ import { sendDueAutoSms } from "../autoSms";
 import { findDriver, readDrivers } from "../driverAccess";
 import { notifyDriverOfRequest } from "../driverNotify";
 import { getAdminEmails, getSupabaseEnv } from "../env";
+import { computeCourierCost, courierCostErrorText } from "../kakaoQuick";
+import { toNowInTimeZone } from "@/lib/time";
 import { sendSms } from "../sms";
 import { removeReservationFromNotionDate, syncReservationToNotion, type NotionSyncResult } from "../notion";
 import { getReservation, listCourierReservations, updateReservation } from "../reservations";
@@ -301,15 +303,29 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
     driver = driverId ? (drivers.find((candidate) => candidate.id === driverId) ?? null) : drivers.length === 1 ? drivers[0] : null;
     if (!driver && drivers.length > 0) return { error: "부탁할 기사님을 먼저 골라 주세요." };
   }
+  // 요금을 안 적었으면 카카오퀵 기준 요금을 자동으로 (2027-01-01 사용자 요청) — 실패해도 부탁은 저장, 안내만
+  let costQuote = reservation.request.courier?.costQuote;
+  let autoError: string | null = null;
+  if (requested && cost === null) {
+    const result = await computeCourierCost(reservation.request, toNowInTimeZone(new Date()));
+    if (result.ok) {
+      costQuote = result.quote;
+      cost = result.quote.cost;
+    } else autoError = courierCostErrorText(result);
+  } else if (cost !== costQuote?.cost) costQuote = undefined;
   if (!requested) delete request.courier;
   // 특이사항(note, 기사님 화면용)은 그대로 둠
-  else
+  else {
+    const { costQuote: _previous, ...rest } = reservation.request.courier ?? {};
+    void _previous;
     request.courier = {
       ...(driver ? { driverId: driver.id } : {}),
-      ...reservation.request.courier,
+      ...rest,
       requestedAt: reservation.request.courier?.requestedAt ?? new Date().toISOString(),
       cost,
+      ...(costQuote ? { costQuote } : {}),
     };
+  }
   try {
     await updateReservation(id, { request });
   } catch {
@@ -317,11 +333,30 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   }
   const smsError = newRequest ? await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.") : null;
   refresh();
-  return {
-    error: null,
-    savedAt: Date.now(),
-    notice: newRequest ? (smsError ? `⚠️ 기사님 문자: ${smsError}` : `📱 ${driverLabel(driver?.name)}께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.`) : undefined,
-  };
+  const notices = [
+    newRequest ? (smsError ? `⚠️ 기사님 문자: ${smsError}` : `📱 ${driverLabel(driver?.name)}께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.`) : null,
+    autoError ? `⚠️ ${autoError}` : null,
+  ].filter(Boolean);
+  return { error: null, savedAt: Date.now(), notice: notices.length > 0 ? notices.join("\n") : undefined };
+}
+
+/** 기사님 카카오퀵 기준 요금 다시 계산 (관리자 상세 버튼, 2027-01-01 사용자 요청) — 카카오에 새로 물어봄 */
+export async function recalcCourierCost(id: string): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
+  const reservation = await getReservation(id).catch(() => null);
+  if (!reservation?.request.courier) return { error: "기사님께 부탁한 배송이 아니에요." };
+  // 손님 신청 때 금액이 아니라 지금 주소로 새로 조회
+  const result = await computeCourierCost({ ...reservation.request, deliveryQuote: undefined }, toNowInTimeZone(new Date()));
+  if (!result.ok) return { error: courierCostErrorText(result) };
+  const courier = { ...reservation.request.courier, cost: result.quote.cost, costQuote: result.quote };
+  try {
+    await updateReservation(id, { request: { ...reservation.request, courier } });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  refresh();
+  return { error: null, savedAt: Date.now() };
 }
 
 /**

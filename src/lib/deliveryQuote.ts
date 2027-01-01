@@ -147,6 +147,26 @@ export function describeDeliveryQuote(quote: DeliveryQuote) {
   return `카카오퀵(소형차) 픽업 ${quote.pickupTime} · ${fee}${quote.estimated ? " · 14일보다 먼 예약이라 예상 금액" : ""}`;
 }
 
+/**
+ * 기사님 카카오퀵 기준 요금 자동 계산 (관리자, 2027-01-01 사용자 요청) — 픽업 시간 = 받는 시간 1시간 전 (자정 전으로는 안 넘어감)
+ */
+export function courierPickupTime(receiveTime: string) {
+  return toTime(Math.max(0, toMinutes(receiveTime) - PICKUP_OFFSETS_MINUTES[0]));
+}
+
+/** 카카오퀵에 보낼 픽업 시각 — 이미 지났거나 30분 안이거나 14일보다 멀면 null (지금 기준 금액) */
+export function courierWishTime(date: string, pickupTime: string, now: Now) {
+  if (date < now.dateKey) return null;
+  if (date === now.dateKey && toMinutes(pickupTime) < now.minutes + QUICK_MIN_LEAD_MINUTES) return null;
+  return pickupWishTime(date, pickupTime, now);
+}
+
+/** 손님이 신청 때 받은 카카오퀵 금액 합계 (무료배송이어도 카카오퀵 금액) — 없으면 null */
+export function quickCostFromQuote(quote: DeliveryQuote | undefined) {
+  if (!quote || quote.legs.length === 0) return null;
+  return quote.legs.reduce((sum, leg) => sum + leg.quickPrice, 0);
+}
+
 /** 서버가 계산한 배송비를 예약에 붙임 — 합계·PayPal 금액에 더함 */
 export function withDeliveryQuote(request: ReservationRequest, quote: DeliveryQuote): ReservationRequest {
   const totalPrice = request.totalPrice + quote.fee;

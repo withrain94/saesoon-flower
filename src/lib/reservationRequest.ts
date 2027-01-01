@@ -13,7 +13,7 @@ import {
 import { isGraduationTopperDate } from "@/lib/graduationTopper";
 import { getPaypalAmount } from "@/lib/payment";
 import { getChocolateItems, getOrderItems, needsColorChoice } from "@/lib/selection";
-import { getBlackboardText, needsDeliveryAddress, type ResolvedUnit } from "@/lib/units";
+import { fullRecipientAddress, getBlackboardText, needsDeliveryAddress, type ResolvedUnit } from "@/lib/units";
 import type { Locale } from "@/types/i18n";
 import type {
   BusinessDocumentType,
@@ -80,7 +80,7 @@ function toDelivery(
     unitNo: unit.unitNo,
     recipientName: recipient.name.trim(),
     recipientPhone: recipient.phone.trim(),
-    recipientAddress: needsDeliveryAddress(receiveMethod, unit.product.category) ? recipient.address.trim() : "",
+    recipientAddress: needsDeliveryAddress(receiveMethod, unit.product.category) ? fullRecipientAddress(recipient) : "",
     topperSender: topperAvailable ? topper.sender.trim() : "",
     topperCourse: topperAvailable && topperEvent?.topperAsksCourse ? topper.course.trim() : "",
     messageType: message.type,

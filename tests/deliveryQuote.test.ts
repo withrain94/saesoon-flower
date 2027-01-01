@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 import { getDeliveryFeeState, toPickupRequest } from "@/lib/deliveryFee";
 import {
   classifyFreeRule,
+  courierPickupTime,
+  courierWishTime,
+  quickCostFromQuote,
   deliveryQuoteKey,
   isFreeLeg,
   isPickupTimeAllowed,
@@ -149,5 +152,34 @@ describe("배송비를 예약에 붙임", () => {
     assert.equal(changed.request.totalPrice, 60000);
     assert.equal(changed.request.deliveryQuote, undefined);
     assert.match(changed.memoLine, /배송비 12,200원 합계에서 뺌/);
+  });
+});
+
+describe("기사님 카카오퀵 기준 요금 자동 계산 (2027-01-01)", () => {
+  const now = { dateKey: "2027-01-01", minutes: 10 * 60 } as never;
+  it("픽업 = 받는 시간 1시간 전", () => {
+    assert.equal(courierPickupTime("14:00"), "13:00");
+    assert.equal(courierPickupTime("00:30"), "00:00");
+  });
+  it("지난 예약·30분 안은 지금 기준(null), 앞으로는 그 시각", () => {
+    assert.equal(courierWishTime("2026-12-31", "13:00", now), null);
+    assert.equal(courierWishTime("2027-01-01", "10:20", now), null);
+    assert.equal(courierWishTime("2027-01-01", "11:00", now), "2027-01-01T11:00:00+09:00");
+    assert.equal(courierWishTime("2027-02-20", "11:00", now), null);
+  });
+  it("손님 신청 때 금액은 무료배송이어도 카카오퀵 금액 합", () => {
+    const quote = {
+      pickupTime: "13:00",
+      fee: 0,
+      legs: [
+        { address: "a", fee: 0, quickPrice: 9800, freeRule: "nearby" as const },
+        { address: "b", fee: 12000, quickPrice: 12000, freeRule: null },
+      ],
+      estimated: false,
+      sandbox: false,
+      quotedAt: "",
+    };
+    assert.equal(quickCostFromQuote(quote), 21800);
+    assert.equal(quickCostFromQuote(undefined), null);
   });
 });

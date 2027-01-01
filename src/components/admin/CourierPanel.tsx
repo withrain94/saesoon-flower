@@ -9,7 +9,7 @@ import { formatAdminDateTime } from "@/lib/adminFormat";
 import { parseCourierCost, withholding } from "@/lib/courierSettlement";
 import { canSendDriverReadySms, courierAnswer, DRIVER_NOTE_MAX, type DriverReadySmsStatus } from "@/lib/driverJobs";
 import { courierDriverId, driverLabel, type DriverOption } from "@/lib/drivers";
-import { setCourier } from "@/server/actions/admin";
+import { recalcCourierCost, setCourier } from "@/server/actions/admin";
 import { removeDriverPhotoByAdmin, resendDriverRequestSms, sendDriverReadySms, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
 import type { CompletionPhoto } from "@/server/completionPhotos";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
@@ -42,6 +42,12 @@ export default function CourierPanel({
   const [noteSaved, setNoteSaved] = useState(false);
   const [photos, setPhotos] = useState(driverPhotos);
   const [costText, setCostText] = useState(courier?.cost != null ? String(courier.cost) : "");
+  // 서버가 요금을 자동으로 채우면(카카오퀵) 입력 칸도 따라감
+  const [shownCost, setShownCost] = useState(courier?.cost ?? null);
+  if ((courier?.cost ?? null) !== shownCost) {
+    setShownCost(courier?.cost ?? null);
+    setCostText(courier?.cost != null ? String(courier.cost) : "");
+  }
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -69,6 +75,17 @@ export default function CourierPanel({
         setSaved(true);
         setNotice(result.notice ?? null);
       }
+    });
+  };
+
+  const recalc = () => {
+    setError(null);
+    setSaved(false);
+    setNotice(null);
+    startTransition(async () => {
+      const result = await recalcCourierCost(id).catch(() => ({ error: "카카오퀵 요금을 불러오지 못했어요." }));
+      if (result.error) setError(result.error);
+      else setNotice("🔄 카카오퀵 요금을 다시 계산했어요.");
     });
   };
 
@@ -215,7 +232,26 @@ export default function CourierPanel({
               {isPending ? "저장 중…" : "저장"}
             </button>
           </label>
-          <p className="text-[12px] text-sub">기록용이에요 · 실제 카카오퀵 주문·결제는 안 돼요</p>
+          {courier.costQuote && courier.costQuote.cost === courier.cost ? (
+            <p className="text-[12px] text-sub">
+              🤖 카카오퀵 소형차 자동 계산 · 픽업 {courier.costQuote.pickupTime}
+              {courier.costQuote.legs > 1 ? ` · 배송지 ${courier.costQuote.legs}곳 합계` : ""}
+              {courier.costQuote.source === "customer" ? " · 손님 신청 때 금액" : ""}
+              {courier.costQuote.estimated ? " · 지금 시각 기준 금액" : ""}
+              {courier.costQuote.sandbox && <b className="text-danger"> · 카카오 시험 서버 금액이라 실제와 다를 수 있어요</b>}
+            </p>
+          ) : courier.cost != null ? (
+            <p className="text-[12px] text-sub">✍️ 직접 적은 금액</p>
+          ) : null}
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={recalc}
+            className="rounded-full border border-field bg-white px-3 py-1 text-[12.5px] font-semibold text-body disabled:opacity-60"
+          >
+            🔄 카카오퀵으로 {courier.cost != null ? "다시 " : ""}계산
+          </button>
+          <p className="text-[12px] text-sub">기록용이에요 · 실제 카카오퀵 주문·결제는 안 돼요 · 금액은 직접 고쳐 저장할 수 있어요</p>
           {preview ? (
             <p className="text-[12.5px] text-sub">
               3.3% 원천징수 {ko.format.price(preview.tax)} → 실지급 <b className="text-ink">{ko.format.price(preview.net)}</b>
@@ -280,7 +316,7 @@ export default function CourierPanel({
           </Link>
         </div>
       )}
-      {notice && !isPending && <p className="text-[12.5px] font-semibold text-brand-dark">{notice}</p>}
+      {notice && !isPending && <p className="whitespace-pre-line text-[12.5px] font-semibold text-brand-dark">{notice}</p>}
       {saved && !isPending && (
         <p aria-live="polite" className="text-[12px] text-brand-dark">
           저장했어요.

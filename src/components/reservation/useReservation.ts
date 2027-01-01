@@ -28,7 +28,7 @@ import { submitReservation } from "@/server/actions/reservation";
 import { quoteDeliveryFee, type DeliveryQuoteResponse } from "@/server/actions/deliveryQuote";
 import { getEventOn } from "@/data/events";
 import { deliveryQuoteKey, isPickupTimeAllowed, pickupTimeOptions, quoteAddresses } from "@/lib/deliveryQuote";
-import { needsDeliveryAddress } from "@/lib/units";
+import { fullRecipientAddress, needsDeliveryAddress } from "@/lib/units";
 import {
   defaultUnitDetail,
   getOrderUnits,
@@ -147,7 +147,7 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
   const addressUnits = units.filter((target) => needsDeliveryAddress(receiveMethod, target.unit.product.category));
   const quoteShown = quick.active && receiveMethod === "delivery" && !eventFlower && addressUnits.length > 0;
   const quoteAddressList = quoteAddresses(
-    addressUnits.map((target) => ({ category: target.unit.product.category, recipientAddress: target.recipient.address })),
+    addressUnits.map((target) => ({ category: target.unit.product.category, recipientAddress: fullRecipientAddress(target.recipient) })),
   );
   const pickupOptions =
     selection.date !== null && selection.time !== null && now !== null

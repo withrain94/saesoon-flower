@@ -5,12 +5,16 @@ import { businessInfo } from "@/data/shop";
 import { isInstitutionAddress } from "@/lib/deliveryFee";
 import {
   classifyFreeRule,
+  courierPickupTime,
+  courierWishTime,
   isFreeLeg,
   pickupWishTime,
+  quickCostFromQuote,
+  quoteAddresses,
   type GeocodedPlace,
 } from "@/lib/deliveryQuote";
 import type { Now } from "@/lib/time";
-import type { DeliveryQuote } from "@/types/reservation";
+import type { CourierCostQuote, DeliveryQuote, ReservationRequest } from "@/types/reservation";
 import { getKakaoQuickEnv } from "./env";
 
 /**
@@ -197,5 +201,79 @@ export async function computeDeliveryQuote(input: {
   } catch (error) {
     console.error("[kakaoQuick] 배송비 조회 실패", error instanceof Error ? error.message : "unknown");
     return { ok: false, reason: "failed" };
+  }
+}
+
+export type CourierCostResult =
+  | { ok: true; quote: CourierCostQuote }
+  | { ok: false; reason: "notConfigured" | "failed" | "noAddress" }
+  | { ok: false; reason: "address"; address: string };
+
+/**
+ * 기사님 카카오퀵 기준 요금 (관리자, 2027-01-01 사용자 요청) — 배송지마다 매장 → 배송지 소형차 카카오퀵 금액의 합.
+ * 손님이 신청 때 카카오퀵 금액을 받았으면 그 값(같은 픽업 시간), 아니면 받는 시간 1시간 전 픽업으로 새로 조회.
+ * 지난 예약·30분 안·14일보다 먼 예약은 지금 기준 금액. 무료배송과 상관없이 카카오퀵 금액 그대로 (기사님께 드릴 기준)
+ */
+export async function computeCourierCost(request: ReservationRequest, now: Now): Promise<CourierCostResult> {
+  const fromCustomer = quickCostFromQuote(request.deliveryQuote);
+  if (fromCustomer !== null && request.deliveryQuote) {
+    const quote = request.deliveryQuote;
+    return {
+      ok: true,
+      quote: {
+        cost: fromCustomer,
+        pickupTime: quote.pickupTime,
+        source: "customer",
+        estimated: quote.estimated,
+        sandbox: quote.sandbox,
+        legs: quote.legs.length,
+        quotedAt: quote.quotedAt,
+      },
+    };
+  }
+  const addresses = quoteAddresses(request.deliveries);
+  if (addresses.length === 0) return { ok: false, reason: "noAddress" };
+  const env = getKakaoQuickEnv();
+  if (!env) return { ok: false, reason: "notConfigured" };
+  try {
+    const shop = await geocodeAddress(businessInfo.address, env.restKey);
+    if (!shop) return { ok: false, reason: "failed" };
+    const pickupTime = courierPickupTime(request.time);
+    const wishTime = courierWishTime(request.date, pickupTime, now);
+    let cost = 0;
+    for (const address of addresses) {
+      const place = await geocodeAddress(address, env.restKey);
+      if (!place) return { ok: false, reason: "address", address };
+      cost += await quickPrice(env, shop, place, wishTime);
+    }
+    return {
+      ok: true,
+      quote: {
+        cost,
+        pickupTime,
+        source: "kakao",
+        estimated: wishTime === null,
+        sandbox: !env.live,
+        legs: addresses.length,
+        quotedAt: new Date().toISOString(),
+      },
+    };
+  } catch (error) {
+    console.error("[kakaoQuick] 기사님 요금 조회 실패", error instanceof Error ? error.message : "unknown");
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/** 관리자 화면 안내 문구 */
+export function courierCostErrorText(result: Exclude<CourierCostResult, { ok: true }>) {
+  switch (result.reason) {
+    case "notConfigured":
+      return "카카오퀵 연결 키가 없어 자동 계산을 못 했어요. 요금을 직접 적어 주세요.";
+    case "noAddress":
+      return "배송지 주소가 없어 자동 계산을 못 했어요. (호접난 식당 배송은 직접 적어 주세요)";
+    case "address":
+      return `카카오에서 주소를 못 찾았어요: ${result.address} — 주소를 고치거나 요금을 직접 적어 주세요.`;
+    default:
+      return "카카오퀵 요금을 불러오지 못했어요. 잠시 후 다시 계산하거나 직접 적어 주세요.";
   }
 }

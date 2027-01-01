@@ -66,6 +66,8 @@ export type Recipient = {
   phone: string;
   /** 배송지 주소 — 배송일 때만 (호접난은 식당 칸을 씀) */
   address: string;
+  /** 상세주소(동·호수 등) — 신청서 따로 칸 (2027-01-01 사용자 요청). 저장할 땐 address 뒤에 붙여 recipientAddress 한 줄로 */
+  addressDetail?: string;
 };
 
 /** 상품 1개에 들어갈 메시지 */
