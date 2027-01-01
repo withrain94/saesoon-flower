@@ -11,11 +11,13 @@ import { setCourierDayPaid } from "@/server/actions/admin";
  */
 export default function CourierDayPaidButton({
   dateKey,
+  driverId,
   paid,
   paidAt,
   net,
 }: {
   dateKey: string;
+  driverId: string;
   paid: "all" | "none" | "partial";
   paidAt: string | null;
   net: number;
@@ -26,7 +28,7 @@ export default function CourierDayPaidButton({
     if (!next && !window.confirm("지급 완료 표시를 지울까요?")) return;
     setError(null);
     startTransition(async () => {
-      const result = await setCourierDayPaid(dateKey, next);
+      const result = await setCourierDayPaid(dateKey, next, driverId);
       if (result.error) setError(result.error);
     });
   };

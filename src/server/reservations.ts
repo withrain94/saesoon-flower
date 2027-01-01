@@ -165,7 +165,7 @@ export async function listPostpaidReservations(): Promise<StoredReservation[]> {
   return (data as ReservationRow[]).map(fromRow);
 }
 
-/** 기사님께 부탁한 배송 예약 전체 (받는 날 늦은 순, 취소 포함) — 관리자 "기사님 배송 정산" 화면·기사님 화면(/driver)용. 호출 전에 requireAdmin() 또는 hasDriverSession() 필수 */
+/** 기사님께 부탁한 배송 예약 전체 (받는 날 늦은 순, 취소 포함) — 관리자 "기사님 배송 정산" 화면·기사님 화면(/driver)용. 호출 전에 requireAdmin() 또는 getSessionDriver() 필수 */
 export async function listCourierReservations(): Promise<StoredReservation[]> {
   const { data, error } = await createDatabaseClient()
     .from(TABLE)

@@ -1,5 +1,6 @@
 import { describeChocolates, describeDeliveryAddress, describeDeliveryMessage, formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { phoneDigits } from "@/lib/customerLookup";
+import { courierDriverId } from "@/lib/drivers";
 import { formatReceiptNumber } from "@/lib/format";
 import { getSavedItemKindName } from "@/lib/selection";
 import type { CourierRecord, ReservationStatus, StoredReservation } from "@/types/reservation";
@@ -104,10 +105,10 @@ export function buildDriverJob(reservation: StoredReservation): DriverJob {
   };
 }
 
-/** 기사님 화면 목록 — 받는 날·시간 순 */
-export function buildDriverJobs(reservations: StoredReservation[], fromDateKey: string): DriverJob[] {
+/** 기사님 화면 목록 — 그 기사님께 부탁한 배송만, 받는 날·시간 순 */
+export function buildDriverJobs(reservations: StoredReservation[], fromDateKey: string, driverId: string): DriverJob[] {
   return reservations
-    .filter((reservation) => isDriverJob(reservation, fromDateKey))
+    .filter((reservation) => isDriverJob(reservation, fromDateKey) && courierDriverId(reservation.request.courier) === driverId)
     .sort((a, b) => (a.request.date + a.request.time).localeCompare(b.request.date + b.request.time))
     .map(buildDriverJob);
 }

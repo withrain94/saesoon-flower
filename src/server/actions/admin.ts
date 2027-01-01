@@ -13,10 +13,12 @@ import { formatReceiptNumber } from "@/lib/format";
 import { applyProductEdit, productEditErrorText, type ProductEditInput } from "@/lib/productEdit";
 import { toPickupRequest } from "@/lib/deliveryFee";
 import { COURIER_COST_MAX, isCourierRequested } from "@/lib/courierSettlement";
+import { courierDriverId, driverLabel } from "@/lib/drivers";
 import { applyPostpaidInput, type PostpaidInput } from "@/lib/postpaid";
 import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit";
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
 import { sendDueAutoSms } from "../autoSms";
+import { findDriver, readDrivers } from "../driverAccess";
 import { notifyDriverOfRequest } from "../driverNotify";
 import { getAdminEmails, getSupabaseEnv } from "../env";
 import { sendSms } from "../sms";
@@ -279,8 +281,9 @@ export async function setDeliveryFee(id: string, state: "paid" | "free" | "none"
 /**
  * 기사님께 부탁 + 카카오퀵 비용 저장 (상세 화면, 2026-12-29 사용자 요청).
  * requested=false면 기록을 지움. cost는 원 단위(null = 아직 모름)
+ * driverId = 부탁할 기사님 (새로 부탁할 때만 씀, 기사님이 여러 명이면 꼭 골라야 함 — 2027-01-01 사용자 요청)
  */
-export async function setCourier(id: string, requested: boolean, cost: number | null): Promise<AdminFormState> {
+export async function setCourier(id: string, requested: boolean, cost: number | null, driverId: string | null = null): Promise<AdminFormState> {
   await requireAdmin();
   if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
   if (cost !== null && (!Number.isInteger(cost) || cost < 0 || cost > COURIER_COST_MAX)) {
@@ -292,9 +295,21 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   const request: ReservationRequest = { ...reservation.request };
   // 새로 부탁하면 기사님께 문자 → 기사님이 기사님 화면에서 수락해야 최종 결정 (2026-12-29 사용자 요청)
   const newRequest = requested && !reservation.request.courier;
+  let driver: Awaited<ReturnType<typeof findDriver>> = null;
+  if (newRequest) {
+    const drivers = await readDrivers(true).catch(() => []);
+    driver = driverId ? (drivers.find((candidate) => candidate.id === driverId) ?? null) : drivers.length === 1 ? drivers[0] : null;
+    if (!driver && drivers.length > 0) return { error: "부탁할 기사님을 먼저 골라 주세요." };
+  }
   if (!requested) delete request.courier;
   // 특이사항(note, 기사님 화면용)은 그대로 둠
-  else request.courier = { ...reservation.request.courier, requestedAt: reservation.request.courier?.requestedAt ?? new Date().toISOString(), cost };
+  else
+    request.courier = {
+      ...(driver ? { driverId: driver.id } : {}),
+      ...reservation.request.courier,
+      requestedAt: reservation.request.courier?.requestedAt ?? new Date().toISOString(),
+      cost,
+    };
   try {
     await updateReservation(id, { request });
   } catch {
@@ -305,20 +320,22 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   return {
     error: null,
     savedAt: Date.now(),
-    notice: newRequest ? (smsError ? `⚠️ 기사님 문자: ${smsError}` : "📱 기사님께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.") : undefined,
+    notice: newRequest ? (smsError ? `⚠️ 기사님 문자: ${smsError}` : `📱 ${driverLabel(driver?.name)}께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.`) : undefined,
   };
 }
 
 /**
- * 기사님 배송비 지급 완료 (정산 화면 날짜마다, 2026-12-30 사용자 요청) — 그날 기사님 배송 전부에 표시하거나(paid) 지움.
+ * 기사님 배송비 지급 완료 (정산 화면 날짜마다, 2026-12-30 사용자 요청) — 그날 그 기사님 배송 전부에 표시하거나(paid) 지움.
  * 실지급은 하루 합계로 계산해서 날짜 단위로 체크
  */
-export async function setCourierDayPaid(dateKey: string, paid: boolean): Promise<AdminFormState> {
+export async function setCourierDayPaid(dateKey: string, paid: boolean, driverId: string): Promise<AdminFormState> {
   await requireAdmin();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return { error: "잘못된 요청이에요." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || typeof driverId !== "string") return { error: "잘못된 요청이에요." };
   const reservations = await listCourierReservations().catch(() => null);
   if (!reservations) return { error: "예약을 불러오지 못했어요." };
-  const targets = reservations.filter((r) => r.request.date === dateKey && isCourierRequested(r.request));
+  const targets = reservations.filter(
+    (r) => r.request.date === dateKey && isCourierRequested(r.request) && courierDriverId(r.request.courier) === driverId,
+  );
   if (targets.length === 0) return { error: "그날 기사님 배송이 없어요." };
   const stamp = new Date().toISOString();
   try {

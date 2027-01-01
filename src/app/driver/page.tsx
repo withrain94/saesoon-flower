@@ -6,7 +6,8 @@ import { buildDriverJobs, type DriverJob } from "@/lib/driverJobs";
 import { toNowInTimeZone } from "@/lib/time";
 import { driverLogout } from "@/server/actions/driver";
 import { listCompletionPhotos, listDriverPhotos, MAX_DRIVER_PHOTOS, type CompletionPhoto } from "@/server/completionPhotos";
-import { hasDriverSession } from "@/server/driverAccess";
+import { driverLabel } from "@/lib/drivers";
+import { getSessionDriver } from "@/server/driverAccess";
 import { listCourierReservations } from "@/server/reservations";
 
 export const metadata: Metadata = {
@@ -19,12 +20,12 @@ export const dynamic = "force-dynamic";
 
 /**
  * 기사님 전용 배송 화면 (2026-12-29 사용자 요청) — 관리자 화면 대신, 문자 없이.
- * 기사님 번호를 넣어야 보이고(server/driverAccess), "기사님께 부탁"한 오늘 이후 배송만, 가격 없이.
+ * 기사님 번호를 넣어야 보이고(server/driverAccess), 그 기사님께 부탁한 오늘 이후 배송만, 가격 없이.
  * 매장 완성 사진을 보고, 배송 완료 사진을 올리면 매장 텔레그램 알림
  */
 export default async function DriverPage() {
-  const signedIn = await hasDriverSession().catch(() => false);
-  if (!signedIn) {
+  const driver = await getSessionDriver().catch(() => null);
+  if (!driver) {
     return (
       <main className="mx-auto max-w-md px-4 py-8">
         <h1 className="mb-1 text-[20px] font-extrabold text-ink">🛵 새순꽃집 배송 목록</h1>
@@ -36,7 +37,7 @@ export default async function DriverPage() {
 
   const today = toNowInTimeZone(new Date()).dateKey;
   const reservations = await listCourierReservations().catch(() => null);
-  const jobs = reservations ? buildDriverJobs(reservations, today) : [];
+  const jobs = reservations ? buildDriverJobs(reservations, today, driver.id) : [];
   const photos = await Promise.all(
     jobs.map(async (job) => {
       const [made, delivered] = await Promise.all([
@@ -58,7 +59,7 @@ export default async function DriverPage() {
         </form>
       </div>
       <p className="mb-3 text-[13px] text-body">
-        오늘 이후 부탁드린 배송이에요. 새 요청은 <b>[수락]</b>을 눌러야 확정돼요. 배송하신 뒤 <b>배송 완료 사진</b>을 올려 주세요. 문의 010-5954-3963
+        {driver.name && <b>{driverLabel(driver.name)}, </b>}오늘 이후 부탁드린 배송이에요. 새 요청은 <b>[수락]</b>을 눌러야 확정돼요. 배송하신 뒤 <b>배송 완료 사진</b>을 올려 주세요. 문의 010-5954-3963
       </p>
       {!reservations ? (
         <p className="rounded-xl bg-white px-4 py-5 text-[14px] text-danger">목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>

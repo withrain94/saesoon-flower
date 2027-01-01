@@ -2,8 +2,10 @@ import "server-only";
 
 import { bookingSiteUrl } from "@/data/shop";
 import { buildDriverJob, buildDriverReadySms, buildDriverRequestSms, canSendDriverReadySms, courierAnswer, type DriverReadySmsStatus } from "@/lib/driverJobs";
+import { courierDriverId } from "@/lib/drivers";
 import { toSmsPhoneNumber } from "@/lib/ordererSms";
-import { readDriverSettings } from "./driverAccess";
+import type { CourierRecord } from "@/types/reservation";
+import { findDriver } from "./driverAccess";
 import { getReservation, updateReservation } from "./reservations";
 import { getSmsMessageStatus, sendSms } from "./sms";
 import { createDatabaseClient } from "./supabase";
@@ -16,8 +18,8 @@ export async function notifyDriverOfRequest(id: string): Promise<string | null> 
   const reservation = await getReservation(id);
   const courier = reservation?.request.courier;
   if (!reservation || !courier || courierAnswer(courier) !== "waiting") return "보낼 요청이 없어요.";
-  const settings = await readDriverSettings().catch(() => null);
-  const phone = settings ? toSmsPhoneNumber(settings.phone) : null;
+  const driver = await findDriver(courierDriverId(courier)).catch(() => null);
+  const phone = driver ? toSmsPhoneNumber(driver.phone) : null;
   if (!phone) return "기사님 번호가 없어요. '기사님 배송 정산' 화면에서 번호를 저장해 주세요.";
 
   const text = buildDriverRequestSms(buildDriverJob(reservation), `${bookingSiteUrl}/driver`);
@@ -48,10 +50,10 @@ const pendingMessage = "아직 발송이 확인되지 않았어요. 새 문자�
 type ReadyKey = { reservation_id: string; kind: string; phone: string };
 type ReadyRow = { state: DriverReadySmsStatus["state"]; updated_at: string; error: string | null };
 
-async function readySmsKey(id: string, requestedAt: string): Promise<ReadyKey | null> {
-  const settings = await readDriverSettings();
-  const phone = settings ? toSmsPhoneNumber(settings.phone) : null;
-  return phone ? { reservation_id: id, kind: `driver_ready:${requestedAt}`, phone } : null;
+async function readySmsKey(id: string, courier: CourierRecord): Promise<ReadyKey | null> {
+  const driver = await findDriver(courierDriverId(courier));
+  const phone = driver ? toSmsPhoneNumber(driver.phone) : null;
+  return phone ? { reservation_id: id, kind: `driver_ready:${courier.requestedAt}`, phone } : null;
 }
 
 async function readReadyRow(key: ReadyKey): Promise<ReadyRow | null> {
@@ -61,8 +63,8 @@ async function readReadyRow(key: ReadyKey): Promise<ReadyRow | null> {
   return data as ReadyRow | null;
 }
 
-export async function getDriverReadySmsStatus(id: string, requestedAt: string): Promise<DriverReadySmsStatus | null> {
-  const key = await readySmsKey(id, requestedAt);
+export async function getDriverReadySmsStatus(id: string, courier: CourierRecord): Promise<DriverReadySmsStatus | null> {
+  const key = await readySmsKey(id, courier);
   const row = key && await readReadyRow(key);
   return row ? { state: row.state, updatedAt: row.updated_at } : null;
 }
@@ -74,7 +76,7 @@ export async function notifyDriverReady(id: string, checkOnly: boolean): Promise
   if (!reservation || !courier || !canSendDriverReadySms(reservation.status, reservation.request)) {
     return "제작을 완료하고 기사님이 수락한 배송 건에만 보낼 수 있어요.";
   }
-  const key = await readySmsKey(id, courier.requestedAt);
+  const key = await readySmsKey(id, courier);
   if (!key) return "기사님 휴대폰 번호를 먼저 저장해 주세요.";
   const row = await readReadyRow(key);
   if (row?.state === "sent") return null;

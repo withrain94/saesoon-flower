@@ -5,6 +5,7 @@ import ReservationDetail from "@/components/admin/ReservationDetail";
 import { canSendDriverReadySms } from "@/lib/driverJobs";
 import { isReservationId, requireAdmin } from "@/server/auth";
 import { listCompletionPhotos, listDriverPhotos, MAX_COMPLETION_PHOTOS } from "@/server/completionPhotos";
+import { readDrivers } from "@/server/driverAccess";
 import { getDriverReadySmsStatus } from "@/server/driverNotify";
 import { getSmsGateEnv } from "@/server/env";
 import { findInvoiceEmailByBusinessNumber, getReservation } from "@/server/reservations";
@@ -19,16 +20,17 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
 
   // undefined = 불러오기 실패 / null = 없는 예약
   // 예약·완성 사진을 동시에 불러옴 (빠르게)
-  const [reservation, photos, driverPhotos] = await Promise.all([
+  const [reservation, photos, driverPhotos, drivers] = await Promise.all([
     getReservation(id).catch(() => undefined),
     listCompletionPhotos(id).catch(() => []),
     listDriverPhotos(id).catch(() => []),
+    readDrivers(true).catch(() => []),
   ]);
   if (reservation === null) notFound();
   const completionPhotos = reservation ? photos : [];
   const courier = reservation?.request.courier;
   const driverReadySms = reservation && courier && canSendDriverReadySms(reservation.status, reservation.request)
-    ? await getDriverReadySmsStatus(id, courier.requestedAt).catch(() => null)
+    ? await getDriverReadySmsStatus(id, courier).catch(() => null)
     : null;
   // 기업 후불 계산서 이메일 — 같은 사업자번호로 예전에 적어 둔 값 (2026-12-04 사용자 요청)
   const suggestedInvoiceEmail =
@@ -49,6 +51,7 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
             completionPhotos={completionPhotos}
             maxCompletionPhotos={MAX_COMPLETION_PHOTOS}
             driverPhotos={reservation.request.courier ? driverPhotos : []}
+            drivers={drivers.map((driver) => ({ id: driver.id, name: driver.name }))}
             smsConfigured={getSmsGateEnv() !== null}
             driverReadySms={driverReadySms}
             suggestedInvoiceEmail={suggestedInvoiceEmail}

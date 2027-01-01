@@ -52,10 +52,18 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
       reservation("eeeeeeee", "2026-12-30", "09:00", { courier: undefined }), // 부탁 안 함
       reservation("ffffffff", "2026-12-30", "08:00", { receiveMethod: "pickup" }),
     ];
-    assert.deepEqual(buildDriverJobs(list, "2026-12-29").map((job) => job.receipt), ["AAAAAAAA", "BBBBBBBB"]);
+    assert.deepEqual(buildDriverJobs(list, "2026-12-29", "default").map((job) => job.receipt), ["AAAAAAAA", "BBBBBBBB"]);
+  });
+  it("기사님마다 본인에게 부탁한 배송만 — driverId 없는 예전 기록은 기본 기사님", () => {
+    const list = [
+      reservation("aaaaaaaa", "2026-12-30", "09:00"),
+      reservation("bbbbbbbb", "2026-12-30", "10:00", { courier: { requestedAt: "2026-12-29T00:00:00Z", cost: null, driverId: "second" } }),
+    ];
+    assert.deepEqual(buildDriverJobs(list, "2026-12-29", "default").map((job) => job.receipt), ["AAAAAAAA"]);
+    assert.deepEqual(buildDriverJobs(list, "2026-12-29", "second").map((job) => job.receipt), ["BBBBBBBB"]);
   });
   it("가격 없이 품목·몇 시까지·특이사항·연락처·주소, 같은 받는 분은 한 곳으로", () => {
-    const [job] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29");
+    const [job] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29", "default");
     assert.equal(job.until, "오후 3:00까지");
     assert.equal(job.note, "경비실 말고 직접");
     assert.equal(job.ordererPhone, "010-3333-4444");
@@ -67,9 +75,9 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
   it("메시지 — 받는 분마다, 메시지 없음은 빼고 같은 문구는 한 번", () => {
     const ribbon = { ...delivery("김받음", "010-1111-2222", "전주시 덕진구 1"), messageType: "ribbon", ribbonLeft: "보낸이", ribbonRight: "축하합니다" };
     const r = reservation("aaaaaaaa", "2026-12-30", "15:00", { deliveries: [ribbon, ribbon] });
-    const [job] = buildDriverJobs([r], "2026-12-29");
+    const [job] = buildDriverJobs([r], "2026-12-29", "default");
     assert.deepEqual(job.stops[0].messages, ["리본 · 보낸이 / 축하합니다"]);
-    const [plain] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29");
+    const [plain] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29", "default");
     assert.deepEqual(plain.stops[0].messages, []);
   });
   it("수락·거절 — 답 전·수락은 보이고 거절은 목록·정산에서 빠짐", () => {
@@ -79,11 +87,11 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
       reservation("bbbbbbbb", "2026-12-30", "10:00", courier("accepted")),
       reservation("cccccccc", "2026-12-30", "11:00", courier("declined")),
     ];
-    assert.deepEqual(buildDriverJobs(list, "2026-12-29").map((job) => [job.receipt, job.answer]), [["AAAAAAAA", "waiting"], ["BBBBBBBB", "accepted"]]);
+    assert.deepEqual(buildDriverJobs(list, "2026-12-29", "default").map((job) => [job.receipt, job.answer]), [["AAAAAAAA", "waiting"], ["BBBBBBBB", "accepted"]]);
     assert.deepEqual(list.map((r) => isCourierRequested(r.request)), [true, true, false]);
   });
   it("새 요청 문자 — 날짜·시간·품목·배송지·주소, 가격·손님 연락처 없음", () => {
-    const [job] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29");
+    const [job] = buildDriverJobs([reservation("aaaaaaaa", "2026-12-30", "15:00")], "2026-12-29", "default");
     const text = buildDriverRequestSms(job, "https://example.com/driver");
     assert.ok(text.includes("12월 30일(수) 오후 3:00까지"));
     assert.ok(text.includes("품목: 꽃바구니 ×2"));
@@ -103,7 +111,7 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
     for (const answer of [undefined, "declined"] as const) {
       assert.equal(canSendDriverReadySms("made", { ...r.request, courier: { ...r.request.courier!, answer } }), false);
     }
-    const [job] = buildDriverJobs([r], "2026-12-29");
+    const [job] = buildDriverJobs([r], "2026-12-29", "default");
     const text = buildDriverReadySms(job, "https://example.com/driver");
     assert.match(text, /제작이 끝났어요/);
     assert.match(text, /오후 3:00까지 · AAAAAAAA/);
