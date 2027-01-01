@@ -34,10 +34,11 @@ export default function ChatWidget() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
-  const listRef = useRef<HTMLDivElement>(null);
+  const lastQuestionRef = useRef<HTMLDivElement>(null);
 
+  // 질문을 누르면 그 질문·답이 창 맨 위에 오게 (아래 질문 목록으로 내려가지 않게)
   useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    lastQuestionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [turns]);
 
   useEffect(() => {
@@ -116,10 +117,14 @@ export default function ChatWidget() {
         </div>
       </div>
 
-      <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+      <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
         <div className="rounded-xl bg-brand-tint px-3 py-2.5 text-[14px] text-ink">{copy.intro}</div>
         {turns.map((turn, index) => (
-          <div key={index} className={turn.role === "user" ? "flex justify-end" : "flex justify-start"}>
+          <div
+            key={index}
+            ref={turn.role === "user" && index === turns.length - 2 ? lastQuestionRef : undefined}
+            className={`scroll-mt-2 ${turn.role === "user" ? "flex justify-end" : "flex justify-start"}`}
+          >
             <div
               className={`max-w-[88%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[14px] leading-relaxed ${
                 turn.role === "user" ? "bg-brand text-white" : "border border-line bg-white text-ink"
