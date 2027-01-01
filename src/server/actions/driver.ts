@@ -19,7 +19,8 @@ import {
   uploadDriverPhoto,
   type CompletionPhoto,
 } from "../completionPhotos";
-import { endDriverSession, hasDriverSession, startDriverSession, writeDriverPhone } from "../driverAccess";
+import { courierDriverId, driverLabel, normalizeDriverName } from "@/lib/drivers";
+import { endDriverSession, getSessionDriver, saveDriver, startDriverSession } from "../driverAccess";
 import { notifyDriverOfRequest, notifyDriverReady } from "../driverNotify";
 import { getSiteOrigin } from "../env";
 import { syncReservationToNotionById } from "../notion";
@@ -93,18 +94,22 @@ async function sendDeliveredSms(id: string, photoName: string): Promise<string> 
   return `📱 주문자에게 배송 완료 문자${photo ? "(사진)" : ""}를 ${result.state === "sent" ? "보냈어요" : "보내는 중이에요(폰 대기)"}.`;
 }
 
-/** 기사님이 볼 수 있는 예약인지 (어제 받는 날 예약까지 — 늦게 올리는 사진 대비) */
+/** 들어와 있는 기사님께 부탁한 예약인지 (어제 받는 날 예약까지 — 늦게 올리는 사진 대비). 다른 기사님 배송은 못 봄 */
 async function getDriverReservation(id: string) {
-  if (!isReservationId(id) || !(await hasDriverSession())) return null;
+  if (!isReservationId(id)) return null;
+  const driver = await getSessionDriver();
+  if (!driver) return null;
   const reservation = await getReservation(id).catch(() => null);
   const yesterday = addDaysToKey(toNowInTimeZone(new Date()).dateKey, -1);
-  return reservation && isDriverJob(reservation, yesterday) ? reservation : null;
+  if (!reservation || !isDriverJob(reservation, yesterday) || courierDriverId(reservation.request.courier) !== driver.id) return null;
+  return { reservation, driver };
 }
 
 /** 배송 완료 사진 올리기 → 매장 텔레그램 알림 */
 export async function addDriverPhoto(id: string, formData: FormData): Promise<DriverPhotoResult> {
-  const reservation = await getDriverReservation(id);
-  if (!reservation) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  const found = await getDriverReservation(id);
+  if (!found) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  const { reservation, driver } = found;
   if (courierAnswer(reservation.request.courier) !== "accepted") return { error: "먼저 [수락]을 눌러 주세요." };
   const file = formData.get("photo");
   if (!(file instanceof File) || file.size === 0 || file.size > MAX_PHOTO_BYTES) return { error: "사진을 읽지 못했어요. 다시 찍어 주세요." };
@@ -138,7 +143,7 @@ export async function addDriverPhoto(id: string, formData: FormData): Promise<Dr
       if (firstDelivered) await syncReservationToNotionById(id).catch(() => {});
       await sendTelegramMessage(
         [
-          `🛵 기사님이 배송 완료 사진을 올렸어요 (${photos.length}장째)${firstDelivered ? " → 전달 완료로 바꿈" : ""}`,
+          `🛵 ${driverLabel(driver.name)}이 배송 완료 사진을 올렸어요 (${photos.length}장째)${firstDelivered ? " → 전달 완료로 바꿈" : ""}`,
           `${formatReceiptNumber(id)} · ${formatAdminDate(request.date)} ${formatAdminTime(request.time)} · ${request.ordererName}`,
           smsLine,
           origin ? `${origin}/admin/${id}` : "",
@@ -155,8 +160,8 @@ export async function addDriverPhoto(id: string, formData: FormData): Promise<Dr
 }
 
 export async function removeDriverPhoto(id: string, name: string): Promise<DriverPhotoResult> {
-  const reservation = await getDriverReservation(id);
-  if (!reservation || !isPhotoName(name)) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  const found = await getDriverReservation(id);
+  if (!found || !isPhotoName(name)) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
   try {
     await deleteDriverPhoto(id, name);
     return { error: null, photos: await listDriverPhotos(id) };
@@ -170,8 +175,9 @@ export async function removeDriverPhoto(id: string, name: string): Promise<Drive
  * 이미 답한 건은 바꾸지 않음 (바꾸려면 매장에 연락 → 매장이 체크를 끄고 다시 부탁)
  */
 export async function answerCourierRequest(id: string, accept: boolean): Promise<{ error: string | null }> {
-  const reservation = await getDriverReservation(id);
-  if (!reservation?.request.courier) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  const found = await getDriverReservation(id);
+  if (!found?.reservation.request.courier) return { error: "다시 들어와 주세요. (기사님 번호 확인이 필요해요)" };
+  const { reservation, driver } = found;
   if (courierAnswer(reservation.request.courier) !== "waiting") return { error: "이미 답한 요청이에요. 바꾸려면 매장(010-5954-3963)에 연락해 주세요." };
   const answer = accept ? "accepted" : "declined";
   try {
@@ -186,7 +192,9 @@ export async function answerCourierRequest(id: string, accept: boolean): Promise
   after(() =>
     sendTelegramMessage(
       [
-        accept ? "✅ 기사님이 배송 요청을 수락했어요 (확정)" : "❌ 기사님이 배송 요청을 거절했어요 — 다른 방법으로 배송해 주세요",
+        accept
+          ? `✅ ${driverLabel(driver.name)}이 배송 요청을 수락했어요 (확정)`
+          : `❌ ${driverLabel(driver.name)}이 배송 요청을 거절했어요 — 다른 방법으로 배송해 주세요`,
         `${formatReceiptNumber(id)} · ${formatAdminDate(request.date)} ${formatAdminTime(request.time)} · ${request.ordererName}`,
         origin ? `${origin}/admin/${id}` : "",
       ]
@@ -226,13 +234,17 @@ export async function sendDriverReadySms(id: string, checkOnly: boolean): Promis
 
 export type DriverAdminState = { error: string | null; savedAt?: number };
 
-/** 기사님 번호 저장 (기사님 배송 정산 화면) */
-export async function saveDriverPhone(phoneText: string): Promise<DriverAdminState> {
+/** 기사님 추가(id = null)·이름과 번호 고치기 (기사님 배송 정산 화면) — 문자는 안 나감 */
+export async function saveDriverInfo(id: string | null, nameText: string, phoneText: string): Promise<DriverAdminState> {
   await requireAdmin();
+  if (id !== null && typeof id !== "string") return { error: "잘못된 요청이에요." };
+  const name = normalizeDriverName(nameText);
+  if (!name) return { error: "기사님 이름을 적어 주세요." };
   const phone = normalizeDriverPhone(phoneText);
   if (!phone) return { error: "휴대폰 번호를 확인해 주세요. (예: 010-1234-5678)" };
   try {
-    await writeDriverPhone(phone);
+    const error = await saveDriver({ id, name, phone });
+    if (error) return { error };
   } catch {
     return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
