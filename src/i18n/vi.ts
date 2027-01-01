@@ -945,6 +945,24 @@ export const vi: Messages = {
     failed: `Không lưu được đơn. Vui lòng thử lại sau hoặc gọi ${businessInfo.phone}.`,
   },
 
+  chat: {
+    open: "💬 Hỏi đáp",
+    title: "Trợ lý tư vấn Saesoon",
+    close: "Đóng",
+    intro: "Xin chào! Tôi là trợ lý tư vấn của Saesoon. Hãy hỏi về hoa, giá, giao hàng hoặc cách đặt hàng nhé.",
+    notice: "Câu trả lời do AI viết. Vui lòng không nhập thông tin cá nhân như tên, số điện thoại. Muốn đổi, hủy hoặc xác nhận chính xác, vui lòng gọi điện hoặc nhắn KakaoTalk.",
+    examples: ["Phí giao hàng bao nhiêu?", "Có đặt trong ngày được không?", "Nhận hoa tại cửa hàng thế nào?"],
+    placeholder: "Nhập câu hỏi của bạn",
+    send: "Gửi",
+    thinking: "Đang chuẩn bị câu trả lời…",
+    failed: "Hiện chưa trả lời được. Vui lòng gọi điện hoặc nhắn KakaoTalk.",
+    busy: "Đang có nhiều câu hỏi. Vui lòng thử lại sau ít phút.",
+    off: "Trợ lý tư vấn đang được chuẩn bị. Vui lòng gọi điện hoặc nhắn KakaoTalk.",
+    call: "📞 Gọi điện",
+    kakao: "💛 Tư vấn KakaoTalk",
+    reset: "Bắt đầu lại",
+  },
+
   footer: {
     business: { tradeName: "Tên cửa hàng", representative: "Đại diện", businessNumber: "Mã số đăng ký kinh doanh", phone: "Điện thoại" },
     /** 배달 지역 한 줄 (구글 검색에도 쓰임) */

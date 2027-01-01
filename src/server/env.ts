@@ -122,3 +122,9 @@ export function getKakaoQuickEnv() {
   const live = process.env.KAKAO_QUICK_LIVE?.trim() === "1";
   return { apiKey, vendorId, restKey, live, baseUrl: live ? KAKAO_QUICK_LIVE_URL : KAKAO_QUICK_SANDBOX_URL };
 }
+
+/** 손님 상담봇(AI, 2027-01-01 사용자 요청) — ANTHROPIC_API_KEY(비밀)가 있으면 켜짐 */
+export function getAnthropicEnv() {
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim();
+  return apiKey ? { apiKey } : null;
+}

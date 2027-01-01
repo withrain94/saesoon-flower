@@ -954,6 +954,24 @@ export const en: Messages = {
     failed: `We couldn't save your request. Please try again in a moment or call ${businessInfo.phone}.`,
   },
 
+  chat: {
+    open: "💬 Ask us",
+    title: "Saesoon chat assistant",
+    close: "Close",
+    intro: "Hi! I'm Saesoon's chat assistant. Ask me anything about our flowers, prices, delivery or how to book.",
+    notice: "Answers are written by AI. Please don't type personal details such as your name or phone number. For changes, cancellations or exact confirmation, please call or message us on KakaoTalk.",
+    examples: ["How much is delivery?", "Can I book for today?", "How does pickup work?"],
+    placeholder: "Type your question",
+    send: "Send",
+    thinking: "Preparing an answer…",
+    failed: "Sorry, I couldn't answer right now. Please call or message us on KakaoTalk.",
+    busy: "Lots of questions right now. Please try again in a moment.",
+    off: "The chat assistant isn't ready yet. Please call or message us on KakaoTalk.",
+    call: "📞 Call",
+    kakao: "💛 KakaoTalk",
+    reset: "Start over",
+  },
+
   footer: {
     business: { tradeName: "Business name", representative: "CEO", businessNumber: "Business registration no.", phone: "Phone" },
     /** 배달 지역 한 줄 (구글 검색에도 쓰임) */

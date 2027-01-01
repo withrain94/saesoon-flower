@@ -906,6 +906,24 @@ export const zh: Messages = {
     failed: `申请保存失败。请稍后再试，或致电（${businessInfo.phone}）联系我们。`,
   },
 
+  chat: {
+    open: "💬 咨询",
+    title: "新笋咨询机器人",
+    close: "关闭",
+    intro: "您好！我是新笋的咨询机器人。关于花束、价格、配送、预约方法，欢迎随时提问。",
+    notice: "由AI回答。请勿输入姓名、电话等个人信息。预约变更、取消或需要准确确认时，请致电或通过KakaoTalk咨询。",
+    examples: ["配送费多少？", "可以预约当天吗？", "怎么取花？"],
+    placeholder: "请输入您的问题",
+    send: "发送",
+    thinking: "正在准备回答…",
+    failed: "暂时无法回答。请致电或通过KakaoTalk咨询。",
+    busy: "目前提问较多，请稍后再试。",
+    off: "咨询机器人正在准备中。请致电或通过KakaoTalk咨询。",
+    call: "📞 打电话",
+    kakao: "💛 KakaoTalk咨询",
+    reset: "重新开始",
+  },
+
   footer: {
     business: { tradeName: "商号", representative: "代表", businessNumber: "营业执照号", phone: "电话" },
     /** 배달 지역 한 줄 (구글 검색에도 쓰임) */
