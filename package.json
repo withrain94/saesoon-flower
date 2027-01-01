@@ -10,7 +10,6 @@
     "test": "node --import ./scripts/alias-hook.mjs --experimental-strip-types --no-warnings --test tests/*.test.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@react-pdf/renderer": "^4.9.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
