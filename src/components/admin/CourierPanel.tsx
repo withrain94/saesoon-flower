@@ -8,6 +8,7 @@ import { ko } from "@/i18n/ko";
 import { formatAdminDateTime } from "@/lib/adminFormat";
 import { parseCourierCost, withholding } from "@/lib/courierSettlement";
 import { canSendDriverReadySms, courierAnswer, DRIVER_NOTE_MAX, type DriverReadySmsStatus } from "@/lib/driverJobs";
+import { courierDriverId, driverLabel, type DriverOption } from "@/lib/drivers";
 import { setCourier } from "@/server/actions/admin";
 import { removeDriverPhotoByAdmin, resendDriverRequestSms, sendDriverReadySms, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
 import type { CompletionPhoto } from "@/server/completionPhotos";
@@ -23,6 +24,7 @@ export default function CourierPanel({
   status,
   readySms,
   driverPhotos = [],
+  drivers = [],
 }: {
   id: string;
   request: ReservationRequest;
@@ -30,8 +32,12 @@ export default function CourierPanel({
   readySms: DriverReadySmsStatus | null;
   /** 기사님이 기사님 화면(/driver)에서 올린 배송 완료 사진 */
   driverPhotos?: CompletionPhoto[];
+  /** 부탁할 수 있는 기사님 — 여러 명이면 골라서 부탁 (2027-01-01 사용자 요청) */
+  drivers?: DriverOption[];
 }) {
   const courier = request.courier;
+  const [driverId, setDriverId] = useState<string | null>(null);
+  const assigned = driverLabel(drivers.find((driver) => driver.id === courierDriverId(courier))?.name);
   const [note, setNote] = useState(courier?.note ?? "");
   const [noteSaved, setNoteSaved] = useState(false);
   const [photos, setPhotos] = useState(driverPhotos);
@@ -48,11 +54,16 @@ export default function CourierPanel({
       setError("카카오퀵 기준 요금을 숫자로 적어 주세요.");
       return;
     }
+    // 체크하면 바로 문자가 나가므로 기사님이 여러 명이면 먼저 고르게
+    if (requested && !courier && drivers.length > 1 && !driverId) {
+      setError("부탁할 기사님을 먼저 골라 주세요.");
+      return;
+    }
     setError(null);
     setSaved(false);
     setNotice(null);
     startTransition(async () => {
-      const result = await setCourier(id, requested, requested ? cost : null);
+      const result = await setCourier(id, requested, requested ? cost : null, driverId);
       if (result.error) setError(result.error);
       else {
         setSaved(true);
@@ -67,7 +78,7 @@ export default function CourierPanel({
     startTransition(async () => {
       const result = await resendDriverRequestSms(id).catch(() => ({ error: "문자를 보내지 못했어요." }));
       if (result.error) setError(result.error);
-      else setNotice("📱 기사님께 요청 문자를 다시 보냈어요.");
+      else setNotice(`📱 ${assigned}께 요청 문자를 다시 보냈어요.`);
     });
   };
 
@@ -75,7 +86,7 @@ export default function CourierPanel({
   const showReadySms = canSendDriverReadySms(status, request);
   const sendReady = () => {
     const checkOnly = readySms?.state === "sending";
-    if (!checkOnly && !window.confirm("이 배송 건의 제작이 완료되었다고 기사님께 문자 보낼까요?")) return;
+    if (!checkOnly && !window.confirm(`이 배송 건의 제작이 완료되었다고 ${assigned}께 문자 보낼까요?`)) return;
     setError(null);
     setNotice(null);
     startTransition(async () => {
@@ -107,15 +118,38 @@ export default function CourierPanel({
   const preview = typed !== null ? withholding(typed) : null;
   return (
     <div className="space-y-2 rounded-xl border border-line bg-soft px-3 py-3">
+      {!courier && drivers.length > 1 && (
+        <div role="radiogroup" aria-label="부탁할 기사님" className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[13px] font-semibold text-body">어느 기사님께?</span>
+          {drivers.map((driver) => (
+            <button
+              key={driver.id}
+              type="button"
+              role="radio"
+              aria-checked={driverId === driver.id}
+              disabled={isPending}
+              onClick={() => {
+                setDriverId(driver.id);
+                setError(null);
+              }}
+              className={`rounded-full px-3 py-1.5 text-[13px] font-bold disabled:opacity-60 ${
+                driverId === driver.id ? "bg-brand text-white" : "border border-field bg-white text-body"
+              }`}
+            >
+              {driverLabel(driver.name)}
+            </button>
+          ))}
+        </div>
+      )}
       <Checkbox checked={Boolean(courier)} onChange={(checked) => !isPending && save(checked, costText)}>
-        {courier ? `🛵 기사님께 부탁 · ${formatAdminDateTime(courier.requestedAt)}` : "🛵 기사님께 부탁"}
+        {courier ? `🛵 ${assigned}께 부탁 · ${formatAdminDateTime(courier.requestedAt)}` : "🛵 기사님께 부탁"}
       </Checkbox>
       {courier && (
         <div className="space-y-1.5 pl-1">
           {/* 기사님 답 — 수락해야 최종 결정 (2026-12-29 사용자 요청) */}
           {answer === "accepted" ? (
             <p className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px] font-bold text-brand-dark">
-              ✅ 기사님 수락 — 확정{courier.answeredAt ? ` · ${formatAdminDateTime(courier.answeredAt)}` : ""}
+              ✅ {assigned} 수락 — 확정{courier.answeredAt ? ` · ${formatAdminDateTime(courier.answeredAt)}` : ""}
               {courier.deliveredSmsAt && (
                 <span className="block text-[12.5px] font-semibold text-body">
                   📱 배송 완료 사진 올라옴 → 주문자에게 배송 완료 문자 · {formatAdminDateTime(courier.deliveredSmsAt)}
@@ -127,11 +161,11 @@ export default function CourierPanel({
             </p>
           ) : answer === "declined" ? (
             <p className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px] font-bold text-danger">
-              ❌ 기사님 거절{courier.answeredAt ? ` · ${formatAdminDateTime(courier.answeredAt)}` : ""} — 다른 방법으로 배송해 주세요. 다시 부탁하려면 체크를 껐다 켜요.
+              ❌ {assigned} 거절{courier.answeredAt ? ` · ${formatAdminDateTime(courier.answeredAt)}` : ""} — 다른 방법으로 배송해 주세요. 다시 부탁하거나 다른 기사님께 부탁하려면 체크를 껐다 켜요.
             </p>
           ) : (
             <div className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px]">
-              <p className="font-bold text-ink">⏳ 기사님 수락 기다리는 중 (아직 확정 아님)</p>
+              <p className="font-bold text-ink">⏳ {assigned} 수락 기다리는 중 (아직 확정 아님)</p>
               <p className="text-[12.5px] text-sub">
                 {courier.smsSentAt
                   ? `📱 요청 문자 발송 확인 · ${formatAdminDateTime(courier.smsSentAt)}`
@@ -241,7 +275,7 @@ export default function CourierPanel({
               </ul>
             )}
           </div>
-          <Link prefetch={false} href={`/admin/courier?month=${request.date.slice(0, 7)}`} className="text-[12.5px] font-semibold text-brand-dark underline">
+          <Link prefetch={false} href={`/admin/courier?month=${request.date.slice(0, 7)}&driver=${courierDriverId(courier)}`} className="text-[12.5px] font-semibold text-brand-dark underline">
             기사님 배송 정산 보기 ›
           </Link>
         </div>

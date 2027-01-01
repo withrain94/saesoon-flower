@@ -27,6 +27,7 @@ import AdminDocuments from "./AdminDocuments";
 import CancelRequestCard from "./CancelRequestCard";
 import CompletionPanel from "./CompletionPanel";
 import type { DriverReadySmsStatus } from "@/lib/driverJobs";
+import type { DriverOption } from "@/lib/drivers";
 import CourierPanel from "./CourierPanel";
 import DeliveryFeePanel from "./DeliveryFeePanel";
 import AdminMemoForm from "./AdminMemoForm";
@@ -48,6 +49,7 @@ export default function ReservationDetail({
   completionPhotos,
   maxCompletionPhotos,
   driverPhotos = [],
+  drivers = [],
   driverReadySms = null,
   smsConfigured,
   suggestedInvoiceEmail = null,
@@ -58,6 +60,8 @@ export default function ReservationDetail({
   maxCompletionPhotos: number;
   /** 기사님이 올린 배송 완료 사진 (2026-12-29) */
   driverPhotos?: CompletionPhoto[];
+  /** 부탁할 수 있는 기사님 (2027-01-01) */
+  drivers?: DriverOption[];
   driverReadySms?: DriverReadySmsStatus | null;
   /** 자동 문자 발송(SMS Gate) 설정이 있는지 */
   smsConfigured: boolean;
@@ -198,7 +202,7 @@ export default function ReservationDetail({
         </div>
         {/* 기사님께 부탁 + 카카오퀵 비용 (2026-12-29 사용자 요청) — 배송 예약만 */}
         <div className="mt-3 empty:hidden print:hidden">
-          <CourierPanel id={id} request={request} status={status} driverPhotos={driverPhotos} readySms={driverReadySms} />
+          <CourierPanel id={id} request={request} status={status} driverPhotos={driverPhotos} drivers={drivers} readySms={driverReadySms} />
         </div>
         {/* 상품·금액 고치기 (2026-12-02 사용자 요청) */}
         <div className="mt-3 print:hidden">
