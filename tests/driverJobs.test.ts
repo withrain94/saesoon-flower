@@ -119,23 +119,26 @@ describe("기사님 화면 목록 (lib/driverJobs)", () => {
     assert.ok(text.includes("https://example.com/driver"));
     assert.doesNotMatch(text, /100,?000|010-|김받음|이보냄/);
   });
-  it("지난 배송 정산 여부 — 날짜별, 금액 없이, 거절·오늘 이후·31일 전은 빼고", () => {
-    const c = (extra = {}) => ({ courier: { requestedAt: "2026-12-20T00:00:00Z", cost: 15000, ...extra } });
+  it("지난 배송 정산 여부 — 날짜별, 금액 없이, 이 기사님만, 거절·오늘 이후·31일 전·12월 시범은 빼고", () => {
+    const c = (extra = {}) => ({ courier: { requestedAt: "2027-01-20T00:00:00Z", cost: 15000, ...extra } });
     const list = [
-      reservation("aaaaaaaa", "2026-12-30", "09:00", c({ paidAt: "2026-12-31T00:00:00Z" })),
-      reservation("bbbbbbbb", "2026-12-30", "10:00", c()),
-      reservation("cccccccc", "2026-12-29", "10:00", c({ paidAt: "2026-12-31T00:00:00Z" })),
-      reservation("dddddddd", "2026-12-28", "10:00", c()),
-      reservation("eeeeeeee", "2026-12-28", "11:00", c({ answer: "declined" })),
-      reservation("ffffffff", "2027-01-01", "10:00", c()),
-      reservation("gggggggg", "2026-11-20", "10:00", c()),
+      reservation("aaaaaaaa", "2027-01-30", "09:00", c({ paidAt: "2027-01-31T00:00:00Z" })),
+      reservation("bbbbbbbb", "2027-01-30", "10:00", c()),
+      reservation("cccccccc", "2027-01-29", "10:00", c({ paidAt: "2027-01-31T00:00:00Z" })),
+      reservation("dddddddd", "2027-01-28", "10:00", c()),
+      reservation("eeeeeeee", "2027-01-28", "11:00", c({ answer: "declined" })),
+      reservation("ffffffff", "2027-01-28", "12:00", c({ driverId: "second" })),
+      reservation("gggggggg", "2027-02-01", "10:00", c()),
+      reservation("hhhhhhhh", "2026-12-30", "10:00", c()),
     ];
-    const days = buildDriverSettlementDays(list, "2027-01-01");
+    const days = buildDriverSettlementDays(list, "2027-02-01", "default");
     assert.deepEqual(days.map((d) => [d.dateKey, d.count, d.state]), [
-      ["2026-12-30", 2, "partial"],
-      ["2026-12-29", 1, "done"],
-      ["2026-12-28", 1, "waiting"],
+      ["2027-01-30", 2, "partial"],
+      ["2027-01-29", 1, "done"],
+      ["2027-01-28", 1, "waiting"],
     ]);
+    assert.deepEqual(buildDriverSettlementDays(list, "2027-02-01", "second").map((d) => d.dateKey), ["2027-01-28"]);
+    assert.deepEqual(buildDriverSettlementDays(list, "2027-01-01", "default"), [], "12월 시범 배송은 안 보임");
     assert.ok(!/15000|원/.test(JSON.stringify(days)), "금액이 들어가면 안 됨");
   });
   it("기사님 번호 정리", () => {

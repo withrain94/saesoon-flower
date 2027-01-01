@@ -221,17 +221,22 @@ export type DriverSettlementDay = {
 };
 
 export const DRIVER_SETTLEMENT_DAYS = 31;
+/** 정산 여부를 보여 줄 첫 날 — 2026년 12월 기사님 배송은 시범이라 뺌 (2027-01-01 사용자 요청) */
+export const DRIVER_SETTLEMENT_START = "2027-01-01";
 
 /**
- * 오늘 전 최근 DRIVER_SETTLEMENT_DAYS일의 기사님 배송을 날짜별로 묶어 정산(지급 완료) 여부만.
+ * 오늘 전 최근 DRIVER_SETTLEMENT_DAYS일(DRIVER_SETTLEMENT_START부터)의 이 기사님 배송을 날짜별로 묶어 정산(지급 완료) 여부만.
  * 어떤 배송을 세는지는 관리자 정산 화면과 같은 isCourierRequested (거절 빼고, 취소여도 체크돼 있으면 포함)
  */
-export function buildDriverSettlementDays(reservations: StoredReservation[], todayKey: string): DriverSettlementDay[] {
-  const fromKey = addDaysToKey(todayKey, -DRIVER_SETTLEMENT_DAYS);
+export function buildDriverSettlementDays(reservations: StoredReservation[], todayKey: string, driverId: string): DriverSettlementDay[] {
+  const recentKey = addDaysToKey(todayKey, -DRIVER_SETTLEMENT_DAYS);
+  const fromKey = recentKey > DRIVER_SETTLEMENT_START ? recentKey : DRIVER_SETTLEMENT_START;
   const days = new Map<string, { count: number; paid: number }>();
   for (const reservation of reservations) {
     const { request } = reservation;
     if (!isCourierRequested(request) || request.date >= todayKey || request.date < fromKey) continue;
+    // 기사님이 여러 명이면 이 기사님 배송만
+    if (courierDriverId(request.courier) !== driverId) continue;
     const day = days.get(request.date) ?? { count: 0, paid: 0 };
     day.count += 1;
     if (request.courier?.paidAt) day.paid += 1;

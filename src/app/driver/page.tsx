@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import DriverLoginForm from "@/components/driver/DriverLoginForm";
 import DriverAnswerButtons from "@/components/driver/DriverAnswerButtons";
 import DriverPhotoUpload from "@/components/driver/DriverPhotoUpload";
-import { buildDriverJobs, type DriverJob } from "@/lib/driverJobs";
+import { buildDriverJobs, buildDriverSettlementDays, DRIVER_SETTLEMENT_DAYS, type DriverJob, type DriverSettlementDay } from "@/lib/driverJobs";
 import { toNowInTimeZone } from "@/lib/time";
 import { driverLogout } from "@/server/actions/driver";
 import { listCompletionPhotos, listDriverPhotos, MAX_DRIVER_PHOTOS, type CompletionPhoto } from "@/server/completionPhotos";
@@ -38,6 +38,7 @@ export default async function DriverPage() {
   const today = toNowInTimeZone(new Date()).dateKey;
   const reservations = await listCourierReservations().catch(() => null);
   const jobs = reservations ? buildDriverJobs(reservations, today, driver.id) : [];
+  const settlement = reservations ? buildDriverSettlementDays(reservations, today, driver.id) : [];
   const photos = await Promise.all(
     jobs.map(async (job) => {
       const [made, delivered] = await Promise.all([
@@ -80,7 +81,34 @@ export default async function DriverPage() {
           ))}
         </ul>
       )}
+      {reservations && <DriverSettlement days={settlement} />}
     </main>
+  );
+}
+
+/** 지난 배송 정산 여부 — 금액 없이 (2027-01-01 사용자 요청) */
+function DriverSettlement({ days }: { days: DriverSettlementDay[] }) {
+  const label = { done: "✅ 정산 완료", partial: "🟡 일부 정산", waiting: "⏳ 정산 전" } as const;
+  const tone = { done: "text-brand-dark", partial: "text-ink", waiting: "text-danger" } as const;
+  return (
+    <section className="mt-6 space-y-2">
+      <h2 className="px-1 text-[16px] font-extrabold text-ink">💸 지난 배송 정산</h2>
+      <p className="px-1 text-[12.5px] text-sub">최근 {DRIVER_SETTLEMENT_DAYS}일(2027년 1월부터) 배송의 정산 여부예요. 금액 문의는 매장(010-5954-3963)으로 해 주세요.</p>
+      {days.length === 0 ? (
+        <p className="rounded-xl bg-white px-4 py-5 text-center text-[14px] text-sub">최근 배송 기록이 없어요.</p>
+      ) : (
+        <ul className="divide-y divide-line rounded-xl bg-white">
+          {days.map((day) => (
+            <li key={day.dateKey} className="flex items-center justify-between gap-2 px-4 py-2.5 text-[14px]">
+              <span className="text-body">
+                {day.dateLabel} · 배송 {day.count}건
+              </span>
+              <span className={`font-bold ${tone[day.state]}`}>{label[day.state]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
