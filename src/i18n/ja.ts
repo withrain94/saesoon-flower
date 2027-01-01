@@ -625,14 +625,15 @@ export const ja: Messages = {
       pickup: { label: "店舗で受け取り", description: "セスン 全州革新都市店" },
       delivery: { label: "配送", description: "ご希望の場所へお届けします" },
     },
-    feeTitle: "配送先によっては配送料が別途かかる場合があります。",
+    feeTitle: "配送料は配送先までの距離で計算します。受取人欄に配送先を入力すると、下の配送料欄にすぐ表示されます。",
     freeRules: {
       institute: (price) => `地方自治人材開発院・農村振興庁・国立農業科学院などの機関、基地路77（기지로 77）：${price}以上で配送無料`,
       nearby: (price) => `イソ面・全州革新都市・マンソン洞：${price}以上で配送無料`,
       jeonju: (price) => `全州市内全域：${price}以上で配送無料`,
     },
-    feeContact: "配送料がかかる場合は、ご入力いただいた予約者の電話番号へSMSでご案内します。",
-    nightSurcharge: "夕方6時〜朝8時の配送は、送料無料の条件にかかわらず割増料金がかかる場合があります（機関・学校への配送を除く）。その場合は予約者の電話番号へSMSでご案内します。",
+    feeContact: "配送料はご予約時に商品代金と一緒にお支払いいただきます。",
+    nightSurcharge: (evening, morning) =>
+      `夕方6・7時のお届けは${evening}、朝8時のお届けは${morning}の割増がかかり、送料無料の条件を満たしても配送料がかかります（機関・学校への配送を除く）。`,
     freeTitle: "送料無料の条件 — 受け取り方法を選ぶ前にご確認ください",
     ruleMet: "送料無料",
     ruleShort: (price) => `あと${price}で無料`,

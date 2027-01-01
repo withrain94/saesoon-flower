@@ -1,6 +1,7 @@
 import { receiveMethods } from "@/data/reservationOptions";
 import { useT } from "@/hooks/useLocale";
 import { describeFreeRules } from "@/lib/deliveryFee";
+import { NIGHT_EXTRA_EVENING, NIGHT_EXTRA_MORNING } from "@/lib/deliveryQuote";
 import type { ReceiveMethod } from "@/types/reservation";
 import OrchidDeliveryField from "./OrchidDeliveryField";
 
@@ -55,7 +56,7 @@ export default function ReceiveMethodField({
         )}
         <p className="mt-1 text-[13px] text-body">{copy.feeTitle}</p>
         <p className="mt-0.5 text-[13px] font-semibold text-brand-dark">🏪 {copy.pickupFree}</p>
-        <p className="mt-1 text-[12.5px] font-semibold text-danger">🌙 {copy.nightSurcharge}</p>
+        <p className="mt-1 text-[12.5px] font-semibold text-danger">🌙 {copy.nightSurcharge(t.format.price(NIGHT_EXTRA_EVENING), t.format.price(NIGHT_EXTRA_MORNING))}</p>
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -87,7 +88,7 @@ export default function ReceiveMethodField({
 
       {value === "delivery" && (
         <div className="mt-3 space-y-3">
-          <p className="px-1 text-[13px] font-semibold text-body">📱 {copy.feeContact}</p>
+          <p className="px-1 text-[13px] font-semibold text-body">💳 {copy.feeContact}</p>
           {hasOrchid && <OrchidDeliveryField />}
           {hasAddressItems && <p className="px-1 text-[13px] text-sub">{copy.addressGuide}</p>}
         </div>

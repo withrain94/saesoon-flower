@@ -76,7 +76,7 @@ export const storeInfoVi: StoreInfoMessages = {
   delivery: {
     title: "Điều kiện miễn phí giao hàng",
     subtitle: "Chọn giao hàng ở mục 'Cách nhận hoa' trong đơn.",
-    otherArea: "Wanju và khu vực ngoại ô vui lòng liên hệ riêng. Nếu có phí giao hàng, chúng tôi sẽ nhắn tin đến số của người đặt.",
+    otherArea: "Chúng tôi cũng giao đến nơi xa như Wanju, Iksan, Gimje. Phí tính theo khoảng cách và hiện ngay trong đơn.",
   },
 
   faq: {
@@ -96,7 +96,7 @@ export const storeInfoVi: StoreInfoMessages = {
       },
       {
         q: "Có giao hàng không?",
-        a: "Có. Chọn giao hàng ở mục 'Cách nhận hoa' và nhập địa chỉ. Đủ điều kiện bên dưới thì được miễn phí.",
+        a: "Có. Chọn giao hàng ở mục 'Cách nhận hoa' và nhập địa chỉ, phí giao hàng sẽ được tính ngay. Đủ điều kiện bên dưới thì được miễn phí.",
       },
       {
         q: "Có giao lan hồ điệp đến nhà hàng ra mắt gia đình không?",

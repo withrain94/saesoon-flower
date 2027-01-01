@@ -32,6 +32,20 @@ export const FEE_PER_KM_BEYOND = 1100;
 /** 토·일·공휴일 더하는 금액 */
 export const RED_DAY_EXTRA = 4000;
 
+/**
+ * 저녁·아침 할증 (2027-01-01 사용자 요청 "저녁 할증 붙여") — 카카오퀵 소형차 전주역 평일 조회: 10시 픽업 11,900 / 17·18시 13,100(+1,200) / 7시 15,700(+3,800).
+ * 받는 시간 18·19시 +2,000원, 아침 8시 이전 +4,000원 (lib/deliveryFee isNightDelivery와 같은 시간대, 기관·학교 배송은 없음)
+ */
+export const NIGHT_EXTRA_EVENING = 2000;
+export const NIGHT_EXTRA_MORNING = 4000;
+export function nightExtraOf(receiveTime: string) {
+  const hour = Number(receiveTime.split(":")[0]);
+  if (!Number.isFinite(hour)) return 0;
+  if (hour >= 18) return NIGHT_EXTRA_EVENING;
+  if (hour <= 8) return NIGHT_EXTRA_MORNING;
+  return 0;
+}
+
 /** 두 지점 사이 직선거리(km) */
 export function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
   const rad = Math.PI / 180;

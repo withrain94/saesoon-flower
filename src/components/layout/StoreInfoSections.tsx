@@ -5,6 +5,7 @@ import { deliveryFreeRules } from "@/data/reservationOptions";
 import { businessInfo, storeContact } from "@/data/shop";
 import { useT } from "@/hooks/useLocale";
 import { useStoreInfoT } from "@/hooks/useStoreInfoT";
+import { NIGHT_EXTRA_EVENING, NIGHT_EXTRA_MORNING } from "@/lib/deliveryQuote";
 import { ratingStars, type PublicReview } from "@/lib/review";
 import { STORE_INFO_ID, storeTelHref } from "./storeSections";
 
@@ -191,7 +192,7 @@ function FreeDelivery() {
             <span>{t.receive.freeRules[rule.id](t.format.price(rule.minPrice))}</span>
           </li>
         ))}
-        <li className="pt-1 text-[12.5px] leading-snug text-sub">🌙 {t.receive.nightSurcharge}</li>
+        <li className="pt-1 text-[12.5px] leading-snug text-sub">🌙 {t.receive.nightSurcharge(t.format.price(NIGHT_EXTRA_EVENING), t.format.price(NIGHT_EXTRA_MORNING))}</li>
         <li className="pt-1 text-[12.5px] leading-snug text-sub">※ {s.delivery.otherArea}</li>
       </ul>
     </section>

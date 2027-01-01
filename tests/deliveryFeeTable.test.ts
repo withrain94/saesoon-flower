@@ -53,3 +53,14 @@ describe("새순 배송비표", () => {
     assert.equal(describeDeliveryQuote(quote), "새순 배송비표(9.5km) · 배송비 13,000원(결제에 포함)");
   });
 });
+
+describe("저녁·아침 할증", () => {
+  it("18·19시 +2,000, 8시 이전 +4,000, 낮은 0", async () => {
+    const { nightExtraOf } = await import("@/lib/deliveryQuote");
+    assert.equal(nightExtraOf("18:00"), 2000);
+    assert.equal(nightExtraOf("19:00"), 2000);
+    assert.equal(nightExtraOf("08:00"), 4000);
+    assert.equal(nightExtraOf("09:00"), 0);
+    assert.equal(nightExtraOf("17:00"), 0);
+  });
+});

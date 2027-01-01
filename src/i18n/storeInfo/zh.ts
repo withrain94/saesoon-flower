@@ -76,7 +76,7 @@ export const storeInfoZh: StoreInfoMessages = {
   delivery: {
     title: "免费配送标准",
     subtitle: "在申请表“取花方式”中选择配送即可。",
-    otherArea: "完州及郊区请另行咨询。如有配送费,会发短信到预约人电话。",
+    otherArea: "完州、益山、金堤等较远地区也可配送。配送费按距离计算，在申请表中直接显示。",
   },
 
   faq: {
@@ -96,7 +96,7 @@ export const storeInfoZh: StoreInfoMessages = {
       },
       {
         q: "可以配送吗?",
-        a: "可以。在申请表“取花方式”中选择配送并填写地址。符合下方免费配送标准即免费。",
+        a: "可以。在申请表“取花方式”中选择配送并填写地址，配送费会马上算出。符合下方免费配送标准即免费。",
       },
       {
         q: "可以把蝴蝶兰送到见家长的餐厅吗?",

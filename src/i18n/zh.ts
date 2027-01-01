@@ -585,14 +585,15 @@ export const zh: Messages = {
       pickup: { label: "到店自取", description: "Saesoon 全州革新城市店" },
       delivery: { label: "配送", description: "送到您指定的地址" },
     },
-    feeTitle: "根据配送地址，可能会另收配送费。",
+    feeTitle: "配送费按到配送地址的距离计算。在收花人栏填写地址后，下方配送费栏会马上显示。",
     freeRules: {
       institute: (price) => `地方自治人才开发院·农村振兴厅·国立农业科学院等机构、基地路77号（기지로 77）：满${price}免费配送`,
       nearby: (price) => `梨西面·全州革新城市·万成洞：满${price}免费配送`,
       jeonju: (price) => `全州全市：满${price}免费配送`,
     },
-    feeContact: "如需收取配送费，我们会发短信到您填写的预约人电话。",
-    nightSurcharge: "晚上6点～早上8点的配送，无论是否满足免费标准，都可能加收夜间费用（机构·学校配送除外）。如需加收，会发短信通知预约人。",
+    feeContact: "配送费在预约时与商品金额一起支付。",
+    nightSurcharge: (evening, morning) =>
+      `晚上6·7点送达加收${evening}，早上8点送达加收${morning}，即使满足免费配送标准也需支付配送费（机构·学校配送除外）。`,
     freeTitle: "免费配送标准 — 请在选择领取方式前确认",
     ruleMet: "免费配送",
     ruleShort: (price) => `再加${price}即可免费`,

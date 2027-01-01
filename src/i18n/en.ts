@@ -631,15 +631,16 @@ export const en: Messages = {
       pickup: { label: "Pick up at the shop", description: "Saesoon Jeonju Innovation City" },
       delivery: { label: "Delivery", description: "We deliver to the address you choose" },
     },
-    feeTitle: "A delivery fee may be added depending on the delivery address.",
+    feeTitle: "The delivery fee is based on the distance to the address. Once you enter the address in the recipient section, it appears in the delivery fee box below.",
     freeRules: {
       institute: (price) =>
         `Institutions such as the Local Government Officials Development Institute, Rural Development Administration and National Institute of Agricultural Sciences, and 77 Gijiro: free delivery on orders of ${price} or more`,
       nearby: (price) => `Iseo-myeon, Jeonju Innovation City, Manseong-dong: free delivery on orders of ${price} or more`,
       jeonju: (price) => `All areas of Jeonju: free delivery on orders of ${price} or more`,
     },
-    feeContact: "If a delivery fee applies, we'll text you at the phone number you entered.",
-    nightSurcharge: "Deliveries between 6 PM and 8 AM may have an extra charge regardless of the free-delivery rules (except deliveries to institutions and schools). If so, we'll text the orderer.",
+    feeContact: "The delivery fee is paid together with your order.",
+    nightSurcharge: (evening, morning) =>
+      `Deliveries received at 6–7 PM have a ${evening} surcharge, and at 8 AM a ${morning} surcharge. These are not free even if you meet the free-delivery rules (except deliveries to institutions and schools).`,
     freeTitle: "Free delivery — please check before choosing how to receive",
     ruleMet: "Free delivery",
     ruleShort: (price) => `Free with ${price} more`,

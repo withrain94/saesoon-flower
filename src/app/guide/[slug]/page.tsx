@@ -8,6 +8,7 @@ import { deliveryFreeRules } from "@/data/reservationOptions";
 import { businessInfo } from "@/data/shop";
 import { ko } from "@/i18n/ko";
 import { formatDateLong } from "@/lib/date";
+import { NIGHT_EXTRA_EVENING, NIGHT_EXTRA_MORNING } from "@/lib/deliveryQuote";
 import { getEventCopy, getOpenEvents } from "@/lib/events";
 import { getProductCopy } from "@/lib/selection";
 import { resolveSlotPhotos } from "@/lib/sitePhotos";
@@ -123,7 +124,7 @@ export default async function GuidePage({ params }: PageProps<"/guide/[slug]">) 
               {deliveryFreeRules.map((rule) => (
                 <li key={rule.id}>{ko.receive.freeRules[rule.id](ko.format.priceShort(rule.minPrice))}</li>
               ))}
-              <li>{ko.receive.nightSurcharge}</li>
+              <li>{ko.receive.nightSurcharge(ko.format.price(NIGHT_EXTRA_EVENING), ko.format.price(NIGHT_EXTRA_MORNING))}</li>
               <li>{ko.receive.feeContact}</li>
             </ul>
           </section>

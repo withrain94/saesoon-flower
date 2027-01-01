@@ -657,16 +657,17 @@ export const ko = {
       pickup: { label: "매장에서 픽업", description: "새순 전주혁신도시점" },
       delivery: { label: "배송", description: "원하시는 곳으로 보내드려요" },
     },
-    feeTitle: "배송지에 따라 배송비가 추가로 부과될 수 있습니다.",
+    feeTitle: "배송비는 배송지까지 거리로 계산돼요. 받는 분 칸에 배송지를 적으면 아래 배송비 칸에 바로 나와요.",
     /** 무료배송 기준 — 금액은 data/reservationOptions의 deliveryFreeRules */
     freeRules: {
       institute: (price: string) => `지방자치인재개발원·농촌진흥청·국립농업과학원 등 기관, 기지로 77: ${price} 이상 무료배송`,
       nearby: (price: string) => `이서면·전주혁신도시·만성동: ${price} 이상 무료배송`,
       jeonju: (price: string) => `전주 전 지역: ${price} 이상 무료배송`,
     },
-    feeContact: "배송비가 부과될 경우 입력하신 예약자 연락처로 안내 문자를 드려요.",
+    feeContact: "배송비는 예약할 때 상품 금액과 함께 결제돼요.",
     /** 저녁·새벽 배송 할증 (2026-12-29 사용자 요청) — 무료배송 기준과 관계없이, 붙으면 문자 안내 */
-    nightSurcharge: "저녁 6시 ~ 아침 8시 배송은 무료배송 기준과 관계없이 할증이 붙을 수 있어요(기관·학교 배송은 제외). 붙는 경우 예약자 연락처로 문자 안내드려요.",
+    nightSurcharge: (evening: string, morning: string) =>
+      `저녁 6·7시에 받는 배송은 ${evening}, 아침 8시에 받는 배송은 ${morning} 할증이 붙고, 무료배송 기준을 넘어도 배송비가 있어요. (기관·학교 배송은 제외)`,
     /** 무료배송 기준 상자 (픽업/배송 고르기 전에, 2026-12-29) */
     freeTitle: "무료배송 기준 — 받는 방법을 고르기 전에 확인해 주세요",
     ruleMet: "무료배송",

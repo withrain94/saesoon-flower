@@ -76,7 +76,7 @@ export const storeInfoEn: StoreInfoMessages = {
   delivery: {
     title: "Free delivery",
     subtitle: "Choose delivery under 'How to receive' in the form.",
-    otherArea: "For Wanju and outer areas, please ask us. If there's a delivery fee, we'll text the booker's phone number.",
+    otherArea: "We also deliver to farther areas such as Wanju, Iksan and Gimje. The fee is calculated by distance and shown right in the form.",
   },
 
   faq: {
@@ -96,7 +96,7 @@ export const storeInfoEn: StoreInfoMessages = {
       },
       {
         q: "Do you deliver?",
-        a: "Yes. Choose delivery under 'How to receive' and enter the address. It's free if it meets the free-delivery rules below.",
+        a: "Yes. Choose delivery under 'How to receive' and enter the address — the delivery fee is calculated right away. It's free if it meets the free-delivery rules below.",
       },
       {
         q: "Can you deliver orchids to a family-meeting restaurant?",

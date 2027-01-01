@@ -9,6 +9,7 @@ import {
   courierWishTime,
   distanceKm,
   legFeeOf,
+  nightExtraOf,
   tableFeeOf,
   quickCostFromQuote,
   quoteAddresses,
@@ -185,13 +186,14 @@ export async function computeDeliveryQuote(input: {
       if (!place) return { ok: false, reason: "address", address };
       const freeRule = classifyFreeRule(place, address);
       const km = Math.round(distanceKm(shop, place) * 10) / 10;
-      const baseFee = tableFeeOf(km, input.date);
+      const institution = isInstitutionAddress(`${address} ${place.buildingName}`);
+      const baseFee = tableFeeOf(km, input.date) + (institution ? 0 : nightExtraOf(input.receiveTime));
       const { fee, storeCovered } = legFeeOf({
         rule: freeRule,
         orderTotal: input.orderTotal,
         addressTotal: input.addressTotals?.[index],
         receiveTime: input.receiveTime,
-        institution: isInstitutionAddress(`${address} ${place.buildingName}`),
+        institution,
         quickPrice: baseFee,
       });
       legs.push({ address, fee, quickPrice: baseFee, km, freeRule, storeCovered });
