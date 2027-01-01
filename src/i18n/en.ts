@@ -661,6 +661,8 @@ export const en: Messages = {
     calculate: "Calculate delivery fee",
     calculating: "Calculating…",
     legFree: "Free delivery",
+    storeCovered: (quick: string, covered: string) =>
+      `There's an extra charge for the longer distance. Saesoon covers part of it. (Saesoon pays ${covered} of the ${quick} fee)`,
     total: (price) => `Delivery fee total ${price}`,
     payTotal: (items, fee, total) => `Payment: items ${items} + delivery ${fee} = ${total}`,
     estimated: "This is more than 14 days away, so it's an estimate based on the current time.",

@@ -63,9 +63,17 @@ export default function DeliveryQuoteField({ quote }: { quote: DeliveryQuoteStat
         <div aria-live="polite" className="mt-3 rounded-xl bg-white px-3 py-3">
           <ul className="space-y-1 text-[13px] text-body">
             {result.quote.legs.map((leg) => (
-              <li key={leg.address} className="flex justify-between gap-3">
-                <span className="min-w-0 break-words">{leg.address}</span>
-                <span className="shrink-0 font-bold text-ink">{leg.fee > 0 ? t.format.price(leg.fee) : copy.legFree}</span>
+              <li key={leg.address}>
+                <div className="flex justify-between gap-3">
+                  <span className="min-w-0 break-words">{leg.address}</span>
+                  <span className="shrink-0 font-bold text-ink">{leg.fee > 0 ? t.format.price(leg.fee) : copy.legFree}</span>
+                </div>
+                {/* 10만원 이상인데 배송비가 1.5만원을 넘으면 — 넘는 돈만 손님 부담 (2027-01-01 사용자 요청) */}
+                {(leg.storeCovered ?? 0) > 0 && leg.fee > 0 && (
+                  <p className="mt-0.5 text-[12.5px] font-semibold text-brand-dark">
+                    {copy.storeCovered(t.format.price(leg.quickPrice), t.format.price(leg.storeCovered ?? 0))}
+                  </p>
+                )}
               </li>
             ))}
           </ul>

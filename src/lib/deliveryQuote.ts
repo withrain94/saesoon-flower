@@ -112,17 +112,55 @@ export function classifyFreeRule(place: GeocodedPlace, typedAddress: string): Fr
   return null;
 }
 
-/** 이 배송지는 무료인지 — 지역 기준 금액 이상이고, 저녁·새벽(18~8시) 배송이 아니거나 기관·학교면 */
+/**
+ * 이 배송지는 무료인지 — 지역 기준 금액 이상이고, 저녁·새벽(18~8시) 배송이 아니거나 기관·학교면.
+ * 전주 10만원 기준은 배송지 한 곳 기준(그 배송지로 가는 꽃 금액, 2027-01-01 사용자 요청) — addressTotal
+ */
 export function isFreeLeg(input: {
   rule: FreeRuleId | null;
   orderTotal: number;
+  /** 이 배송지로 가는 꽃 금액 (없으면 orderTotal) */
+  addressTotal?: number;
   receiveTime: string;
   institution: boolean;
 }) {
   if (!input.rule) return false;
   const minPrice = deliveryFreeRules.find((rule) => rule.id === input.rule)?.minPrice ?? Infinity;
-  if (input.orderTotal < minPrice) return false;
+  const total = input.rule === "jeonju" ? (input.addressTotal ?? input.orderTotal) : input.orderTotal;
+  if (total < minPrice) return false;
   return !isNightDelivery(input.receiveTime) || input.institution;
+}
+
+/** 새순이 배송비를 대신 내는 기준 (2027-01-01 사용자 요청) — 배송지 한 곳에 꽃 10만원 이상이면 배송비 1.5만원까지 새순 부담 */
+export const STORE_COVER_MIN_TOTAL = 100000;
+export const STORE_COVER_MAX = 15000;
+
+/**
+ * 배송지 한 곳의 손님 배송비 — 무료 지역이면 0, 아니면 카카오퀵 금액에서 새순 부담(10만원 이상이면 1.5만원까지)을 뺀 값.
+ * 거리가 멀거나 저녁 배송이어도 같음 (저녁 배송도 적용 — 사용자 결정)
+ */
+export function legFeeOf(input: Parameters<typeof isFreeLeg>[0] & { quickPrice: number }): { fee: number; storeCovered: number } {
+  if (isFreeLeg(input)) return { fee: 0, storeCovered: 0 };
+  const total = input.addressTotal ?? input.orderTotal;
+  const storeCovered = total >= STORE_COVER_MIN_TOTAL ? Math.min(input.quickPrice, STORE_COVER_MAX) : 0;
+  return { fee: input.quickPrice - storeCovered, storeCovered };
+}
+
+/**
+ * quoteAddresses와 같은 순서로 배송지마다 꽃 금액 — 배송지가 한 곳이면 예약 전체 금액(초콜릿 등 포함), 여러 곳이면 그 배송지 꽃 금액만
+ */
+export function quoteAddressTotals(
+  deliveries: Pick<ReservationRequest["deliveries"][number], "category" | "recipientAddress" | "price">[],
+  orderTotal: number,
+) {
+  const addresses = quoteAddresses(deliveries);
+  if (addresses.length <= 1) return addresses.map(() => orderTotal);
+  const key = (address: string) => address.replace(/\s/g, "");
+  return addresses.map((address) =>
+    deliveries
+      .filter((delivery) => delivery.category !== "orchid" && key(delivery.recipientAddress.trim()) === key(address))
+      .reduce((sum, delivery) => sum + delivery.price, 0),
+  );
 }
 
 /** 손님 화면 배송비 결과가 아직 맞는지 비교하는 값 — 주소·날짜·시간·픽업·금액이 바뀌면 다시 계산 */
@@ -144,7 +182,9 @@ export function deliveryFeeOf(request: Pick<ReservationRequest, "deliveryQuote">
 /** 관리자·알림용 한 줄 — "카카오퀵(소형차) 픽업 13:00 · 배송비 12,200원" */
 export function describeDeliveryQuote(quote: DeliveryQuote) {
   const fee = quote.fee > 0 ? `배송비 ${quote.fee.toLocaleString("ko-KR")}원(결제에 포함)` : "무료배송";
-  return `카카오퀵(소형차) 픽업 ${quote.pickupTime} · ${fee}${quote.estimated ? " · 14일보다 먼 예약이라 예상 금액" : ""}`;
+  const covered = quote.legs.reduce((sum, leg) => sum + (leg.storeCovered ?? 0), 0);
+  const coveredText = covered > 0 ? ` · 새순 부담 ${covered.toLocaleString("ko-KR")}원` : "";
+  return `카카오퀵(소형차) 픽업 ${quote.pickupTime} · ${fee}${coveredText}${quote.estimated ? " · 14일보다 먼 예약이라 예상 금액" : ""}`;
 }
 
 /**

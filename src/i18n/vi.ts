@@ -653,6 +653,8 @@ export const vi: Messages = {
     calculate: "Tính phí giao hàng",
     calculating: "Đang tính…",
     legFree: "Miễn phí giao hàng",
+    storeCovered: (quick: string, covered: string) =>
+      `Vì quãng đường xa nên có phụ phí giao hàng. Saesoon hỗ trợ một phần. (Saesoon trả ${covered} trong phí ${quick})`,
     total: (price) => `Tổng phí giao hàng ${price}`,
     payTotal: (items, fee, total) => `Thanh toán: sản phẩm ${items} + phí giao ${fee} = ${total}`,
     estimated: "Đơn đặt xa hơn 14 ngày nên đây là số tiền ước tính theo thời điểm hiện tại.",

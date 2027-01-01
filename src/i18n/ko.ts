@@ -690,6 +690,8 @@ export const ko = {
     calculate: "배송비 계산하기",
     calculating: "계산 중…",
     legFree: "무료배송",
+    storeCovered: (quick: string, covered: string) =>
+      `거리가 멀어서 배송비 할증이 있어요. 일부는 새순이 부담해요. (배송비 ${quick} 중 ${covered} 새순 부담)`,
     total: (price: string) => `배송비 합계 ${price}`,
     payTotal: (items: string, fee: string, total: string) => `결제 금액: 상품 ${items} + 배송비 ${fee} = ${total}`,
     estimated: "14일보다 먼 예약이라 지금 시각 기준 예상 금액이에요.",

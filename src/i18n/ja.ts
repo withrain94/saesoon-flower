@@ -654,6 +654,8 @@ export const ja: Messages = {
     calculate: "配送料を計算",
     calculating: "計算中…",
     legFree: "送料無料",
+    storeCovered: (quick: string, covered: string) =>
+      `距離が遠いため配送料の割増があります。一部はセスンが負担します。（配送料${quick}のうち${covered}をセスンが負担）`,
     total: (price) => `配送料合計 ${price}`,
     payTotal: (items, fee, total) => `お支払い金額：商品 ${items} + 配送料 ${fee} = ${total}`,
     estimated: "14日より先のご予約のため、現在時刻基準の予想金額です。",

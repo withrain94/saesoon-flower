@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { DEFAULT_LOCALE, isLocale, messages } from "@/i18n";
 import { isAutoCancelTarget, paymentDeadline } from "@/lib/autoCancel";
 import { TOSS_CHECKOUT_PAUSED } from "@/data/reservationOptions";
-import { isPickupTimeAllowed, needsDeliveryQuote, quoteAddresses, withDeliveryQuote } from "@/lib/deliveryQuote";
+import { isPickupTimeAllowed, needsDeliveryQuote, quoteAddresses, quoteAddressTotals, withDeliveryQuote } from "@/lib/deliveryQuote";
 import { validateReservationRequest } from "@/lib/reservationValidation";
 import { toNowInTimeZone } from "@/lib/time";
 import { buildTossCheckout, readyPaymentRecord, toTossOrderId, type TossCheckout } from "@/lib/tossPayment";
@@ -62,6 +62,7 @@ export async function submitReservation(input: unknown): Promise<SubmitReservati
       pickupTime,
       addresses: quoteAddresses(request.deliveries),
       orderTotal: request.totalPrice,
+      addressTotals: quoteAddressTotals(request.deliveries, request.totalPrice),
       now,
     });
     if (quoted.ok) {

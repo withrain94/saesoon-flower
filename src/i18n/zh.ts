@@ -614,6 +614,8 @@ export const zh: Messages = {
     calculate: "计算配送费",
     calculating: "计算中…",
     legFree: "免费配送",
+    storeCovered: (quick: string, covered: string) =>
+      `因距离较远，配送费有加价，其中一部分由新笋承担。（配送费${quick}中${covered}由新笋承担）`,
     total: (price) => `配送费合计 ${price}`,
     payTotal: (items, fee, total) => `支付金额：商品 ${items} + 配送费 ${fee} = ${total}`,
     estimated: "预约在14天之后，这是按当前时间估算的金额。",

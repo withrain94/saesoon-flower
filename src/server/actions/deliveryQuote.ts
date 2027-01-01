@@ -29,7 +29,7 @@ export async function quoteDeliveryFee(input: unknown): Promise<DeliveryQuoteRes
   // 시험 서버(운영 연동 전)는 ?quick=test 주소에서만
   if (!env || (!env.live && raw.quickReview !== true)) return { ok: false, reason: "notConfigured" };
 
-  const { date, time, pickupTime, addresses, orderTotal } = raw;
+  const { date, time, pickupTime, addresses, orderTotal, addressTotals } = raw;
   if (
     typeof date !== "string" ||
     !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -41,7 +41,11 @@ export async function quoteDeliveryFee(input: unknown): Promise<DeliveryQuoteRes
     !addresses.every((address) => typeof address === "string" && address.trim().length > 0 && address.length <= 200) ||
     typeof orderTotal !== "number" ||
     !Number.isFinite(orderTotal) ||
-    orderTotal < 0
+    orderTotal < 0 ||
+    (addressTotals !== undefined &&
+      (!Array.isArray(addressTotals) ||
+        addressTotals.length !== addresses.length ||
+        !addressTotals.every((total) => typeof total === "number" && Number.isFinite(total) && total >= 0 && total <= orderTotal)))
   ) {
     return { ok: false, reason: "invalid" };
   }
@@ -62,6 +66,7 @@ export async function quoteDeliveryFee(input: unknown): Promise<DeliveryQuoteRes
     pickupTime,
     addresses: addresses as string[],
     orderTotal,
+    addressTotals: addressTotals as number[] | undefined,
     now,
   });
 }

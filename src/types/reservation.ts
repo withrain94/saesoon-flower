@@ -272,6 +272,8 @@ export type DeliveryQuote = {
     quickPrice: number;
     /** 무료배송 기준 지역 (data/reservationOptions deliveryFreeRules id) — 해당 없으면 null */
     freeRule: "institute" | "nearby" | "jeonju" | null;
+    /** 새순이 대신 낸 배송비 — 이 배송지 꽃 10만원 이상이면 1.5만원까지 (2027-01-01 사용자 요청). 없으면 0 */
+    storeCovered?: number;
   }[];
   /** 14일보다 먼 예약이라 지금 시각 기준 예상 금액인지 */
   estimated: boolean;

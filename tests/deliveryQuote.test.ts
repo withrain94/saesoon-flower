@@ -8,11 +8,13 @@ import {
   quickCostFromQuote,
   deliveryQuoteKey,
   isFreeLeg,
+  legFeeOf,
   isPickupTimeAllowed,
   needsDeliveryQuote,
   pickupTimeOptions,
   pickupWishTime,
   quoteAddresses,
+  quoteAddressTotals,
   withDeliveryQuote,
   type GeocodedPlace,
 } from "@/lib/deliveryQuote";
@@ -181,5 +183,28 @@ describe("기사님 카카오퀵 기준 요금 자동 계산 (2027-01-01)", () =
     };
     assert.equal(quickCostFromQuote(quote), 21800);
     assert.equal(quickCostFromQuote(undefined), null);
+  });
+});
+
+describe("새순 배송비 부담 (2027-01-01) — 배송지 한 곳 꽃 10만원 이상이면 1.5만원까지 새순", () => {
+  const base = { receiveTime: "14:00", institution: false };
+  it("전주 밖 10만원 이상: 1.5만원 넘는 돈만 손님", () => {
+    assert.deepEqual(legFeeOf({ ...base, rule: null, orderTotal: 100000, quickPrice: 23000 }), { fee: 8000, storeCovered: 15000 });
+    assert.deepEqual(legFeeOf({ ...base, rule: null, orderTotal: 120000, quickPrice: 12000 }), { fee: 0, storeCovered: 12000 }, "1.5만원보다 적으면 전부 새순");
+    assert.deepEqual(legFeeOf({ ...base, rule: null, orderTotal: 90000, quickPrice: 23000 }), { fee: 23000, storeCovered: 0 }, "10만원 미만은 그대로");
+  });
+  it("저녁 배송도 적용, 무료 지역은 0", () => {
+    assert.deepEqual(legFeeOf({ ...base, receiveTime: "20:00", rule: "jeonju", orderTotal: 100000, quickPrice: 18000 }), { fee: 3000, storeCovered: 15000 });
+    assert.deepEqual(legFeeOf({ ...base, rule: "jeonju", orderTotal: 100000, quickPrice: 18000 }), { fee: 0, storeCovered: 0 });
+  });
+  it("배송지가 여러 곳이면 배송지마다 그곳 꽃 금액으로", () => {
+    const deliveries = [
+      { category: "bouquet" as const, recipientAddress: "서울 A", price: 100000 },
+      { category: "basket" as const, recipientAddress: "서울 B", price: 80000 },
+      { category: "bouquet" as const, recipientAddress: "서울  A", price: 50000 },
+    ];
+    assert.deepEqual(quoteAddressTotals(deliveries, 233000), [150000, 80000]);
+    assert.deepEqual(quoteAddressTotals([deliveries[0]], 103000), [103000], "한 곳이면 초콜릿 포함 전체");
+    assert.deepEqual(legFeeOf({ ...base, rule: "jeonju", orderTotal: 180000, addressTotal: 80000, quickPrice: 9000 }), { fee: 9000, storeCovered: 0 }, "전주 10만원도 배송지 한 곳 기준");
   });
 });

@@ -7,7 +7,7 @@ import {
   classifyFreeRule,
   courierPickupTime,
   courierWishTime,
-  isFreeLeg,
+  legFeeOf,
   pickupWishTime,
   quickCostFromQuote,
   quoteAddresses,
@@ -165,6 +165,8 @@ export async function computeDeliveryQuote(input: {
   addresses: string[];
   /** 꽃·초콜릿 합계 (배송비 빼고) — 무료배송 기준 비교 */
   orderTotal: number;
+  /** addresses와 같은 순서로 배송지마다 꽃 금액 (lib/deliveryQuote quoteAddressTotals) — 없으면 orderTotal */
+  addressTotals?: number[];
   now: Now;
 }): Promise<DeliveryQuoteResult> {
   const env = getKakaoQuickEnv();
@@ -174,18 +176,20 @@ export async function computeDeliveryQuote(input: {
     if (!shop) return { ok: false, reason: "failed" };
     const wishTime = pickupWishTime(input.date, input.pickupTime, input.now);
     const legs: DeliveryQuote["legs"] = [];
-    for (const address of input.addresses) {
+    for (const [index, address] of input.addresses.entries()) {
       const place = await geocodeAddress(address, env.restKey);
       if (!place) return { ok: false, reason: "address", address };
       const freeRule = classifyFreeRule(place, address);
       const quickPriceWon = await quickPrice(env, shop, place, wishTime);
-      const free = isFreeLeg({
+      const { fee, storeCovered } = legFeeOf({
         rule: freeRule,
         orderTotal: input.orderTotal,
+        addressTotal: input.addressTotals?.[index],
         receiveTime: input.receiveTime,
         institution: isInstitutionAddress(`${address} ${place.buildingName}`),
+        quickPrice: quickPriceWon,
       });
-      legs.push({ address, fee: free ? 0 : quickPriceWon, quickPrice: quickPriceWon, freeRule });
+      legs.push({ address, fee, quickPrice: quickPriceWon, freeRule, storeCovered });
     }
     return {
       ok: true,

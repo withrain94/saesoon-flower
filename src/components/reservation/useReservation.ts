@@ -27,7 +27,7 @@ import { hasBookableSlot, isSlotBookable, slotAudienceOf, toNowInTimeZone } from
 import { submitReservation } from "@/server/actions/reservation";
 import { quoteDeliveryFee, type DeliveryQuoteResponse } from "@/server/actions/deliveryQuote";
 import { getEventOn } from "@/data/events";
-import { deliveryQuoteKey, isPickupTimeAllowed, pickupTimeOptions, quoteAddresses } from "@/lib/deliveryQuote";
+import { deliveryQuoteKey, isPickupTimeAllowed, pickupTimeOptions, quoteAddresses, quoteAddressTotals } from "@/lib/deliveryQuote";
 import { fullRecipientAddress, needsDeliveryAddress } from "@/lib/units";
 import {
   defaultUnitDetail,
@@ -146,9 +146,14 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
     forEvent === true && selection.date !== null && (getEventOn(selection.date)?.topperCategories.length ?? 0) > 0;
   const addressUnits = units.filter((target) => needsDeliveryAddress(receiveMethod, target.unit.product.category));
   const quoteShown = quick.active && receiveMethod === "delivery" && !eventFlower && addressUnits.length > 0;
-  const quoteAddressList = quoteAddresses(
-    addressUnits.map((target) => ({ category: target.unit.product.category, recipientAddress: fullRecipientAddress(target.recipient) })),
-  );
+  const quoteDeliveries = addressUnits.map((target) => ({
+    category: target.unit.product.category,
+    recipientAddress: fullRecipientAddress(target.recipient),
+    price: target.unit.product.price,
+  }));
+  const quoteAddressList = quoteAddresses(quoteDeliveries);
+  // 배송지마다 꽃 금액 — 10만원 무료배송·새순 부담은 배송지 한 곳 기준 (2027-01-01 사용자 요청)
+  const quoteTotals = quoteAddressTotals(quoteDeliveries, summary.totalPrice);
   const pickupOptions =
     selection.date !== null && selection.time !== null && now !== null
       ? pickupTimeOptions(selection.time).filter((option) =>
@@ -159,7 +164,7 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
     ? pickupChoice
     : (pickupOptions[0]?.time ?? null);
   const quoteKey = deliveryQuoteKey({
-    addresses: quoteAddressList,
+    addresses: quoteAddressList.map((address, index) => `${address}#${quoteTotals[index]}`),
     date: selection.date,
     time: selection.time,
     pickupTime,
@@ -179,6 +184,7 @@ export function useReservation(tossReview = false, quick: QuickQuoteMode = { act
         pickupTime,
         addresses: quoteAddressList,
         orderTotal: summary.totalPrice,
+        addressTotals: quoteTotals,
         quickReview: quick.review,
       });
       setQuoteState({ key, result });
