@@ -47,9 +47,9 @@ export default function ShoppingBagOption({
         <p className="text-[17px] font-bold text-ink">{t.format.price(shoppingBag.price)}</p>
         <QuantityStepper value={quantity} max={MAX_CHOCOLATE_QUANTITY} label={name} onChange={onQuantityChange} />
       </div>
-      <p className={`mt-2 text-right text-[15px] font-bold ${selected ? "text-brand-dark" : "text-faint"}`}>
-        {t.format.price(shoppingBag.price * quantity)}
-      </p>
+      {selected && (
+        <p className="mt-2 text-right text-[15px] font-bold text-brand-dark">{t.format.price(shoppingBag.price * quantity)}</p>
+      )}
     </li>
   );
 }

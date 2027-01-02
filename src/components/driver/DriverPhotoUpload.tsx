@@ -67,7 +67,7 @@ export default function DriverPhotoUpload({ id, initial, max }: { id: string; in
         type="button"
         disabled={isPending || photos.length >= max}
         onClick={() => input.current?.click()}
-        className="w-full rounded-xl bg-brand px-3 py-3 text-[15px] font-bold text-white transition hover:bg-brand-dark disabled:opacity-50"
+        className="w-full rounded-xl bg-brand px-3 py-3.5 text-[16px] font-bold text-white transition hover:bg-brand-dark disabled:opacity-50"
       >
         {isPending ? "올리는 중…" : photos.length > 0 ? "📷 배송 완료 사진 더 올리기" : "📷 배송 완료 사진 찍기"}
       </button>

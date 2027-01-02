@@ -118,11 +118,10 @@ export default function ProductOption({
           onChange={onQuantityChange}
         />
       </div>
-      <p
-        className={`mt-2 text-right text-[15px] font-bold ${selected ? "text-brand-dark" : "text-faint"}`}
-      >
-        {t.format.price(product.price * quantity)}
-      </p>
+      {/* 담은 금액 — 담기 전 "0원"은 자리만 차지해서 뺌 */}
+      {selected && (
+        <p className="mt-2 text-right text-[15px] font-bold text-brand-dark">{t.format.price(product.price * quantity)}</p>
+      )}
       {priceNotice && (
         <p className={`mt-1 text-[12.5px] leading-snug ${blocked ? "font-semibold text-danger" : "text-sub"}`}>
           {blocked ? "⚠️ " : "🎓 "}

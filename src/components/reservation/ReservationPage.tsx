@@ -122,7 +122,13 @@ export default function ReservationPage({
       {reservation === null && <BookingSteps />}
       <CategoryEntry countByCategory={summary.countByCategory} onSelect={openCategory} now={now} />
       <NaverBookingBanner />
-      <SectionTabs />
+      <SectionTabs
+        done={{
+          [SECTION.items]: summary.totalQuantity > 0,
+          [SECTION.dateTime]: selection.date !== null && selection.time !== null,
+          [SECTION.reserve]: reservation !== null,
+        }}
+      />
       <ProductSection
         categoryId={categoryId}
         onCategoryChange={setCategoryId}

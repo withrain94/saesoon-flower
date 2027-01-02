@@ -22,6 +22,14 @@ import GraduationTopperOption from "./GraduationTopperOption";
 import ShoppingBagOption from "./ShoppingBagOption";
 import { scrollToSection, SECTION, sectionScrollMargin } from "./sections";
 
+/** 종류 탭 칸 너비 — 5개 이상이면 한 줄에 3칸씩, 마지막 줄은 남은 개수대로 꽉 채움 (빈칸이 안 생기게) */
+function tabSpan(index: number, total: number) {
+  if (total <= 4) return "";
+  const lastRow = total % 3;
+  if (lastRow === 0 || index < total - lastRow) return "col-span-2";
+  return lastRow === 1 ? "col-span-6" : "col-span-3";
+}
+
 type SortKey = "price" | "rank";
 
 export default function ProductSection({
@@ -105,9 +113,9 @@ export default function ProductSection({
       {showError && <ErrorText>{t.productSection.error}</ErrorText>}
       {priceConflict && <ErrorText>⚠️ {priceConflict}</ErrorText>}
 
-      <div role="tablist" aria-label={t.productSection.tabsAria} className={`mt-4 grid gap-2 ${visibleCategories.length > 4 ? "grid-cols-3" : "auto-cols-fr grid-flow-col"}`}
+      <div role="tablist" aria-label={t.productSection.tabsAria} className={`mt-4 grid gap-2 ${visibleCategories.length > 4 ? "grid-cols-6" : "auto-cols-fr grid-flow-col"}`}
       >
-        {visibleCategories.map((item) => {
+        {visibleCategories.map((item, index) => {
           const active = item.id === categoryId;
           const count = countByCategory[item.id];
           return (
@@ -117,7 +125,7 @@ export default function ProductSection({
               role="tab"
               aria-selected={active}
               onClick={() => onCategoryChange(item.id)}
-              className={`flex min-h-12 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-xl border px-0.5 py-1.5 text-center text-[14px] font-bold leading-tight transition ${
+              className={`${tabSpan(index, visibleCategories.length)} flex min-h-12 flex-wrap items-center justify-center gap-x-1 gap-y-0.5 rounded-xl border px-0.5 py-1.5 text-center text-[14px] font-bold leading-tight transition ${
                 active
                   ? "border-brand bg-brand text-white"
                   : "border-field bg-white text-body hover:border-brand"

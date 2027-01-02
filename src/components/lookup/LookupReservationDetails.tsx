@@ -49,6 +49,53 @@ export default function LookupReservationDetails({
   const canceled = status === "canceled";
   const statusText = canceled ? l.status.canceled : cancelRequestedAt ? l.cancelRequested : l.status[status];
 
+  // 아직 입금(결제) 전이면 계좌·결제 칸을 맨 위로 — 조회하는 가장 큰 이유라 아래까지 안 내려가도 되게
+  const payFirst = status === "received" && !cancelRequestedAt;
+  const paymentCard = (
+    <Card title={l.sections.payment}>
+      <p className="text-[14px] font-bold text-ink">{payment.label}</p>
+      {request.tossPayment && !cancelRequestedAt && (
+        <div className="mt-2 rounded-xl bg-panel p-2">
+          <TossPaymentCard
+            reservationId={reservation.id}
+            phone={phone}
+            method={request.paymentMethod}
+            status={status}
+            payment={reservation.payment}
+          />
+        </div>
+      )}
+      {request.paymentMethod === "bank" && !request.tossPayment && status === "received" && !cancelRequestedAt && (
+        <div className="mt-2 rounded-xl bg-panel p-2">
+          <p className="px-1 pb-2 text-[13px] text-body">{payment.complete}</p>
+          <BankAccountCard deadline={reservation.paymentDeadline} />
+        </div>
+      )}
+      {request.paymentMethod === "bank" && request.cashReceiptType !== "none" && (
+        <p className="mt-1 text-[13px] text-body">
+          {request.cashReceiptType === "taxInvoice"
+            ? t.complete.taxInvoice(request.taxInvoiceCompany ?? "", request.cashReceiptNumber, request.taxInvoiceEmail ?? "")
+            : t.complete.cashReceipt(t.payment.cashReceiptOptions[request.cashReceiptType], request.cashReceiptNumber)}
+        </p>
+      )}
+      {request.paymentMethod === "card" && request.cardKind === "store" && status === "received" && !cancelRequestedAt && (
+        <div className="mt-2 rounded-xl bg-panel p-2">
+          <StorePayCard deadline={reservation.paymentDeadline} />
+        </div>
+      )}
+      {request.paymentMethod === "card" && !request.tossPayment && request.cardKind !== "store" && (
+        <p className="mt-1 text-[13px] text-body">
+          {t.complete.cardPayer(request.cardPayer === "other" ? request.cardPayerContact : t.complete.cardPayerSame)}
+        </p>
+      )}
+      {request.paymentMethod === "paypal" && (
+        <p className="mt-1 text-[13px] text-body">
+          {t.complete.paypal(t.format.price(request.paypalAmount), request.paypalEmail)}
+        </p>
+      )}
+    </Card>
+  );
+
   return (
     <div className="space-y-3">
       <div
@@ -62,14 +109,18 @@ export default function LookupReservationDetails({
           {statusText}
         </p>
         {!canceled && !cancelRequestedAt && <ProgressSteps status={status} labels={l.progress} />}
+        {/* 언제 받는지 — 상태와 한 칸에 */}
+        <div className="mt-4 rounded-xl bg-white px-4 py-3">
+          <p className="text-[13px] font-bold text-sub">{l.sections.schedule}</p>
+          <p className={`mt-0.5 text-[20px] font-extrabold leading-snug ${canceled ? "text-sub" : "text-ink"}`}>
+            {t.format.dateLong(date.getMonth() + 1, date.getDate(), date.getDay())} {t.format.time(getSlotHour(request.time))}
+          </p>
+          <p className="mt-0.5 text-[13.5px] font-semibold text-body">{t.receive.methods[request.receiveMethod].label}</p>
+          <p className="mt-0.5 text-[13px] text-sub">{t.complete.orderer(request.ordererName, request.ordererPhone)}</p>
+        </div>
       </div>
 
-      <Card title={l.sections.schedule}>
-        <p className="text-[18px] font-extrabold text-ink">
-          {t.format.dateLong(date.getMonth() + 1, date.getDate(), date.getDay())} {t.format.time(getSlotHour(request.time))}
-        </p>
-        <p className="mt-1 text-[13px] text-sub">{t.complete.orderer(request.ordererName, request.ordererPhone)}</p>
-      </Card>
+      {payFirst && paymentCard}
 
       <Card title={l.sections.items}>
         <ul className="divide-y divide-line">
@@ -98,9 +149,6 @@ export default function LookupReservationDetails({
         <p className="mt-1 flex justify-between border-t border-line pt-2 text-[15px] font-extrabold text-ink">
           <span>{l.sections.total(request.totalQuantity)}</span>
           <span>{t.format.price(request.totalPrice)}</span>
-        </p>
-        <p className="mt-2 text-[13px] font-bold text-ink">
-          {t.complete.receiveMethod(t.receive.methods[request.receiveMethod].label)}
         </p>
         {request.orchidDelivery && (
           <p className="mt-1 text-[13px] text-body">
@@ -142,48 +190,7 @@ export default function LookupReservationDetails({
         </ul>
       </Card>
 
-      <Card title={l.sections.payment}>
-        <p className="text-[14px] font-bold text-ink">{payment.label}</p>
-        {request.tossPayment && !cancelRequestedAt && (
-          <div className="mt-2 rounded-xl bg-panel p-2">
-            <TossPaymentCard
-              reservationId={reservation.id}
-              phone={phone}
-              method={request.paymentMethod}
-              status={status}
-              payment={reservation.payment}
-            />
-          </div>
-        )}
-        {request.paymentMethod === "bank" && !request.tossPayment && status === "received" && !cancelRequestedAt && (
-          <div className="mt-2 rounded-xl bg-panel p-2">
-            <p className="px-1 pb-2 text-[13px] text-body">{payment.complete}</p>
-            <BankAccountCard deadline={reservation.paymentDeadline} />
-          </div>
-        )}
-        {request.paymentMethod === "bank" && request.cashReceiptType !== "none" && (
-          <p className="mt-1 text-[13px] text-body">
-            {request.cashReceiptType === "taxInvoice"
-              ? t.complete.taxInvoice(request.taxInvoiceCompany ?? "", request.cashReceiptNumber, request.taxInvoiceEmail ?? "")
-              : t.complete.cashReceipt(t.payment.cashReceiptOptions[request.cashReceiptType], request.cashReceiptNumber)}
-          </p>
-        )}
-        {request.paymentMethod === "card" && request.cardKind === "store" && status === "received" && !cancelRequestedAt && (
-          <div className="mt-2 rounded-xl bg-panel p-2">
-            <StorePayCard deadline={reservation.paymentDeadline} />
-          </div>
-        )}
-        {request.paymentMethod === "card" && !request.tossPayment && request.cardKind !== "store" && (
-          <p className="mt-1 text-[13px] text-body">
-            {t.complete.cardPayer(request.cardPayer === "other" ? request.cardPayerContact : t.complete.cardPayerSame)}
-          </p>
-        )}
-        {request.paymentMethod === "paypal" && (
-          <p className="mt-1 text-[13px] text-body">
-            {t.complete.paypal(t.format.price(request.paypalAmount), request.paypalEmail)}
-          </p>
-        )}
-      </Card>
+      {!payFirst && paymentCard}
 
       {request.documents.length > 0 && !canceled && <DocumentsPanel id={reservation.id} reservation={request} />}
     </div>

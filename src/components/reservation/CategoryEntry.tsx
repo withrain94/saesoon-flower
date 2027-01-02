@@ -29,17 +29,21 @@ export default function CategoryEntry({
 
       {/* 종류가 4개(치이카와 꽃다발 추가, 2026-11-17)라 휴대폰에서도 보기 좋게 2×2 */}
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {shownCategories.map((category) => {
+        {shownCategories.map((category, index) => {
           const count = countByCategory[category.id];
           const copy = t.categories[category.id];
+          // 홀수 개면 마지막 카드는 두 칸을 다 쓰는 가로 카드 (옆이 비지 않게)
+          const wide = shownCategories.length % 2 === 1 && index === shownCategories.length - 1;
           return (
             <button
               key={category.id}
               type="button"
               onClick={() => onSelect(category.id)}
-              className="group overflow-hidden rounded-2xl border border-line bg-white text-left shadow-sm transition hover:border-brand active:scale-[0.99]"
+              className={`group overflow-hidden rounded-2xl border border-line bg-white text-left shadow-sm transition hover:border-brand active:scale-[0.99] ${
+                wide ? "col-span-2 flex items-center" : ""
+              }`}
             >
-              <div className="relative aspect-[4/3] bg-soft">
+              <div className={`relative aspect-[4/3] bg-soft ${wide ? "w-1/2 shrink-0" : ""}`}>
                 <Image
                   src={photos(thumbnailSlot(category.id)).images[0]}
                   alt={t.categoryEntry.photoAlt(copy.name)}
@@ -58,7 +62,7 @@ export default function CategoryEntry({
                   </span>
                 )}
               </div>
-              <div className="px-2.5 pb-2.5 pt-2">
+              <div className={wide ? "min-w-0 flex-1 px-4 py-3" : "px-2.5 pb-2.5 pt-2"}>
                 <p className="text-[15px] font-extrabold text-ink">{copy.name}</p>
                 <p className="mt-0.5 text-[11.5px] leading-snug text-sub">{copy.tagline}</p>
                 <p className="mt-1.5 flex items-center justify-between gap-1 text-[12px] font-bold text-brand-dark">

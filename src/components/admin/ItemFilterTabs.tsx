@@ -34,7 +34,8 @@ export default function ItemFilterTabs({
   };
 
   return (
-    <>
+    // 넓은 화면에서는 한 줄에 나란히
+    <div className="sm:flex sm:flex-wrap sm:gap-x-5">
       <FilterRow
         title="품목"
         tabs={[{ id: null, label: "전체 품목", count: null }, ...tabs]}
@@ -47,7 +48,7 @@ export default function ItemFilterTabs({
         active={activeReceive}
         href={(id) => href(activeItem, id)}
       />
-    </>
+    </div>
   );
 }
 
@@ -63,7 +64,7 @@ function FilterRow<Id extends string>({
   href: (id: Id | null) => string;
 }) {
   return (
-    <nav aria-label={title} className="-mx-4 mt-2 overflow-x-auto px-4">
+    <nav aria-label={title} className="-mx-4 mt-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
       <ul className="flex items-center gap-1.5 whitespace-nowrap">
         <li className="pr-0.5 text-[12.5px] font-semibold text-sub">{title}</li>
         {tabs.map((tab) => {

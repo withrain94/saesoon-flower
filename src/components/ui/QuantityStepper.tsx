@@ -16,13 +16,13 @@ export default function QuantityStepper({
 }) {
   const t = useT();
   const buttonClassName =
-    "flex h-full w-10 items-center justify-center text-xl text-ink transition hover:bg-soft disabled:text-disabled disabled:hover:bg-transparent";
+    "flex h-full w-11 items-center justify-center text-xl text-ink transition hover:bg-soft disabled:text-disabled disabled:hover:bg-transparent";
 
   return (
     <div
       role="group"
       aria-label={t.productOption.quantity(label)}
-      className={`flex h-10 w-[120px] shrink-0 items-stretch overflow-hidden rounded-lg border bg-white transition ${
+      className={`flex h-11 w-[132px] shrink-0 items-stretch overflow-hidden rounded-lg border bg-white transition ${
         value > 0 ? "border-brand" : "border-field"
       }`}
     >

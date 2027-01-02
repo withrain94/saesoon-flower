@@ -17,6 +17,7 @@ import {
   describePayment,
   formatAdminTime,
   localeNames,
+  summarizeItems,
 } from "@/lib/adminFormat";
 import { paymentRequestSmsText } from "@/lib/autoSms";
 import { formatReceiptNumber } from "@/lib/format";
@@ -77,7 +78,23 @@ export default function ReservationDetail({
 
   return (
     <div className="space-y-3">
-      <section className="rounded-2xl bg-white p-4 print:hidden">
+      {/* 긴 화면에서 원하는 칸으로 바로 — 스크롤해도 머리글 아래에 붙어 있음 */}
+      <nav aria-label="상세 바로가기" className="sticky top-[86px] z-[5] -mx-4 overflow-x-auto bg-background px-4 py-1.5 lg:top-[52px] print:hidden">
+        <ul className="flex w-max gap-1.5">
+          {detailSections.map((section) => (
+            <li key={section.id}>
+              <a
+                href={`#${section.id}`}
+                className="block whitespace-nowrap rounded-lg border border-field bg-white px-2.5 py-1 text-[13px] font-semibold text-body transition hover:border-brand hover:text-brand-dark"
+              >
+                {section.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <section id="detail-status" className={`${sectionMargin} rounded-2xl bg-white p-4 print:hidden`}>
         <div className="flex items-start justify-between gap-2">
           <div>
             <p className="text-[13px] font-semibold text-brand-dark">받는 날짜·시간</p>
@@ -86,6 +103,26 @@ export default function ReservationDetail({
             </p>
           </div>
           <StatusBadge status={status} />
+        </div>
+        {/* 누구의 무슨 꽃인지 — 아래 칸까지 안 내려가도 보이게 */}
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-soft px-3 py-2.5">
+          <div className="min-w-0">
+            <p className="text-[15px] font-bold text-ink">
+              {request.ordererName}
+              <span className="ml-1.5 text-[13px] font-semibold text-brand-dark">
+                {request.receiveMethod === "delivery" ? "🚚 배송" : "🏪 픽업"}
+              </span>
+            </p>
+            <p className="mt-0.5 text-[13.5px] text-body">
+              {summarizeItems(request)} · <b className="text-ink">{ko.format.price(request.totalPrice)}</b>
+            </p>
+          </div>
+          <a
+            href={`tel:${request.ordererPhone}`}
+            className="shrink-0 rounded-lg border border-brand bg-white px-3 py-2 text-[13.5px] font-bold text-brand-dark transition hover:bg-brand-tint"
+          >
+            📞 전화
+          </a>
         </div>
         <p className="mt-2 text-[12px] text-sub">
           접수번호 {formatReceiptNumber(id)} · 접수 {formatAdminDateTime(createdAt)}
@@ -130,7 +167,7 @@ export default function ReservationDetail({
 
       <CancelRequestCard reservation={reservation} />
 
-      <section className="rounded-2xl bg-white p-4 print:hidden">
+      <section id="detail-photos" className={`${sectionMargin} rounded-2xl bg-white p-4 print:hidden`}>
         <h2 className="mb-2 text-[15px] font-extrabold text-ink">완성 사진·안내 문자</h2>
         <CompletionPanel
           id={id}
@@ -142,7 +179,7 @@ export default function ReservationDetail({
         />
       </section>
 
-      <Card title="예약자">
+      <Card id="detail-orderer" title="예약자">
         <Rows>
           <Row label="성함">{request.ordererName}</Row>
           <Row label="연락처">
@@ -158,7 +195,7 @@ export default function ReservationDetail({
         </Rows>
       </Card>
 
-      <Card title="상품">
+      <Card id="detail-items" title="상품">
         <ul className="divide-y divide-line">
           {request.items.map((item) => (
             <li key={item.productId} className="flex justify-between gap-3 py-2 text-[14px]">
@@ -210,7 +247,7 @@ export default function ReservationDetail({
         </div>
       </Card>
 
-      <Card title="받는 분·메시지">
+      <Card id="detail-deliveries" title="받는 분·메시지">
         <ul className="space-y-2">
           {request.deliveries.map((delivery) => {
             const topper = describeDeliveryTopper(delivery);
@@ -235,7 +272,7 @@ export default function ReservationDetail({
         </div>
       </Card>
 
-      <Card title="결제">
+      <Card id="detail-payment" title="결제">
         <Rows>
           <Row label="결제 방법">
             <span className="font-semibold">{describePayment(request)}</span>
@@ -297,7 +334,7 @@ export default function ReservationDetail({
         </Card>
       )}
 
-      <Card title="매장 메모">
+      <Card id="detail-memo" title="매장 메모">
         <AdminMemoForm id={id} memo={adminMemo} />
       </Card>
 
@@ -314,9 +351,23 @@ export default function ReservationDetail({
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+/** 머리글 + 바로가기 줄 높이만큼 스크롤 여백 */
+const sectionMargin = "scroll-mt-[134px] lg:scroll-mt-[100px]";
+
+/** 위쪽 바로가기 (id는 아래 칸들과 같아야 함) */
+const detailSections = [
+  { id: "detail-status", label: "상태" },
+  { id: "detail-photos", label: "사진·문자" },
+  { id: "detail-orderer", label: "예약자" },
+  { id: "detail-items", label: "상품·배송" },
+  { id: "detail-deliveries", label: "받는 분" },
+  { id: "detail-payment", label: "결제" },
+  { id: "detail-memo", label: "메모" },
+];
+
+function Card({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl bg-white p-4">
+    <section id={id} className={`${sectionMargin} rounded-2xl bg-white p-4`}>
       <h2 className="mb-2 text-[15px] font-extrabold text-ink print:hidden">{title}</h2>
       {children}
     </section>

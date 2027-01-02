@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import DriverLoginForm from "@/components/driver/DriverLoginForm";
-import DriverAnswerButtons from "@/components/driver/DriverAnswerButtons";
-import DriverPhotoUpload from "@/components/driver/DriverPhotoUpload";
-import { buildDriverJobs, buildDriverSettlementDays, DRIVER_SETTLEMENT_DAYS, type DriverJob, type DriverSettlementDay } from "@/lib/driverJobs";
+import DriverJobCard from "@/components/driver/DriverJobCard";
+import { buildDriverJobs, buildDriverSettlementDays, DRIVER_SETTLEMENT_DAYS, type DriverSettlementDay } from "@/lib/driverJobs";
 import { toNowInTimeZone } from "@/lib/time";
 import { driverLogout } from "@/server/actions/driver";
-import { listCompletionPhotos, listDriverPhotos, MAX_DRIVER_PHOTOS, type CompletionPhoto } from "@/server/completionPhotos";
+import { listCompletionPhotos, listDriverPhotos, MAX_DRIVER_PHOTOS } from "@/server/completionPhotos";
 import { driverLabel } from "@/lib/drivers";
 import { getSessionDriver } from "@/server/driverAccess";
 import { listCourierReservations } from "@/server/reservations";
@@ -39,47 +38,112 @@ export default async function DriverPage() {
   const reservations = await listCourierReservations().catch(() => null);
   const jobs = reservations ? buildDriverJobs(reservations, today, driver.id) : [];
   const settlement = reservations ? buildDriverSettlementDays(reservations, today, driver.id) : [];
-  const photos = await Promise.all(
+  const cards = await Promise.all(
     jobs.map(async (job) => {
       const [made, delivered] = await Promise.all([
         listCompletionPhotos(job.id).catch(() => []),
         listDriverPhotos(job.id).catch(() => []),
       ]);
-      return { made, delivered };
+      return { job, made, delivered };
     }),
   );
 
+  // 날짜마다 남은 배송 먼저, 배송 완료 사진을 올린 건 아래로
+  const isDone = (card: (typeof cards)[number]) => card.job.answer === "accepted" && card.delivered.length > 0;
+  const days = [...new Set(jobs.map((job) => job.dateKey))].map((dateKey) => {
+    const list = cards.filter((card) => card.job.dateKey === dateKey);
+    return {
+      dateKey,
+      dateLabel: list[0].job.dateLabel,
+      left: list.filter((card) => !isDone(card)),
+      done: list.filter(isDone),
+    };
+  });
+  const waitingCount = jobs.filter((job) => job.answer === "waiting").length;
+  const todayCards = cards.filter((card) => card.job.dateKey === today && card.job.answer === "accepted");
+  const todayDone = todayCards.filter(isDone).length;
+  const todayLeft = todayCards.length - todayDone;
+
   return (
-    <main className="mx-auto max-w-md px-4 py-5">
+    <main className="mx-auto w-full max-w-md px-4 pb-10 pt-4">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h1 className="text-[20px] font-extrabold text-ink">🛵 배송 목록</h1>
+        <h1 className="text-[21px] font-extrabold text-ink">
+          🛵 배송 목록
+          {driver.name && <span className="ml-2 text-[14px] font-bold text-sub">{driverLabel(driver.name)}</span>}
+        </h1>
         <form action={driverLogout}>
-          <button type="submit" className="text-[12.5px] font-semibold text-sub underline">
+          <button type="submit" className="px-2 py-2 text-[13px] font-semibold text-sub underline">
             나가기
           </button>
         </form>
       </div>
-      <p className="mb-3 text-[13px] text-body">
-        {driver.name && <b>{driverLabel(driver.name)}, </b>}오늘 이후 부탁드린 배송이에요. 새 요청은 <b>[수락]</b>을 눌러야 확정돼요. 배송하신 뒤 <b>배송 완료 사진</b>을 올려 주세요. 문의 010-5954-3963
-      </p>
-      {!reservations ? (
-        <p className="rounded-xl bg-white px-4 py-5 text-[14px] text-danger">목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>
-      ) : jobs.length === 0 ? (
-        <p className="rounded-xl bg-white px-4 py-8 text-center text-[15px] text-sub">지금 부탁드린 배송이 없어요.</p>
-      ) : (
-        <ul className="space-y-4">
-          {jobs.map((job, index) => (
-            <li key={job.id}>
-              {(index === 0 || jobs[index - 1].dateKey !== job.dateKey) && (
-                <h2 className="mb-2 px-1 text-[16px] font-extrabold text-ink">
-                  {job.dateKey === today && <span className="mr-1 text-brand-dark">오늘</span>}
-                  {job.dateLabel}
-                </h2>
-              )}
-              <DriverJobCard job={job} made={photos[index].made} delivered={photos[index].delivered} />
+
+      {reservations && (
+        <ul aria-label="배송 요약" className="mb-3 grid grid-cols-3 gap-2 text-center">
+          {[
+            { label: "새 요청", count: waitingCount, alert: waitingCount > 0 },
+            { label: "오늘 남은 배송", count: todayLeft, alert: false },
+            { label: "오늘 완료", count: todayDone, alert: false },
+          ].map((tile) => (
+            <li key={tile.label} className={`rounded-xl px-2 py-2.5 ${tile.alert ? "bg-brand text-white" : "bg-white text-ink"}`}>
+              <span className="block text-[22px] font-extrabold leading-tight">{tile.count}</span>
+              <span className={`block text-[12.5px] font-semibold ${tile.alert ? "text-white" : "text-body"}`}>{tile.label}</span>
             </li>
           ))}
         </ul>
+      )}
+
+      <div className="mb-5 flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3">
+        <p className="text-[13px] leading-relaxed text-body">
+          새 요청은 <b>[수락]</b>을 눌러야 확정돼요.
+          <br />
+          배송하신 뒤 <b>배송 완료 사진</b>을 올려 주세요.
+        </p>
+        <a
+          href="tel:01059543963"
+          className="shrink-0 rounded-lg border border-field px-3 py-2.5 text-[13.5px] font-bold text-brand-dark"
+        >
+          📞 매장
+        </a>
+      </div>
+
+      {!reservations ? (
+        <p className="rounded-xl bg-white px-4 py-5 text-[14px] text-danger">목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>
+      ) : cards.length === 0 ? (
+        <p className="rounded-xl bg-white px-4 py-8 text-center text-[15px] text-sub">지금 부탁드린 배송이 없어요.</p>
+      ) : (
+        <div className="space-y-6">
+          {days.map(({ dateKey, dateLabel, left, done }) => (
+            <section key={dateKey}>
+              <h2 className="mb-2 flex items-baseline gap-1.5 px-1 text-[17px] font-extrabold text-ink">
+                {dateKey === today && <span className="text-brand-dark">오늘</span>}
+                {dateLabel}
+                <span className="text-[13px] font-semibold text-sub">{left.length + done.length}건</span>
+              </h2>
+              <div className="space-y-3">
+                {left.map((card) => (
+                  <DriverJobCard key={card.job.id} {...card} maxPhotos={MAX_DRIVER_PHOTOS} />
+                ))}
+                {/* 배송 완료 사진까지 올린 배송은 접어 둠 — 남은 배송이 먼저 보이게 (눌러서 사진 더 올리기·지우기) */}
+                {done.map((card) => (
+                  <details key={card.job.id} className="group rounded-2xl bg-white">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 text-[14.5px] font-bold text-body">
+                        ✅ 배송 완료 · {card.job.until}
+                        <span className="block truncate text-[13px] font-semibold text-sub">
+                          {card.job.stops.map((stop) => stop.recipientName || "이름 없음").join(", ")}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[13px] font-semibold text-sub group-open:hidden">펼치기 ▾</span>
+                      <span className="hidden shrink-0 text-[13px] font-semibold text-sub group-open:inline">접기 ▴</span>
+                    </summary>
+                    <DriverJobCard {...card} maxPhotos={MAX_DRIVER_PHOTOS} />
+                  </details>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
       {reservations && <DriverSettlement days={settlement} />}
     </main>
@@ -109,108 +173,5 @@ function DriverSettlement({ days }: { days: DriverSettlementDay[] }) {
         </ul>
       )}
     </section>
-  );
-}
-
-function telLink(phone: string) {
-  return `tel:${phone.replace(/[^\d+]/g, "")}`;
-}
-
-function DriverJobCard({ job, made, delivered }: { job: DriverJob; made: CompletionPhoto[]; delivered: CompletionPhoto[] }) {
-  return (
-    <article className={`space-y-3 rounded-2xl bg-white p-4 ${job.answer === "waiting" ? "ring-2 ring-brand" : ""}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-[18px] font-extrabold text-brand-dark">{job.until}</p>
-        <p className="text-[12px] text-sub">
-          {job.answer === "accepted" && <span className="mr-1.5 font-bold text-brand-dark">✅ 수락함</span>}
-          접수번호 {job.receipt}
-        </p>
-      </div>
-      {job.answer === "waiting" && <DriverAnswerButtons id={job.id} />}
-
-      {job.note && (
-        <p className="whitespace-pre-line rounded-xl bg-brand-tint px-3 py-2 text-[14px] font-semibold text-ink">⚠️ {job.note}</p>
-      )}
-
-      {job.stops.map((stop, stopIndex) => (
-        <div key={stopIndex} className="space-y-1.5 rounded-xl border border-line px-3 py-2.5">
-          {job.stops.length > 1 && <p className="text-[12px] font-bold text-sub">배송지 {stopIndex + 1}</p>}
-          <p className="text-[15px] font-bold text-ink">🌷 {stop.items.join(" · ")}</p>
-          {stop.messages.map((message) => (
-            <p key={message} className="whitespace-pre-line rounded-lg bg-soft px-2.5 py-1.5 text-[14px] text-ink">
-              💌 {message}
-            </p>
-          ))}
-          <p className="text-[14px] text-body">
-            받는 분 <b className="text-ink">{stop.recipientName || "(이름 없음)"}</b>
-          </p>
-          {/* 받는 분 연락처 — 없으면 빨간 글씨로 매장에 확인하도록 (2026-12-29 사용자 요청) */}
-          {stop.recipientPhone ? (
-            <p className="text-[14px] text-body">
-              📞 받는 분 연락처{" "}
-              <a href={telLink(stop.recipientPhone)} className="text-[16px] font-bold text-brand-dark underline">
-                {stop.recipientPhone}
-              </a>
-            </p>
-          ) : (
-            <p className="text-[14px] font-semibold text-danger">
-              📞 받는 분 연락처가 없어요 — 매장(
-              <a href="tel:01059543963" className="underline">
-                010-5954-3963
-              </a>
-              )에 확인해 주세요
-            </p>
-          )}
-          {stop.address ? (
-            <p className="text-[14px] text-ink">
-              📍 {stop.address}{" "}
-              <a
-                href={`https://map.kakao.com/link/search/${encodeURIComponent(stop.address)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="whitespace-nowrap text-[13px] font-semibold text-brand-dark underline"
-              >
-                지도
-              </a>
-            </p>
-          ) : (
-            <p className="text-[14px] text-danger">주소가 없어요. 매장에 확인해 주세요.</p>
-          )}
-        </div>
-      ))}
-
-      {job.extras && <p className="text-[13.5px] text-body">함께 가는 것: {job.extras}</p>}
-
-      <p className="text-[14px] text-body">
-        보내는 분 {job.ordererName}
-        {job.ordererPhone && (
-          <>
-            {" · "}
-            <a href={telLink(job.ordererPhone)} className="font-semibold text-brand-dark underline">
-              {job.ordererPhone}
-            </a>
-          </>
-        )}
-      </p>
-
-      {made.length > 0 && (
-        <div>
-          <p className="mb-1 text-[12.5px] font-bold text-sub">완성 사진</p>
-          <ul className="grid grid-cols-3 gap-2">
-            {made.map((photo) => (
-              <li key={photo.name} className="overflow-hidden rounded-lg bg-soft">
-                <a href={photo.url} target="_blank" rel="noreferrer">
-                  {/* 비공개 보관함 임시 주소 */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={photo.url} alt="완성 사진" className="aspect-square w-full object-cover" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {job.answer === "accepted" && <DriverPhotoUpload id={job.id} initial={delivered} max={MAX_DRIVER_PHOTOS} />}
-    </article>
   );
 }

@@ -4,6 +4,7 @@ import ReservationListItem from "@/components/admin/ReservationListItem";
 import StatusFilterTabs from "@/components/admin/StatusFilterTabs";
 import ItemFilterTabs from "@/components/admin/ItemFilterTabs";
 import AdminSearchForm from "@/components/admin/AdminSearchForm";
+import AdminDaySummary from "@/components/admin/AdminDaySummary";
 import AdminListMemory from "@/components/admin/AdminListMemory";
 import { adminMenu } from "@/components/admin/adminMenu";
 import { adminStatusFilters, getStatusFilter } from "@/data/reservationStatus";
@@ -116,6 +117,8 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
       <main className="mx-auto max-w-3xl px-4 py-4">
         <AdminListMemory />
         <AdminSearchForm query={query} />
+        {/* 오늘 할 일 요약 — 진행 중 목록 전체 기준 (품목·받는 방법을 골라도 그대로) */}
+        {!query && filter.id === "active" && result && <AdminDaySummary reservations={statusListed} today={today} tomorrow={tomorrow} />}
         {query ? (
           <p className="px-1 text-[14px] font-bold text-ink">
             “{query}” 검색 결과 {listed.length}건
@@ -172,7 +175,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
         </Link>
 
         {/* 도구·분석 메뉴 (2026-12-26 사용자 요청 "보기 편하게") — 긴 줄 목록을 바둑판으로 줄여 예약 목록이 빨리 보이게. PC(넓은 화면)에서는 왼쪽 세로 메뉴(AdminSidebar)가 대신함 */}
-        <details className="group mt-3 rounded-xl bg-white lg:hidden" open>
+        <details className="group mt-3 rounded-xl bg-white lg:hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2.5 text-[13.5px] font-extrabold text-ink [&::-webkit-details-marker]:hidden">
             🧰 도구·분석 메뉴
             <span className="text-[12px] font-semibold text-sub group-open:hidden">펼치기 ▾</span>
@@ -261,9 +264,9 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
           <div className="mt-4 space-y-5">
             <HiddenNotice count={hiddenCount} />
             {groupByDate(listed).map(([dateKey, reservations]) => (
-              <section key={dateKey}>
+              <section key={dateKey} id={`day-${dateKey}`} className="scroll-mt-24 lg:scroll-mt-16">
                 <h2
-                  className={`mb-2 flex items-baseline gap-2 px-1 text-[15px] font-extrabold ${
+                  className={`sticky top-[86px] z-[5] -mx-1 mb-1.5 flex items-baseline gap-2 bg-background px-2 py-1.5 text-[16px] font-extrabold lg:top-[52px] ${
                     dateKey < today ? "text-sub" : "text-ink"
                   }`}
                 >

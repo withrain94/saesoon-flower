@@ -47,8 +47,8 @@ export default function LookupResultList({
                   </span>
                   <span className="mt-0.5 block truncate text-[13px] text-body">{items}</span>
                   <span
-                    className={`mt-0.5 block text-[12px] font-semibold ${
-                      canceled ? "text-sub" : cancelRequestedAt ? "text-danger" : "text-brand-dark"
+                    className={`mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[12px] font-bold ${
+                      canceled ? "bg-soft text-sub" : cancelRequestedAt ? "bg-danger text-white" : "bg-brand-tint text-brand-dark"
                     }`}
                   >
                     {cancelRequestedAt && !canceled ? l.cancelRequested : l.status[status]}

@@ -186,23 +186,17 @@ export default function ReservationLookup() {
         </div>
       )}
 
-      {/* 예약 페이지로 — 조회가 먼저 보이게 맨 아래로 옮김 (2026-12-26 사용자 요청 "보기 쉽게") */}
+      {/* 예약 페이지로 — 조회가 먼저 보이게 맨 아래 한 번만. 조회 전에는 [조회하기]와 헷갈리지 않게 옅은 버튼 */}
       <Link
         href="/"
-        className="mt-6 flex h-12 w-full items-center justify-center rounded-xl border-2 border-brand bg-brand-tint text-[15px] font-bold text-brand-dark transition hover:bg-brand hover:text-white"
+        className={`mt-6 flex w-full items-center justify-center rounded-xl font-bold transition ${
+          results === null
+            ? "h-12 border-2 border-brand bg-brand-tint text-[15px] text-brand-dark hover:bg-brand hover:text-white"
+            : "h-14 bg-brand text-[16px] text-white shadow-sm hover:bg-brand-dark"
+        }`}
       >
         {l.backToReservation}
       </Link>
-
-      {/* 조회 결과 아래에도 큰 버튼 (빈 조회 칸에선 [조회하기]와 헷갈리지 않게 숨김) */}
-      {results !== null && (
-        <Link
-          href="/"
-          className="mt-8 flex h-14 w-full items-center justify-center rounded-xl bg-brand text-[16px] font-bold text-white shadow-sm transition hover:bg-brand-dark"
-        >
-          {l.backToReservation}
-        </Link>
-      )}
     </div>
   );
 }
