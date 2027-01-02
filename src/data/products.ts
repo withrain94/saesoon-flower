@@ -117,7 +117,6 @@ const bouquet = defineCategory(
     {
       price: 60000,
       rank: 2,
-      highlight: "pick",
       cover: 0,
       images: photos([
         "bouquet-60000-18.jpg",
@@ -177,6 +176,7 @@ const bouquet = defineCategory(
     {
       price: 100000,
       rank: 3,
+      highlight: "pick",
       cover: 0,
       images: photos([
         "bouquet-100000-01.jpg",
