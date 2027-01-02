@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { addDaysToKey } from "@/lib/date";
-import { courierAnswer, DRIVER_NOTE_MAX, isDriverJob, normalizeDriverPhone } from "@/lib/driverJobs";
+import { courierAnswer, DRIVER_NOTE_MAX, DRIVER_SMS_WAIT_MS, isDriverJob, normalizeDriverPhone } from "@/lib/driverJobs";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { formatReceiptNumber } from "@/lib/format";
 import { toNowInTimeZone } from "@/lib/time";
@@ -21,7 +21,7 @@ import {
 } from "../completionPhotos";
 import { courierDriverId, driverLabel, normalizeDriverName } from "@/lib/drivers";
 import { endDriverSession, getSessionDriver, saveDriver, startDriverSession } from "../driverAccess";
-import { notifyDriverOfRequest, notifyDriverReady } from "../driverNotify";
+import { notifyDriverInBackground, notifyDriverReady } from "../driverNotify";
 import { getSiteOrigin } from "../env";
 import { syncReservationToNotionById } from "../notion";
 import { sendSms } from "../sms";
@@ -213,8 +213,25 @@ export async function answerCourierRequest(id: string, accept: boolean): Promise
 export async function resendDriverRequestSms(id: string): Promise<DriverAdminState> {
   await requireAdmin();
   if (!isReservationId(id)) return { error: "잘못된 요청이에요." };
-  const error = await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.");
-  if (error) return { error };
+  const reservation = await getReservation(id).catch(() => null);
+  const courier = reservation?.request.courier;
+  if (!reservation || !courier || courierAnswer(courier) !== "waiting") return { error: "보낼 요청이 없어요. 새로고침해 주세요." };
+  // 아직 결과를 기다리는 중이면 같은 문자를 또 보내지 않음
+  const startedAt = new Date(courier.smsStartedAt ?? courier.requestedAt).getTime();
+  if (!courier.smsSentAt && !courier.notifiedAt && !courier.smsError && Date.now() - startedAt < DRIVER_SMS_WAIT_MS) {
+    return { error: "지금 문자를 보내는 중이에요. 잠시 후 결과를 확인해 주세요." };
+  }
+  const next = { ...courier, smsStartedAt: new Date().toISOString() };
+  delete next.smsSentAt;
+  delete next.notifiedAt;
+  delete next.smsError;
+  try {
+    await updateReservation(id, { request: { ...reservation.request, courier: next } });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  // 매장 폰 발송 확인(최대 40초)은 기다리지 않음 — 결과는 상세 화면·텔레그램
+  after(() => notifyDriverInBackground(id, courier.requestedAt));
   refresh();
   return { error: null, savedAt: Date.now() };
 }

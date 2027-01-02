@@ -19,7 +19,7 @@ import { applyRecipientEdit, type RecipientEditInput } from "@/lib/recipientEdit
 import { ADMIN_HOME_PATH, ADMIN_LOGIN_PATH, isReservationId, requireAdmin } from "../auth";
 import { sendDueAutoSms } from "../autoSms";
 import { findDriver, readDrivers } from "../driverAccess";
-import { notifyDriverOfRequest } from "../driverNotify";
+import { notifyDriverInBackground } from "../driverNotify";
 import { getAdminEmails, getSupabaseEnv } from "../env";
 import { computeCourierCost, courierCostErrorText } from "../kakaoQuick";
 import { toNowInTimeZone } from "@/lib/time";
@@ -298,20 +298,23 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   // 새로 부탁하면 기사님께 문자 → 기사님이 기사님 화면에서 수락해야 최종 결정 (2026-12-29 사용자 요청)
   const newRequest = requested && !reservation.request.courier;
   let driver: Awaited<ReturnType<typeof findDriver>> = null;
+  // 기사님 목록과 카카오퀵 요금을 동시에 불러옴 (빠르게)
+  const [drivers, autoCost] = await Promise.all([
+    newRequest ? readDrivers(true).catch(() => []) : [],
+    requested && cost === null ? computeCourierCost(reservation.request, toNowInTimeZone(new Date())) : null,
+  ]);
   if (newRequest) {
-    const drivers = await readDrivers(true).catch(() => []);
     driver = driverId ? (drivers.find((candidate) => candidate.id === driverId) ?? null) : drivers.length === 1 ? drivers[0] : null;
     if (!driver && drivers.length > 0) return { error: "부탁할 기사님을 먼저 골라 주세요." };
   }
   // 요금을 안 적었으면 카카오퀵 기준 요금을 자동으로 (2027-01-01 사용자 요청) — 실패해도 부탁은 저장, 안내만
   let costQuote = reservation.request.courier?.costQuote;
   let autoError: string | null = null;
-  if (requested && cost === null) {
-    const result = await computeCourierCost(reservation.request, toNowInTimeZone(new Date()));
-    if (result.ok) {
-      costQuote = result.quote;
-      cost = result.quote.cost;
-    } else autoError = courierCostErrorText(result);
+  if (autoCost) {
+    if (autoCost.ok) {
+      costQuote = autoCost.quote;
+      cost = autoCost.quote.cost;
+    } else autoError = courierCostErrorText(autoCost);
   } else if (cost !== costQuote?.cost) costQuote = undefined;
   if (!requested) delete request.courier;
   // 특이사항(note, 기사님 화면용)은 그대로 둠
@@ -331,10 +334,12 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   } catch {
     return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
-  const smsError = newRequest ? await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.") : null;
+  // 매장 폰 발송 확인은 최대 40초 — 기다리지 않고 저장 뒤 바로 응답 (결과는 상세 화면·텔레그램)
+  const requestedAt = request.courier?.requestedAt;
+  if (newRequest && requestedAt) after(() => notifyDriverInBackground(id, requestedAt));
   refresh();
   const notices = [
-    newRequest ? (smsError ? `⚠️ 기사님 문자: ${smsError}` : `📱 ${driverLabel(driver?.name)}께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요.`) : null,
+    newRequest ? `${driverLabel(driver?.name)}께 부탁했어요. 기사님이 수락하면 확정돼요.` : null,
     autoError ? `⚠️ ${autoError}` : null,
   ].filter(Boolean);
   return { error: null, savedAt: Date.now(), notice: notices.length > 0 ? notices.join("\n") : undefined };
@@ -364,25 +369,26 @@ export async function changeCourierDriver(id: string, driverId: string): Promise
     reservation.status === "delivered" ||
     reservation.status === "canceled" ||
     reservation.request.date < today;
-  const { answer: _answer, answeredAt: _answeredAt, smsSentAt: _smsSentAt, notifiedAt: _notifiedAt, ...rest } = courier;
+  const { answer: _answer, answeredAt: _answeredAt, smsSentAt: _smsSentAt, notifiedAt: _notifiedAt, smsError: _smsError, smsStartedAt: _smsStartedAt, ...rest } = courier;
   void _answer;
   void _answeredAt;
   void _smsSentAt;
   void _notifiedAt;
+  void _smsError;
+  void _smsStartedAt;
   const next = finished ? { ...courier, driverId: driver.id } : { ...rest, driverId: driver.id, requestedAt: new Date().toISOString() };
   try {
     await updateReservation(id, { request: { ...reservation.request, courier: next } });
   } catch {
     return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
-  const smsError = finished ? null : await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.");
+  // 매장 폰 발송 확인(최대 40초)을 기다리지 않음 — 못 보내면 상세 화면·텔레그램에 표시
+  if (!finished) after(() => notifyDriverInBackground(id, next.requestedAt));
   refresh();
   const label = driverLabel(driver.name);
   const notice = finished
     ? `${label} 정산으로 옮겼어요. (끝난 배송이라 문자는 안 보냈어요)`
-    : smsError
-      ? `${label}으로 바꿨어요. ⚠️ 기사님 문자: ${smsError}`
-      : `${label}께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요. 예전 기사님께는 따로 알려 주세요.`;
+    : `${label}으로 바꾸고 새 요청 문자를 보내고 있어요(못 보내면 텔레그램으로 알려드려요). 기사님이 수락하면 확정돼요. 예전 기사님께는 따로 알려 주세요.`;
   return { error: null, savedAt: Date.now(), notice };
 }
 

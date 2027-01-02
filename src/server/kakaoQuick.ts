@@ -249,16 +249,20 @@ export async function computeCourierCost(request: ReservationRequest, now: Now):
   const env = getKakaoQuickEnv();
   if (!env) return { ok: false, reason: "notConfigured" };
   try {
-    const shop = await geocodeAddress(businessInfo.address, env.restKey);
+    // 주소 찾기·요금 조회를 배송지마다 동시에 (빠르게)
+    const [shop, ...places] = await Promise.all(
+      [businessInfo.address, ...addresses].map((address) => geocodeAddress(address, env.restKey)),
+    );
     if (!shop) return { ok: false, reason: "failed" };
+    const missing = places.indexOf(null);
+    if (missing >= 0) return { ok: false, reason: "address", address: addresses[missing] };
     const pickupTime = courierPickupTime(request.time);
     const wishTime = courierWishTime(request.date, pickupTime, now);
-    const stops: { point: GeocodedPlace; price: number }[] = [];
-    for (const address of addresses) {
-      const place = await geocodeAddress(address, env.restKey);
-      if (!place) return { ok: false, reason: "address", address };
-      stops.push({ point: place, price: await quickPrice(env, shop, place, wishTime) });
-    }
+    const stops = await Promise.all(
+      places
+        .filter((place): place is GeocodedPlace => place !== null)
+        .map(async (place) => ({ point: place, price: await quickPrice(env, shop, place, wishTime) })),
+    );
     // 한 기사님이 여러 곳을 돌면 경유 요금 (2027-01-02 사용자 요청)
     const { cost, separate } = stopoverCostOf(shop, stops);
     return {

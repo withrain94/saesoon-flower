@@ -112,6 +112,17 @@ export async function sendSms({
   return { state: "pending", id: created.id };
 }
 
+/** 접수된 문자가 폰에서 나갔는지 최대 40초 기다려 봄 (after() 안에서) */
+export async function waitForSmsResult(id: string): Promise<SmsResult> {
+  const deadline = Date.now() + WAIT_MS;
+  while (Date.now() < deadline) {
+    await sleep(POLL_MS);
+    const result = await getSmsMessageStatus(id);
+    if (result && result.state !== "pending") return result;
+  }
+  return { state: "pending", id };
+}
+
 /** 저장해 둔 요청의 현재 상태만 조회 (새 문자를 보내지 않음). */
 export async function getSmsMessageStatus(id: string): Promise<SmsResult | null> {
   const env = getSmsGateEnv();

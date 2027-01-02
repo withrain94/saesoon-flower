@@ -23,6 +23,9 @@ const won = (amount: number) => ko.format.price(amount);
  * 받는 날(배송한 날) 기준 일자별 카카오퀵 기준 요금 · 3.3% 원천징수 · 실지급 + 달 합계. 규칙 lib/courierSettlement
  * 기사님이 여러 명이면 기사님마다 따로 정산 (원천징수·지급이 사람마다라서, 2027-01-01 사용자 요청)
  */
+/** 기사님 바꾸기 뒤 요청 문자 발송 결과를 응답 뒤에 40초까지 확인 */
+export const maxDuration = 60;
+
 export default async function CourierPage({ searchParams }: PageProps<"/admin/courier">) {
   const email = await requireAdmin();
   const { month, driver, changed } = await searchParams;

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { after } from "next/server";
 import { bookingSiteUrl } from "@/data/shop";
 import {
   buildDriverJob,
@@ -19,7 +20,7 @@ import type { CourierRecord } from "@/types/reservation";
 import { findDriver } from "./driverAccess";
 import { sendTelegramMessage } from "./notify";
 import { getReservation, listCourierReservations, updateReservation } from "./reservations";
-import { getSmsMessageStatus, sendSms } from "./sms";
+import { getSmsMessageStatus, sendSms, waitForSmsResult } from "./sms";
 import { createDatabaseClient } from "./supabase";
 
 /**
@@ -48,13 +49,30 @@ export async function notifyDriverOfRequest(id: string): Promise<string | null> 
     const latest = await getReservation(id);
     if (latest?.request.courier?.requestedAt === courier.requestedAt) {
       await updateReservation(id, {
-        request: { ...latest.request, courier: { ...latest.request.courier, smsSentAt: new Date().toISOString() } },
+        request: { ...latest.request, courier: { ...latest.request.courier, smsSentAt: new Date().toISOString(), smsError: undefined } },
       });
     }
   } catch {
     return "매장 폰에서 발송은 됐지만 기록을 저장하지 못했어요. 중복 발송하지 마세요.";
   }
   return null;
+}
+
+/**
+ * 새 요청 문자를 화면 응답 뒤에 보냄 (2027-01-03 사용자 요청 — 매장 폰 발송 확인이 최대 40초라 버튼이 느렸음).
+ * after() 안에서 부름. 못 보냈으면 이유를 courier.smsError에 적고(관리자 상세에 보임) 매장 텔레그램으로 알림.
+ */
+export async function notifyDriverInBackground(id: string, requestedAt: string): Promise<void> {
+  const smsError = await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.");
+  if (!smsError) return;
+  // 보내는 동안 부탁을 취소했거나 다시 부탁했으면 예전 요청의 결과는 버림
+  const latest = await getReservation(id).catch(() => null);
+  const courier = latest?.request.courier;
+  if (!latest || courier?.requestedAt !== requestedAt || courierAnswer(courier) !== "waiting") return;
+  await updateReservation(id, { request: { ...latest.request, courier: { ...courier, smsError } } }).catch(() => {
+    console.error("[driver-request] 문자 결과 저장 실패");
+  });
+  await sendTelegramMessage(`⚠️ 기사님 배송 요청 문자 확인 필요 (${formatReceiptNumber(id)})\n${smsError}`).catch(() => {});
 }
 
 const READY_LOG = "auto_sms_log";
@@ -122,11 +140,21 @@ export async function notifyDriverReady(id: string, checkOnly: boolean): Promise
   }
 
   const text = buildDriverReadySms(buildDriverJob(reservation), `${bookingSiteUrl}/driver`);
-  const result = await sendSms({ phoneNumber: key.phone, text, ttlSeconds: 120 });
+  // 접수만 확인하고 바로 응답 — 매장 폰 발송 결과(최대 40초)는 응답 뒤에 확인해 기록 (2027-01-03 사용자 요청)
+  const result = await sendSms({ phoneNumber: key.phone, text, ttlSeconds: 120, waitForResult: false });
   if (result.state === "sent") { await update("sent", null); return null; }
   if (result.state === "pending") {
-    if (result.id) await update("sending", "gateway:" + result.id);
-    return "문자 요청은 접수됐지만 매장 폰 발송은 아직 확인되지 않았어요.";
+    const gatewayId = result.id;
+    if (!gatewayId) return "문자 요청은 접수됐지만 매장 폰 발송은 아직 확인되지 않았어요.";
+    await update("sending", `gateway:${gatewayId}`);
+    after(async () => {
+      const final = await waitForSmsResult(gatewayId);
+      if (final.state === "sent") return update("sent", null);
+      if (final.state === "failed") await update("failed", final.error);
+      const reason = final.state === "failed" ? final.error : "매장 폰에서 아직 발송이 확인되지 않았어요. 매장 폰 문자함을 확인해 주세요.";
+      await sendTelegramMessage(`⚠️ 기사님 제작 완료 문자 확인 필요 (${formatReceiptNumber(id)})\n${reason}`).catch(() => {});
+    });
+    return null;
   }
   if (result.state === "failed" && result.uncertain) {
     return "문자 서버 응답을 받지 못했어요. 중복 발송을 막기 위해 매장 폰의 보낸 문자함을 확인해 주세요.";

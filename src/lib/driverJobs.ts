@@ -15,6 +15,9 @@ import type { CourierRecord, ReservationStatus, StoredReservation } from "@/type
 /** 기사님 특이사항 최대 글자 수 */
 export const DRIVER_NOTE_MAX = 300;
 
+/** 기사님 문자 결과를 기다리는 시간 — 매장 폰 확인은 최대 40초라 넉넉히 */
+export const DRIVER_SMS_WAIT_MS = 90_000;
+
 export type DriverStop = {
   /** 이 받는 분께 가는 품목 (금액 없이) — "꽃바구니 ×2" */
   items: string[];

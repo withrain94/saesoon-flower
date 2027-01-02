@@ -1,18 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, useTransition } from "react";
 import Checkbox from "@/components/ui/Checkbox";
 import ErrorText from "@/components/ui/ErrorText";
 import { ko } from "@/i18n/ko";
 import { formatAdminDateTime } from "@/lib/adminFormat";
 import { parseCourierCost, withholding } from "@/lib/courierSettlement";
-import { canSendDriverReadySms, courierAnswer, DRIVER_NOTE_MAX, type DriverReadySmsStatus } from "@/lib/driverJobs";
+import { canSendDriverReadySms, courierAnswer, DRIVER_NOTE_MAX, DRIVER_SMS_WAIT_MS, type DriverReadySmsStatus } from "@/lib/driverJobs";
 import { courierDriverId, driverLabel, type DriverOption } from "@/lib/drivers";
 import { recalcCourierCost, setCourier } from "@/server/actions/admin";
 import { removeDriverPhotoByAdmin, resendDriverRequestSms, sendDriverReadySms, setCourierNote, type DriverPhotoResult } from "@/server/actions/driver";
 import type { CompletionPhoto } from "@/server/completionPhotos";
 import type { ReservationRequest, ReservationStatus } from "@/types/reservation";
+
+/** 문자 결과를 기다리는 동안 화면을 다시 불러오는 간격 */
+const SMS_POLL_MS = 5_000;
 
 /**
  * 기사님께 부탁 + 카카오퀵 기준 요금 (관리자 상세, 2026-12-29 사용자 요청) — 배송 예약만.
@@ -52,6 +56,25 @@ export default function CourierPanel({
   const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  // 요청 문자·제작 완료 문자는 저장 뒤 서버가 따로 보냄 → 결과가 적힐 때까지 잠깐씩 화면을 새로 불러옴
+  const router = useRouter();
+  const [stoppedWaiting, setStoppedWaiting] = useState<string | null>(null);
+  const requestStartedAt =
+    courier && courierAnswer(courier) === "waiting" && !courier.smsSentAt && !courier.notifiedAt && !courier.smsError
+      ? (courier.smsStartedAt ?? courier.requestedAt)
+      : null;
+  const waitingFor = requestStartedAt ?? (readySms?.state === "sending" ? readySms.updatedAt : null);
+  const smsSending = waitingFor !== null && stoppedWaiting !== waitingFor;
+  useEffect(() => {
+    if (!smsSending || !waitingFor) return;
+    const expired = () => Date.now() - new Date(waitingFor).getTime() > DRIVER_SMS_WAIT_MS;
+    const first = setTimeout(() => expired() && setStoppedWaiting(waitingFor), 0);
+    const timer = setInterval(() => (expired() ? setStoppedWaiting(waitingFor) : router.refresh()), SMS_POLL_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [smsSending, waitingFor, router]);
   if (request.receiveMethod !== "delivery") return null;
 
   const save = (requested: boolean, text: string) => {
@@ -69,7 +92,9 @@ export default function CourierPanel({
     setSaved(false);
     setNotice(null);
     startTransition(async () => {
-      const result = await setCourier(id, requested, requested ? cost : null, driverId);
+      const result: Awaited<ReturnType<typeof setCourier>> = await setCourier(id, requested, requested ? cost : null, driverId).catch(() => ({
+        error: "저장됐는지 확인하지 못했어요. 새로고침해서 확인해 주세요.",
+      }));
       if (result.error) setError(result.error);
       else {
         setSaved(true);
@@ -95,7 +120,6 @@ export default function CourierPanel({
     startTransition(async () => {
       const result = await resendDriverRequestSms(id).catch(() => ({ error: "문자를 보내지 못했어요." }));
       if (result.error) setError(result.error);
-      else setNotice(`📱 ${assigned}께 요청 문자를 다시 보냈어요.`);
     });
   };
 
@@ -159,7 +183,7 @@ export default function CourierPanel({
         </div>
       )}
       <Checkbox checked={Boolean(courier)} onChange={(checked) => !isPending && save(checked, costText)}>
-        {courier ? `🛵 ${assigned}께 부탁 · ${formatAdminDateTime(courier.requestedAt)}` : "🛵 기사님께 부탁"}
+        {courier ? `🛵 ${assigned}께 부탁 · ${formatAdminDateTime(courier.requestedAt)}` : isPending ? "🛵 기사님께 부탁하는 중…" : "🛵 기사님께 부탁"}
       </Checkbox>
       {courier && (
         <div className="space-y-1.5 pl-1">
@@ -183,22 +207,30 @@ export default function CourierPanel({
           ) : (
             <div className="rounded-lg bg-white px-2.5 py-1.5 text-[13.5px]">
               <p className="font-bold text-ink">⏳ {assigned} 수락 기다리는 중 (아직 확정 아님)</p>
+              {smsSending ? (
+                <p aria-live="polite" className="text-[12.5px] text-sub">📱 요청 문자 보내는 중… 기다리지 않고 다른 일을 하셔도 돼요.</p>
+              ) : (
               <p className="text-[12.5px] text-sub">
                 {courier.smsSentAt
                   ? `📱 요청 문자 발송 확인 · ${formatAdminDateTime(courier.smsSentAt)}`
                   : courier.notifiedAt
                     ? `📱 이전 문자 요청 접수 · ${formatAdminDateTime(courier.notifiedAt)} (발송 미확인)`
-                    : "📱 요청 문자 발송이 아직 확인되지 않았어요."}{" "}
+                    : courier.smsError
+                      ? <span className="font-semibold text-danger">⚠️ {courier.smsError}</span>
+                      : "📱 요청 문자 발송이 아직 확인되지 않았어요."}{" "}
                 <button type="button" disabled={isPending} onClick={resend} className="font-semibold text-brand-dark underline disabled:opacity-50">
                   {courier.smsSentAt || courier.notifiedAt ? "문자 다시 보내기" : "문자 보내기"}
                 </button>
               </p>
+              )}
             </div>
           )}
           {showReadySms && (
             <div className="rounded-lg bg-white px-2.5 py-2 text-[13px]">
               {readySms?.state === "sent" ? (
                 <p className="font-semibold text-brand-dark">제작 완료 문자 발송 확인 · {formatAdminDateTime(readySms.updatedAt)}</p>
+              ) : readySms?.state === "sending" && smsSending ? (
+                <p aria-live="polite" className="text-sub">📱 제작 완료 문자 보내는 중… 기다리지 않고 다른 일을 하셔도 돼요.</p>
               ) : (
                 <>
                   <button type="button" disabled={isPending} onClick={sendReady} className="rounded-full bg-brand px-3 py-1.5 font-semibold text-white disabled:opacity-50">
