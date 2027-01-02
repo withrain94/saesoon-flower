@@ -235,7 +235,13 @@ export default function CourierPanel({
           {courier.costQuote && courier.costQuote.cost === courier.cost ? (
             <p className="text-[12px] text-sub">
               🤖 카카오퀵 소형차 자동 계산 · 픽업 {courier.costQuote.pickupTime}
-              {courier.costQuote.legs > 1 ? ` · 배송지 ${courier.costQuote.legs}곳 합계` : ""}
+              {courier.costQuote.legs > 1
+                ? courier.costQuote.separateCost === undefined
+                  ? ` · 배송지 ${courier.costQuote.legs}곳 합계`
+                  : courier.costQuote.separateCost > courier.costQuote.cost
+                  ? ` · 배송지 ${courier.costQuote.legs}곳 경유 요금(따로 부르면 ${ko.format.price(courier.costQuote.separateCost)})`
+                  : ` · 배송지 ${courier.costQuote.legs}곳 합계(따로 부르는 게 더 싸요)`
+                : ""}
               {courier.costQuote.source === "customer" ? " · 손님 신청 때 금액" : ""}
               {courier.costQuote.estimated ? " · 지금 시각 기준 금액" : ""}
               {courier.costQuote.sandbox && <b className="text-danger"> · 카카오 시험 서버 금액이라 실제와 다를 수 있어요</b>}

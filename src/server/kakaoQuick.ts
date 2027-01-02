@@ -12,6 +12,7 @@ import {
   nightExtraOf,
   tableFeeOf,
   quickCostFromQuote,
+  stopoverCostOf,
   quoteAddresses,
   type GeocodedPlace,
 } from "@/lib/deliveryQuote";
@@ -252,12 +253,14 @@ export async function computeCourierCost(request: ReservationRequest, now: Now):
     if (!shop) return { ok: false, reason: "failed" };
     const pickupTime = courierPickupTime(request.time);
     const wishTime = courierWishTime(request.date, pickupTime, now);
-    let cost = 0;
+    const stops: { point: GeocodedPlace; price: number }[] = [];
     for (const address of addresses) {
       const place = await geocodeAddress(address, env.restKey);
       if (!place) return { ok: false, reason: "address", address };
-      cost += await quickPrice(env, shop, place, wishTime);
+      stops.push({ point: place, price: await quickPrice(env, shop, place, wishTime) });
     }
+    // 한 기사님이 여러 곳을 돌면 경유 요금 (2027-01-02 사용자 요청)
+    const { cost, separate } = stopoverCostOf(shop, stops);
     return {
       ok: true,
       quote: {
@@ -267,6 +270,7 @@ export async function computeCourierCost(request: ReservationRequest, now: Now):
         estimated: wishTime === null,
         sandbox: !env.live,
         legs: addresses.length,
+        ...(stops.length > 1 ? { separateCost: separate } : {}),
         quotedAt: new Date().toISOString(),
       },
     };

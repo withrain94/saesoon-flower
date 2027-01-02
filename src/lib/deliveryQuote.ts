@@ -55,6 +55,45 @@ export function distanceKm(a: { latitude: number; longitude: number }, b: { lati
   return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
+/**
+ * 기사님 경유 요금 (2027-01-02 사용자 요청 "두 군데 주소를 한 기사님이 가는 경우 경유요금으로") — 한 예약 안 배송지 2곳 이상, 기사님 정산에만.
+ * 카카오퀵 PC 접수 화면 경유 요금(소형차·일반, 2027-01-02 조회)을 맞춘 식:
+ *   마지막 배송지 바로 가는 금액 + (돌아가는 직선거리 km × 700원) + 경유 1곳마다 4,500원
+ *   예) 매장→만성중앙로→전주역 20,100 / →도청→전주역 20,900 / →전주역→익산 35,300 (식으로는 20,000·20,980·35,160)
+ * 순서는 가장 싼 순서(카카오도 "저렴한 최단 경로" 자동), 따로 부르는 게 더 싸면 따로 부른 합계. 100원 단위 올림
+ */
+export const STOPOVER_EXTRA = 4500;
+export const STOPOVER_PER_KM = 700;
+const STOPOVER_MAX_STOPS = 6;
+
+type Point = { latitude: number; longitude: number };
+
+export function stopoverCostOf(shop: Point, stops: { point: Point; price: number }[]): { cost: number; separate: number; order: number[] } {
+  const separate = stops.reduce((sum, stop) => sum + stop.price, 0);
+  const all = stops.map((_, index) => index);
+  if (stops.length < 2 || stops.length > STOPOVER_MAX_STOPS) return { cost: separate, separate, order: all };
+  let best = { cost: separate, order: all };
+  for (const order of permutations(all)) {
+    let km = 0;
+    let from = shop;
+    for (const index of order) {
+      km += distanceKm(from, stops[index].point);
+      from = stops[index].point;
+    }
+    const last = stops[order[order.length - 1]];
+    const detour = Math.max(0, km - distanceKm(shop, last.point));
+    const raw = last.price + detour * STOPOVER_PER_KM + STOPOVER_EXTRA * (order.length - 1);
+    const cost = Math.ceil(Math.round(raw) / 100) * 100;
+    if (cost < best.cost) best = { cost, order };
+  }
+  return { ...best, separate };
+}
+
+function permutations(items: number[]): number[][] {
+  if (items.length <= 1) return [items];
+  return items.flatMap((item, index) => permutations([...items.slice(0, index), ...items.slice(index + 1)]).map((rest) => [item, ...rest]));
+}
+
 /** 요금표 금액 — km는 소수 첫째 자리로 반올림해 비교 (화면에 보이는 거리와 같게) */
 export function tableFeeOf(km: number, date: string) {
   const rounded = Math.round(km * 10) / 10;

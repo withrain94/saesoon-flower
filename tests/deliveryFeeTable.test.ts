@@ -64,3 +64,25 @@ describe("저녁·아침 할증", () => {
     assert.equal(nightExtraOf("17:00"), 0);
   });
 });
+
+describe("기사님 경유 요금", () => {
+  it("카카오퀵 경유 요금 조회 3건과 비슷하게", async () => {
+    const { stopoverCostOf } = await import("@/lib/deliveryQuote");
+    // 매장에서 동쪽으로 직선 위 점 — 거리(km)만 맞춤 (경도 1도 ≈ 88.3km at 35.8°)
+    const shop = { latitude: 35.83, longitude: 127.06 };
+    const at = (km: number) => ({ latitude: 35.83, longitude: 127.06 + km / (111.32 * Math.cos((35.83 * Math.PI) / 180)) });
+    // 같은 방향 가까운 곳 + 먼 곳 → 먼 곳 금액 + 4,500 (돌아가는 길 없음)
+    const sameWay = stopoverCostOf(shop, [{ point: at(1.6), price: 10800 }, { point: at(9.5), price: 15500 }]);
+    assert.equal(sameWay.cost, 20000);
+    assert.equal(sameWay.separate, 26300);
+    assert.deepEqual(sameWay.order, [0, 1]);
+    // 반대 방향: 12,700 + 돌아가는 10km×700 + 4,500 = 24,200 (따로 25,400보다 쌈)
+    const opposite = stopoverCostOf(shop, [{ point: at(5), price: 12700 }, { point: at(-5), price: 12700 }]);
+    assert.equal(opposite.cost, 24200);
+    // 경유가 따로보다 비싸면 따로 부른 합계 (카카오: 전주역+익산은 따로가 200원 쌈)
+    const pricey = stopoverCostOf(shop, [{ point: at(1), price: 3000 }, { point: at(-1), price: 3000 }]);
+    assert.equal(pricey.cost, 6000);
+    // 한 곳이면 그대로
+    assert.equal(stopoverCostOf(shop, [{ point: at(3), price: 11000 }]).cost, 11000);
+  });
+});

@@ -325,6 +325,8 @@ export type CourierCostQuote = {
   sandbox: boolean;
   /** 계산한 배송지 수 */
   legs: number;
+  /** 배송지 2곳 이상이면 따로 부를 때 합계 — cost보다 크면 경유 요금, 같으면 따로 부르는 게 더 쌈, 없으면 예전 기록(곳마다 합계) (2027-01-02 사용자 요청) */
+  separateCost?: number;
   quotedAt: string;
 };
 
