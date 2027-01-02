@@ -540,10 +540,6 @@ export const ko = {
     startingFrom: (price: string) => `${price}부터`,
   },
 
-  naverOnly: {
-    plant: { title: "개업·승진·축하 화분 예약하기", description: "네이버 예약으로만 받아요" },
-  },
-
   naverBanner: {
     ariaLabel: "네이버 예약",
     title: "네이버페이로 결제하실 건가요?",

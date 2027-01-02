@@ -13,7 +13,6 @@ import ChocolatePrompt from "./ChocolatePrompt";
 import DateTimeSection from "./DateTimeSection";
 import DraftResumeCard from "./DraftResumeCard";
 import NaverBookingBanner from "./NaverBookingBanner";
-import NaverOnlyBookingLinks from "./NaverOnlyBookingLinks";
 import ProductSection from "./ProductSection";
 import ReserveSection from "./ReserveSection";
 import { scrollToSection, SECTION } from "./sections";
@@ -122,7 +121,6 @@ export default function ReservationPage({
       <SpecialEventBanner now={now} onBook={bookEvent} onOtherDate={bookOtherDate} />
       {reservation === null && <BookingSteps />}
       <CategoryEntry countByCategory={summary.countByCategory} onSelect={openCategory} now={now} />
-      <NaverOnlyBookingLinks />
       <NaverBookingBanner />
       <SectionTabs />
       <ProductSection

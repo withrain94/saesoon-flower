@@ -522,10 +522,6 @@ export const en: Messages = {
     startingFrom: (price) => `From ${price}`,
   },
 
-  naverOnly: {
-    plant: { title: "Reserve opening · promotion · congratulations plants", description: "Available via Naver Booking only" },
-  },
-
   naverBanner: {
     ariaLabel: "Naver Booking",
     title: "Paying with Naver Pay?",

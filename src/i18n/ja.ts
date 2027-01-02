@@ -516,10 +516,6 @@ export const ja: Messages = {
     startingFrom: (price) => `${price}〜`,
   },
 
-  naverOnly: {
-    plant: { title: "開業・昇進・お祝いの鉢植えを予約", description: "NAVER予約のみで受け付けています" },
-  },
-
   naverBanner: {
     ariaLabel: "NAVER予約",
     title: "NAVER Payでお支払いですか？",

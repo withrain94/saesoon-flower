@@ -476,10 +476,6 @@ export const zh: Messages = {
     startingFrom: (price) => `${price}起`,
   },
 
-  naverOnly: {
-    plant: { title: "预约开业·晋升·祝贺盆栽", description: "仅通过 Naver 预约受理" },
-  },
-
   naverBanner: {
     ariaLabel: "Naver 预约",
     title: "要用 Naver Pay 付款吗？",

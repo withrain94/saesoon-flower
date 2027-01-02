@@ -514,10 +514,6 @@ export const vi: Messages = {
     startingFrom: (price) => `Từ ${price}`,
   },
 
-  naverOnly: {
-    plant: { title: "Đặt chậu cây khai trương · thăng chức · chúc mừng", description: "Chỉ nhận qua Naver Booking" },
-  },
-
   naverBanner: {
     ariaLabel: "Naver Booking",
     title: "Thanh toán bằng Naver Pay?",

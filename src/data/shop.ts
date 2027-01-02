@@ -38,18 +38,6 @@ export const bankAccount = {
   holder: "김래인",
 };
 
-/**
- * 이 페이지에서 신청받지 않고 네이버 예약으로만 받는 상품 — 첫 화면에서 바로 연결.
- * 버튼 문구는 언어 파일(i18n)의 naverOnly[id] (id를 추가하면 타입 오류가 빠진 언어를 알려줌)
- */
-export const naverOnlyBookings = [
-  {
-    id: "plant" as const,
-    emoji: "🪴",
-    url: "https://m.booking.naver.com/booking/6/bizes/1201254/items/7897484?area=pll&entry=pll&fbclid=PAb21jcAUUAXBjbGNrAhOIKGV4dG4DYWVtAjEwAAGmqiuZCxfN75n2HqwN8G5Jf8MVuLz2dHiXYUIUUzGuVLZpPlQjja3MvbXl_aem_wQIDFQI5CMD5rQV_zMIV3w&lang=ko&startDate=2026-09-14&theme=place",
-  },
-];
-
 /** 개인정보 처리방침 페이지 주소 (신청서 동의 칸·페이지 아래쪽 링크) */
 export const privacyPath = "/privacy";
 
