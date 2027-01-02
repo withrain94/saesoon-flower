@@ -598,8 +598,8 @@ export const ja: Messages = {
     increase: (name) => `${name}を増やす`,
     /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
     highlight: { best: "👑 BEST", pick: "👍 おすすめ" },
-    /** 상품 딱지 (data/products의 freeDeliverySticker) — 전주 전 지역 10만원 이상 무료배송 기준과 같음 */
-    freeDeliverySticker: "🚚 全州全域 配送無料!",
+    /** 상품 딱지 (data/products의 sticker) — freeDelivery는 전주 전 지역 10만원 이상 무료배송 기준과 같음 */
+    sticker: { freeDelivery: "🚚 全州全域 配送無料!", easyGift: "💝 気軽なギフト" },
   },
 
   dateTime: {

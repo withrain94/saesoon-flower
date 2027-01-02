@@ -14,6 +14,12 @@ const highlightClass = {
   pick: "inline-block rounded-full border border-brand bg-white px-2.5 py-0.5 text-[12px] font-bold text-brand-dark",
 } as const;
 
+/** 딱지 — 무료배송은 빨간색, 부담 없는 선물은 연한 분홍 */
+const stickerClass = {
+  freeDelivery: "inline-block rounded-full bg-danger px-2.5 py-0.5 text-[12px] font-extrabold text-white",
+  easyGift: "inline-block rounded-full border border-panel-line bg-brand-tint px-2.5 py-0.5 text-[12px] font-bold text-brand-dark",
+} as const;
+
 export default function ProductOption({
   product,
   quantity,
@@ -48,7 +54,7 @@ export default function ProductOption({
     <li className={`-mx-5 px-5 py-5 transition-colors ${selected ? "bg-brand-tint" : ""}`}>
       <div className="flex gap-4">
         <div className="min-w-0 flex-1">
-          {(badge || product.highlight || product.freeDeliverySticker) && (
+          {(badge || product.highlight || product.sticker) && (
             <div className="mb-1.5 flex flex-wrap gap-1.5">
               {badge && (
                 <span className="inline-block rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-bold text-white">
@@ -58,10 +64,8 @@ export default function ProductOption({
               {product.highlight && (
                 <span className={highlightClass[product.highlight]}>{t.productOption.highlight[product.highlight]}</span>
               )}
-              {product.freeDeliverySticker && (
-                <span className="inline-block rounded-full bg-danger px-2.5 py-0.5 text-[12px] font-extrabold text-white">
-                  {t.productOption.freeDeliverySticker}
-                </span>
+              {product.sticker && (
+                <span className={stickerClass[product.sticker]}>{t.productOption.sticker[product.sticker]}</span>
               )}
             </div>
           )}

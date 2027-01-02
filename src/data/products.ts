@@ -26,8 +26,12 @@ export type Product = {
    * 상품 제목 위와 옆 사진 위에 보임. 문구는 언어 파일 productOption.highlight
    */
   highlight?: "best" | "pick";
-  /** "🚚 전주 전지역 무료배송!" 딱지 — 상품 제목 위 빨간 표시 (2027-01-03 사용자 요청: 화분 10만원 서양난). 무료배송 기준(전주 전 지역 10만원 이상)과 맞는 상품에만 */
-  freeDeliverySticker?: boolean;
+  /**
+   * 상품 제목 위 딱지 (2027-01-03 사용자 요청) — 문구는 언어 파일 productOption.sticker
+   *  freeDelivery = 빨간 "🚚 전주 전지역 무료배송!"(화분 10만원 서양난 — 무료배송 기준 전주 전 지역 10만원 이상과 맞는 상품에만)
+   *  easyGift = 연한 분홍 "💝 부담 없는 선물"(화분 4만원 호접난 바구니 2개)
+   */
+  sticker?: "freeDelivery" | "easyGift";
 };
 
 export type ProductCategory = {
@@ -430,12 +434,12 @@ const pot = defineKeyedCategory(
   [
     { key: "schefflera", price: 70000, cover: 0, images: photos(["pot-schefflera-02.jpg", "pot-schefflera-03.jpg", "pot-schefflera-04.jpg", "pot-schefflera-05.jpg"]) },
     // 서양란 호접난 도자기 화분 2개 (2027-01-03 사용자 요청 — 금액·사진 사용자, 설명 Claude)
-    { key: "orchid-pot-pink", highlight: "pick", freeDeliverySticker: true, price: 100000, cover: 0, images: photos(["pot-orchid-100000-01.jpg", "pot-orchid-100000-02.jpg"]) },
+    { key: "orchid-pot-pink", highlight: "pick", sticker: "freeDelivery", price: 100000, cover: 0, images: photos(["pot-orchid-100000-01.jpg", "pot-orchid-100000-02.jpg"]) },
     { key: "orchid-pot-white", highlight: "pick", price: 80000, cover: 0, images: photos(["pot-orchid-80000-01.jpg", "pot-orchid-80000-02.jpg"]) },
     // 6만원 호접난 화분 (2027-01-03 사용자 요청). 화분 탭 사진은 배경을 정리한 사진(사용자가 Aside로 만듦, 2027-01-03 사용자 요청)
     { key: "orchid-pot-classic", price: 60000, cover: 0, images: photos(["pot-orchid-60000-02.jpg"]) },
-    { key: "orchid-pink", highlight: "pick", price: 40000, cover: 0, images: photos(["pot-orchid-pink-02.jpg", "pot-orchid-pink-03.jpg", "pot-orchid-pink-04.jpg", "pot-orchid-pink-05.jpg", "pot-orchid-pink-06.jpg"]) },
-    { key: "orchid-white", price: 40000, cover: 0, images: photos(["pot-orchid-white-02.jpg", "pot-orchid-white-03.jpg", "pot-orchid-white-04.jpg", "pot-orchid-white-05.jpg", "pot-orchid-white-06.jpg", "pot-orchid-white-07.jpg"]) },
+    { key: "orchid-pink", highlight: "pick", sticker: "easyGift", price: 40000, cover: 0, images: photos(["pot-orchid-pink-02.jpg", "pot-orchid-pink-03.jpg", "pot-orchid-pink-04.jpg", "pot-orchid-pink-05.jpg", "pot-orchid-pink-06.jpg"]) },
+    { key: "orchid-white", sticker: "easyGift", price: 40000, cover: 0, images: photos(["pot-orchid-white-02.jpg", "pot-orchid-white-03.jpg", "pot-orchid-white-04.jpg", "pot-orchid-white-05.jpg", "pot-orchid-white-06.jpg", "pot-orchid-white-07.jpg"]) },
   ],
 );
 

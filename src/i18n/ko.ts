@@ -622,8 +622,8 @@ export const ko = {
     increase: (name: string) => `${name} 더하기`,
     /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
     highlight: { best: "👑 BEST", pick: "👍 추천" },
-    /** 상품 딱지 (data/products의 freeDeliverySticker) — 전주 전 지역 10만원 이상 무료배송 기준과 같음 */
-    freeDeliverySticker: "🚚 전주 전지역 무료배송!",
+    /** 상품 딱지 (data/products의 sticker) — freeDelivery는 전주 전 지역 10만원 이상 무료배송 기준과 같음 */
+    sticker: { freeDelivery: "🚚 전주 전지역 무료배송!", easyGift: "💝 부담 없는 선물" },
   },
 
   dateTime: {
