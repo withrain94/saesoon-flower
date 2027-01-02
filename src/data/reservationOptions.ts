@@ -225,6 +225,12 @@ export const fullCloseDates: string[] = ["2026-12-05"];
  */
 export const closedDates: string[] = ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-31"];
 
+/**
+ * 그날만 정한 시각까지(포함) 지금 바로 마감 — 키 = 받는 날(한국 날짜), 값 = 시(예: 14 = 오후 2시까지 막고 3시부터 가능).
+ * 2027-01-03: 오후 2시까지 마감 (2027-01-02 사용자 요청). 지난 날짜는 지워도 됨
+ */
+export const closedUntilHours: Record<string, number> = { "2027-01-03": 14 };
+
 /** 손님 예약에서 종류별로 받지 않는 기간 — 시작일 포함, 재개일 제외 (한국 날짜). */
 export const categoryReceiptPauses: Partial<Record<ProductCategoryId, { start: string; resumes: string }>> = {
   orchid: { start: "2026-12-31", resumes: "2027-01-11" },
