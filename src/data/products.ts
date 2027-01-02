@@ -405,20 +405,20 @@ const xmastree = defineKeyedCategory(
 const pot = defineKeyedCategory(
   {
     id: "pot",
-    thumbnail: "/flowers/pot-orchid-pink-01.jpg",
+    thumbnail: "/flowers/pot-orchid-pink-02.jpg",
     colorChoice: false,
     featured: false,
     minPriceExempt: true,
   },
   [
-    { key: "schefflera", price: 70000, cover: 0, images: photos(["pot-schefflera-01.jpg"]) },
+    { key: "schefflera", price: 70000, cover: 0, images: photos(["pot-schefflera-02.jpg", "pot-schefflera-03.jpg", "pot-schefflera-04.jpg", "pot-schefflera-05.jpg"]) },
     // 서양란 호접난 도자기 화분 2개 (2027-01-03 사용자 요청 — 금액·사진 사용자, 설명 Claude)
-    { key: "orchid-pot-pink", price: 100000, cover: 0, images: photos(["pot-orchid-100000-01.jpg"]) },
-    { key: "orchid-pot-white", price: 80000, cover: 0, images: photos(["pot-orchid-80000-01.jpg"]) },
-    // 6만원 호접난 화분 (2027-01-03 사용자 요청 — 사진 속 보내는 분 리본은 사용자 선택으로 흐리게)
-    { key: "orchid-pot-classic", price: 60000, cover: 0, images: photos(["pot-orchid-60000-01.jpg"]) },
-    { key: "orchid-pink", price: 40000, cover: 0, images: photos(["pot-orchid-pink-01.jpg"]) },
-    { key: "orchid-white", price: 40000, cover: 0, images: photos(["pot-orchid-white-01.jpg"]) },
+    { key: "orchid-pot-pink", price: 100000, cover: 0, images: photos(["pot-orchid-100000-01.jpg", "pot-orchid-100000-02.jpg"]) },
+    { key: "orchid-pot-white", price: 80000, cover: 0, images: photos(["pot-orchid-80000-01.jpg", "pot-orchid-80000-02.jpg"]) },
+    // 6만원 호접난 화분 (2027-01-03 사용자 요청). 화분 탭 사진은 배경을 정리한 사진(사용자가 Aside로 만듦, 2027-01-03 사용자 요청)
+    { key: "orchid-pot-classic", price: 60000, cover: 0, images: photos(["pot-orchid-60000-02.jpg"]) },
+    { key: "orchid-pink", price: 40000, cover: 0, images: photos(["pot-orchid-pink-02.jpg", "pot-orchid-pink-03.jpg", "pot-orchid-pink-04.jpg", "pot-orchid-pink-05.jpg", "pot-orchid-pink-06.jpg"]) },
+    { key: "orchid-white", price: 40000, cover: 0, images: photos(["pot-orchid-white-02.jpg", "pot-orchid-white-03.jpg", "pot-orchid-white-04.jpg", "pot-orchid-white-05.jpg", "pot-orchid-white-06.jpg", "pot-orchid-white-07.jpg"]) },
   ],
 );
 
