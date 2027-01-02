@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import AdminHeader from "@/components/admin/AdminHeader";
+import BackToListLink from "@/components/admin/BackToListLink";
 import ReservationDetail from "@/components/admin/ReservationDetail";
 import { canSendDriverReadySms } from "@/lib/driverJobs";
 import { isReservationId, requireAdmin } from "@/server/auth";
@@ -42,9 +42,7 @@ export default async function AdminReservationPage({ params }: PageProps<"/admin
     <>
       <AdminHeader email={email} />
       <main className="mx-auto max-w-3xl px-4 py-4">
-        <Link href="/admin" className="mb-3 inline-block text-[14px] font-semibold text-body print:hidden">
-          ← 예약 목록
-        </Link>
+        <BackToListLink className="mb-3 inline-block text-[14px] font-semibold text-body print:hidden" />
         {reservation ? (
           <ReservationDetail
             reservation={reservation}

@@ -4,6 +4,7 @@ import ReservationListItem from "@/components/admin/ReservationListItem";
 import StatusFilterTabs from "@/components/admin/StatusFilterTabs";
 import ItemFilterTabs from "@/components/admin/ItemFilterTabs";
 import AdminSearchForm from "@/components/admin/AdminSearchForm";
+import AdminListMemory from "@/components/admin/AdminListMemory";
 import { adminStatusFilters, getStatusFilter } from "@/data/reservationStatus";
 import { ko } from "@/i18n/ko";
 import {
@@ -143,6 +144,7 @@ export default async function AdminPage({ searchParams }: PageProps<"/admin">) {
     <>
       <AdminHeader email={email} />
       <main className="mx-auto max-w-3xl px-4 py-4">
+        <AdminListMemory />
         <AdminSearchForm query={query} />
         {query ? (
           <p className="px-1 text-[14px] font-bold text-ink">
