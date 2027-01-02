@@ -109,7 +109,7 @@ export const en: Messages = {
     pot: {
       name: "Potted plants",
       tagline: "A green gift that stays for a long time",
-      popularNote: "Color schefflera · Pink orchid basket · White swan orchid basket",
+      popularNote: "Phalaenopsis orchid pots · Color schefflera · Orchid baskets",
       notice: {
         summary: [
           "These are living plants, so leaf shape, number of flowers and size may differ slightly from the photos.",
@@ -383,6 +383,24 @@ export const en: Messages = {
         "Flower meaning: good luck, truth",
         "Yellow-green variegated leaves spread out and brighten any space. Easy to care for, even for beginners.",
         "Great for: openings, moving, promotions, housewarmings, office desks",
+      ],
+    },
+    "pot-orchid-pot-pink": {
+      title: "[Lush · Pink] Phalaenopsis orchid pot",
+      name: "Pink phalaenopsis orchid pot",
+      points: [
+        "Flower meaning: happiness flies to you",
+        "Several stems of lilac-pink phalaenopsis planted generously in a white ceramic pot. Plenty of buds, so it blooms for a long time.",
+        "Great for: openings, promotions, inaugurations, office or shop gifts",
+      ],
+    },
+    "pot-orchid-pot-white": {
+      title: "[White · Purple] Phalaenopsis orchid pot",
+      name: "White phalaenopsis orchid pot",
+      points: [
+        "Flower meaning: happiness flies to you",
+        "White petals with a purple center, planted in a square white ceramic pot.",
+        "Great for: promotions, inaugurations, openings, housewarmings, thank-you gifts",
       ],
     },
     "pot-orchid-pink": {

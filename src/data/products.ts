@@ -412,6 +412,9 @@ const pot = defineKeyedCategory(
   },
   [
     { key: "schefflera", price: 70000, cover: 0, images: photos(["pot-schefflera-01.jpg"]) },
+    // 서양란 호접난 도자기 화분 2개 (2027-01-03 사용자 요청 — 금액·사진 사용자, 설명 Claude)
+    { key: "orchid-pot-pink", price: 100000, cover: 0, images: photos(["pot-orchid-100000-01.jpg"]) },
+    { key: "orchid-pot-white", price: 80000, cover: 0, images: photos(["pot-orchid-80000-01.jpg"]) },
     { key: "orchid-pink", price: 40000, cover: 0, images: photos(["pot-orchid-pink-01.jpg"]) },
     { key: "orchid-white", price: 40000, cover: 0, images: photos(["pot-orchid-white-01.jpg"]) },
   ],

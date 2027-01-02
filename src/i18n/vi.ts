@@ -101,7 +101,7 @@ export const vi: Messages = {
     pot: {
       name: "Chậu cây",
       tagline: "Món quà xanh ở bên lâu dài",
-      popularNote: "Ngũ gia bì màu · Giỏ lan hồ điệp hồng · Giỏ lan hồ điệp trắng",
+      popularNote: "Chậu lan hồ điệp · Ngũ gia bì màu · Giỏ lan hồ điệp",
       notice: {
         summary: [
           "Cây là cây sống nên hình lá, số hoa và kích thước có thể hơi khác ảnh.",
@@ -375,6 +375,24 @@ export const vi: Messages = {
         "Ý nghĩa: may mắn, chân thật",
         "Lá đốm vàng xanh tỏa rộng làm sáng không gian. Dễ chăm, hợp cả người mới trồng cây.",
         "Phù hợp: khai trương, chuyển nhà, thăng chức, tân gia, bàn làm việc",
+      ],
+    },
+    "pot-orchid-pot-pink": {
+      title: "[Sum suê · Hồng] Chậu lan hồ điệp",
+      name: "Chậu lan hồ điệp hồng",
+      points: [
+        "Ý nghĩa: hạnh phúc bay đến",
+        "Nhiều cành lan hồ điệp hồng tím trồng sum suê trong chậu sứ trắng. Nhiều nụ nên nở rất lâu.",
+        "Phù hợp: khai trương, thăng chức, nhậm chức, quà cho văn phòng, cửa hàng",
+      ],
+    },
+    "pot-orchid-pot-white": {
+      title: "[Trắng · Tím] Chậu lan hồ điệp",
+      name: "Chậu lan hồ điệp trắng",
+      points: [
+        "Ý nghĩa: hạnh phúc bay đến",
+        "Lan hồ điệp cánh trắng nhụy tím trồng trong chậu sứ vuông màu trắng.",
+        "Phù hợp: thăng chức, nhậm chức, khai trương, tân gia, quà cảm ơn",
       ],
     },
     "pot-orchid-pink": {
