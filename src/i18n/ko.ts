@@ -538,6 +538,8 @@ export const ko = {
   header: {
     siteLink: "소개 ›",
     lookupLink: "예약 조회",
+    /** 손님 화면 "맨 위로" 버튼 (2027-01-03 사용자 요청) */
+    scrollTop: "맨 위",
     language: "언어",
   },
 
@@ -620,6 +622,8 @@ export const ko = {
     increase: (name: string) => `${name} 더하기`,
     /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
     highlight: { best: "👑 BEST", pick: "👍 추천" },
+    /** 상품 딱지 (data/products의 freeDeliverySticker) — 전주 전 지역 10만원 이상 무료배송 기준과 같음 */
+    freeDeliverySticker: "🚚 전주 전지역 무료배송!",
   },
 
   dateTime: {

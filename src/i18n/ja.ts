@@ -47,6 +47,8 @@ export const ja: Messages = {
   header: {
     siteLink: "紹介 ›",
     lookupLink: "予約確認",
+    /** 손님 화면 "맨 위로" 버튼 (2027-01-03 사용자 요청) */
+    scrollTop: "トップ",
     language: "言語",
   },
 
@@ -596,6 +598,8 @@ export const ja: Messages = {
     increase: (name) => `${name}を増やす`,
     /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
     highlight: { best: "👑 BEST", pick: "👍 おすすめ" },
+    /** 상품 딱지 (data/products의 freeDeliverySticker) — 전주 전 지역 10만원 이상 무료배송 기준과 같음 */
+    freeDeliverySticker: "🚚 全州全域 配送無料!",
   },
 
   dateTime: {

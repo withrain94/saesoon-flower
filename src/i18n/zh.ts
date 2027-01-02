@@ -47,6 +47,8 @@ export const zh: Messages = {
   header: {
     siteLink: "介绍 ›",
     lookupLink: "查询预约",
+    /** 손님 화면 "맨 위로" 버튼 (2027-01-03 사용자 요청) */
+    scrollTop: "顶部",
     language: "语言",
   },
 
@@ -556,6 +558,8 @@ export const zh: Messages = {
     increase: (name) => `增加${name}`,
     /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
     highlight: { best: "👑 BEST", pick: "👍 推荐" },
+    /** 상품 딱지 (data/products의 freeDeliverySticker) — 전주 전 지역 10만원 이상 무료배송 기준과 같음 */
+    freeDeliverySticker: "🚚 全州全境免费配送!",
   },
 
   dateTime: {

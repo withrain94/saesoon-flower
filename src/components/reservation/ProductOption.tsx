@@ -48,7 +48,7 @@ export default function ProductOption({
     <li className={`-mx-5 px-5 py-5 transition-colors ${selected ? "bg-brand-tint" : ""}`}>
       <div className="flex gap-4">
         <div className="min-w-0 flex-1">
-          {(badge || product.highlight) && (
+          {(badge || product.highlight || product.freeDeliverySticker) && (
             <div className="mb-1.5 flex flex-wrap gap-1.5">
               {badge && (
                 <span className="inline-block rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-bold text-white">
@@ -57,6 +57,11 @@ export default function ProductOption({
               )}
               {product.highlight && (
                 <span className={highlightClass[product.highlight]}>{t.productOption.highlight[product.highlight]}</span>
+              )}
+              {product.freeDeliverySticker && (
+                <span className="inline-block rounded-full bg-danger px-2.5 py-0.5 text-[12px] font-extrabold text-white">
+                  {t.productOption.freeDeliverySticker}
+                </span>
               )}
             </div>
           )}
