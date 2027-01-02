@@ -384,6 +384,7 @@ export const vi: Messages = {
         "Ý nghĩa: hạnh phúc bay đến",
         "Nhiều cành lan hồ điệp hồng tím trồng sum suê trong chậu sứ trắng. Nhiều nụ nên nở rất lâu.",
         "Phù hợp: khai trương, thăng chức, nhậm chức, quà cho văn phòng, cửa hàng",
+        "Hình dáng chậu có thể khác ảnh.",
       ],
     },
     "pot-orchid-pot-white": {
@@ -393,6 +394,7 @@ export const vi: Messages = {
         "Ý nghĩa: hạnh phúc bay đến",
         "Lan hồ điệp cánh trắng nhụy tím trồng trong chậu sứ vuông màu trắng.",
         "Phù hợp: thăng chức, nhậm chức, khai trương, tân gia, quà cảm ơn",
+        "Hình dáng chậu có thể khác ảnh.",
       ],
     },
     "pot-orchid-pink": {

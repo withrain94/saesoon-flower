@@ -392,6 +392,7 @@ export const en: Messages = {
         "Flower meaning: happiness flies to you",
         "Several stems of lilac-pink phalaenopsis planted generously in a white ceramic pot. Plenty of buds, so it blooms for a long time.",
         "Great for: openings, promotions, inaugurations, office or shop gifts",
+        "The pot shape may differ from the photo.",
       ],
     },
     "pot-orchid-pot-white": {
@@ -401,6 +402,7 @@ export const en: Messages = {
         "Flower meaning: happiness flies to you",
         "White petals with a purple center, planted in a square white ceramic pot.",
         "Great for: promotions, inaugurations, openings, housewarmings, thank-you gifts",
+        "The pot shape may differ from the photo.",
       ],
     },
     "pot-orchid-pink": {
