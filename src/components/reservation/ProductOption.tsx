@@ -1,6 +1,6 @@
 import Image from "next/image";
 import QuantityStepper from "@/components/ui/QuantityStepper";
-import type { Product } from "@/data/products";
+import { getCategory, type Product } from "@/data/products";
 import { MAX_QUANTITY } from "@/data/reservationOptions";
 import { useT } from "@/hooks/useLocale";
 import { usePhotos } from "@/hooks/usePhotos";
@@ -36,6 +36,7 @@ export default function ProductOption({
   const copy = getProductCopy(product, t);
   const itemName = getItemName(product, t);
   const { images, cover } = usePhotos()(productSlot(product.id));
+  const tall = getCategory(product.category).tallPhotos;
 
   return (
     <li className={`-mx-5 px-5 py-5 transition-colors ${selected ? "bg-brand-tint" : ""}`}>
@@ -60,7 +61,7 @@ export default function ProductOption({
             onClick={onTogglePhotos}
             aria-expanded={photosOpen}
             aria-label={t.productOption.photoToggle(itemName, photosOpen)}
-            className="relative h-[124px] w-[120px] shrink-0 overflow-hidden rounded-xl bg-soft"
+            className={`relative ${tall ? "h-[160px]" : "h-[124px]"} w-[120px] shrink-0 overflow-hidden rounded-xl bg-soft`}
           >
             <Image
               src={images[cover]}

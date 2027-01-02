@@ -45,7 +45,7 @@ export default function CategoryEntry({
                   alt={t.categoryEntry.photoAlt(copy.name)}
                   fill
                   sizes="(max-width: 512px) 46vw, 236px"
-                  className="object-cover"
+                  className={category.tallPhotos ? "object-contain" : "object-cover"}
                 />
                 {isSaleEnded(category, now) && (
                   <span className="absolute left-1.5 top-1.5 rounded-full bg-strong px-2 py-0.5 text-[11px] font-bold text-white">

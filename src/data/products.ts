@@ -42,6 +42,11 @@ export type ProductCategory = {
   /** 졸업시즌 등 최소 금액 규칙(minPricePeriods)에서 빠지는 종류 */
   minPriceExempt?: boolean;
   /**
+   * 사진이 세로로 긴 종류(화분 — 꽃대가 높음) — 상품 옆 작은 사진을 세로 3:4 칸으로, 첫 화면 입구 카드는 잘리지 않게 전체를 보여줌
+   * (2027-01-03 사용자 요청: 화분 탭에서 상품이 잘려 보임)
+   */
+  tallPhotos?: boolean;
+  /**
    * 손님 화면에서 뺀 종류 — 탭·입구 카드·네이버 버튼에 안 나오고 서버도 새 예약을 거절.
    * 상품 정보는 남겨 두어 지난 예약의 이름·관리자·노션은 그대로 (2026-12-28 사용자 요청: 크리스마스 식물트리 탭 없앰)
    */
@@ -409,6 +414,7 @@ const pot = defineKeyedCategory(
     colorChoice: false,
     featured: false,
     minPriceExempt: true,
+    tallPhotos: true,
   },
   [
     { key: "schefflera", price: 70000, cover: 0, images: photos(["pot-schefflera-02.jpg", "pot-schefflera-03.jpg", "pot-schefflera-04.jpg", "pot-schefflera-05.jpg"]) },
