@@ -21,6 +21,11 @@ export type Product = {
   taxableAmount?: number;
   /** 품절 — 목록엔 그대로 보이고 "품절" 표시, 수량을 못 늘림, 서버도 거절 (2026-12-23 사용자 요청: 포인세티아) */
   soldOut?: boolean;
+  /**
+   * 눈에 띄게 붙이는 표시 (2027-01-03 사용자 요청: 종류마다 추천 상품에 추천·베스트) — best = 👑 BEST(인기 순위 1위), pick = 👍 추천.
+   * 상품 제목 위와 옆 사진 위에 보임. 문구는 언어 파일 productOption.highlight
+   */
+  highlight?: "best" | "pick";
 };
 
 export type ProductCategory = {
@@ -112,6 +117,7 @@ const bouquet = defineCategory(
     {
       price: 60000,
       rank: 2,
+      highlight: "pick",
       cover: 0,
       images: photos([
         "bouquet-60000-18.jpg",
@@ -141,6 +147,7 @@ const bouquet = defineCategory(
     {
       price: 80000,
       rank: 1,
+      highlight: "best",
       cover: 2,
       images: photos([
         "bouquet-80000-01.jpg",
@@ -262,6 +269,7 @@ const basket = defineCategory(
     {
       price: 100000,
       rank: 1,
+      highlight: "best",
       cover: 0,
       images: photos([
         "basket-80000-26.jpg",
@@ -275,6 +283,7 @@ const basket = defineCategory(
     {
       price: 150000,
       rank: 2,
+      highlight: "pick",
       cover: 0,
       images: photos([
         "basket-150000-01.jpg",
@@ -365,14 +374,14 @@ const doll = defineKeyedCategory(
     // 하치와레 + 초콜릿(해피히포·페레로로쉐) 꽃다발 (2026-11-21 사용자 요청 — 제목·금액 사용자, 설명 Claude)
     { key: "hachiware-snack", taxableAmount: 20000, price: 90000, cover: 0, images: photos(["doll-hachiware-snack-01.jpg"]) },
     // 치이카와·하치와레·우사기 셋 + 크림 포장 축하 꽃다발 (2026-11-22 사용자 요청 — 제목·금액 사용자, 설명 Claude)
-    { key: "trio-celebrate", taxableAmount: 24000, price: 110000, cover: 0, images: photos(["doll-trio-celebrate-01.jpg"]) },
+    { key: "trio-celebrate", highlight: "pick", taxableAmount: 24000, price: 110000, cover: 0, images: photos(["doll-trio-celebrate-01.jpg"]) },
     // 졸업식 포스터 대표 꽃다발 — 셋 + 크림 포장·노랑 꽃 9만원 (2026-12-15 사용자 요청, 이름·설명·외국어 Claude). 졸업 추천은 graduationPick
     { key: "trio-graduation", taxableAmount: 24000, price: 90000, cover: 0, images: photos(["doll-trio-graduation-01.jpg"]) },
     // 초콜릿 꽃다발 패키지 (2026-11-17 사용자 요청 — 주문 제작했던 꽃다발을 패키지로, 치이카와 아래)
     // 금액 = 8만원 꽃다발 + 초콜릿 단품 금액(해피히포 1,500·페레로로쉐 3,000, 사용자 확인), 실바핑크는 사용자가 정한 18만원
     { key: "choco-hippo15", taxableAmount: 22500, price: 102500, cover: 0, images: photos(["doll-choco-hippo15-01.jpg"]) },
     { key: "choco-hippo20", taxableAmount: 30000, price: 110000, cover: 0, images: photos(["doll-choco-hippo20-01.jpg"]) },
-    { key: "choco-ferrero10", taxableAmount: 30000, price: 110000, cover: 0, images: photos(["doll-choco-ferrero10-01.jpg"]) },
+    { key: "choco-ferrero10", highlight: "pick", taxableAmount: 30000, price: 110000, cover: 0, images: photos(["doll-choco-ferrero10-01.jpg"]) },
     { key: "choco-ferrero15", taxableAmount: 45000, price: 125000, cover: 0, images: photos(["doll-choco-ferrero15-01.jpg"]) },
     { key: "choco-ferrero20", taxableAmount: 60000, price: 140000, cover: 0, images: photos(["doll-choco-ferrero20-01.jpg"]) },
     { key: "choco-silvapink", taxableAmount: 30000, price: 180000, cover: 0, images: photos(["doll-choco-silvapink-01.jpg"]) },
@@ -420,10 +429,10 @@ const pot = defineKeyedCategory(
     { key: "schefflera", price: 70000, cover: 0, images: photos(["pot-schefflera-02.jpg", "pot-schefflera-03.jpg", "pot-schefflera-04.jpg", "pot-schefflera-05.jpg"]) },
     // 서양란 호접난 도자기 화분 2개 (2027-01-03 사용자 요청 — 금액·사진 사용자, 설명 Claude)
     { key: "orchid-pot-pink", price: 100000, cover: 0, images: photos(["pot-orchid-100000-01.jpg", "pot-orchid-100000-02.jpg"]) },
-    { key: "orchid-pot-white", price: 80000, cover: 0, images: photos(["pot-orchid-80000-01.jpg", "pot-orchid-80000-02.jpg"]) },
+    { key: "orchid-pot-white", highlight: "pick", price: 80000, cover: 0, images: photos(["pot-orchid-80000-01.jpg", "pot-orchid-80000-02.jpg"]) },
     // 6만원 호접난 화분 (2027-01-03 사용자 요청). 화분 탭 사진은 배경을 정리한 사진(사용자가 Aside로 만듦, 2027-01-03 사용자 요청)
     { key: "orchid-pot-classic", price: 60000, cover: 0, images: photos(["pot-orchid-60000-02.jpg"]) },
-    { key: "orchid-pink", price: 40000, cover: 0, images: photos(["pot-orchid-pink-02.jpg", "pot-orchid-pink-03.jpg", "pot-orchid-pink-04.jpg", "pot-orchid-pink-05.jpg", "pot-orchid-pink-06.jpg"]) },
+    { key: "orchid-pink", highlight: "pick", price: 40000, cover: 0, images: photos(["pot-orchid-pink-02.jpg", "pot-orchid-pink-03.jpg", "pot-orchid-pink-04.jpg", "pot-orchid-pink-05.jpg", "pot-orchid-pink-06.jpg"]) },
     { key: "orchid-white", price: 40000, cover: 0, images: photos(["pot-orchid-white-02.jpg", "pot-orchid-white-03.jpg", "pot-orchid-white-04.jpg", "pot-orchid-white-05.jpg", "pot-orchid-white-06.jpg", "pot-orchid-white-07.jpg"]) },
   ],
 );

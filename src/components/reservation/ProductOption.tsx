@@ -8,6 +8,12 @@ import { getItemName, getProductCopy } from "@/lib/selection";
 import { productSlot } from "@/lib/sitePhotos";
 import ProductPhotos from "./ProductPhotos";
 
+/** 👑 BEST는 꽉 찬 진한 색, 👍 추천은 흰 바탕 테두리 — 둘 다 같은 크기 */
+const highlightClass = {
+  best: "inline-block rounded-full bg-brand-dark px-2.5 py-0.5 text-[12px] font-extrabold text-white",
+  pick: "inline-block rounded-full border border-brand bg-white px-2.5 py-0.5 text-[12px] font-bold text-brand-dark",
+} as const;
+
 export default function ProductOption({
   product,
   quantity,
@@ -42,10 +48,17 @@ export default function ProductOption({
     <li className={`-mx-5 px-5 py-5 transition-colors ${selected ? "bg-brand-tint" : ""}`}>
       <div className="flex gap-4">
         <div className="min-w-0 flex-1">
-          {badge && (
-            <span className="mb-1.5 inline-block rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-bold text-white">
-              {badge}
-            </span>
+          {(badge || product.highlight) && (
+            <div className="mb-1.5 flex flex-wrap gap-1.5">
+              {badge && (
+                <span className="inline-block rounded-full bg-brand px-2.5 py-0.5 text-[12px] font-bold text-white">
+                  {badge}
+                </span>
+              )}
+              {product.highlight && (
+                <span className={highlightClass[product.highlight]}>{t.productOption.highlight[product.highlight]}</span>
+              )}
+            </div>
           )}
           <h3 className="text-[17px] font-bold leading-snug text-ink">{copy.title}</h3>
           <ul className="mt-2 space-y-0.5 text-[13.5px] leading-relaxed text-sub">
@@ -70,6 +83,11 @@ export default function ProductOption({
               sizes="120px"
               className="object-cover"
             />
+            {product.highlight && !product.soldOut && (
+              <span className={`absolute left-1.5 top-1.5 ${highlightClass[product.highlight]} shadow-sm`}>
+                {t.productOption.highlight[product.highlight]}
+              </span>
+            )}
             {product.soldOut && (
               <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-[16px] font-extrabold text-white">
                 {t.salePeriod.soldOutBadge}

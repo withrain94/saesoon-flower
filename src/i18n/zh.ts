@@ -554,6 +554,8 @@ export const zh: Messages = {
     quantity: (name) => `${name}数量`,
     decrease: (name) => `减少${name}`,
     increase: (name) => `增加${name}`,
+    /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
+    highlight: { best: "👑 BEST", pick: "👍 推荐" },
   },
 
   dateTime: {

@@ -600,6 +600,8 @@ export const en: Messages = {
     quantity: (name) => `${name} quantity`,
     decrease: (name) => `Remove one ${name}`,
     increase: (name) => `Add one ${name}`,
+    /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
+    highlight: { best: "👑 BEST", pick: "👍 Recommended" },
   },
 
   dateTime: {

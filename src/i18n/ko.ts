@@ -618,6 +618,8 @@ export const ko = {
     quantity: (name: string) => `${name} 수량`,
     decrease: (name: string) => `${name} 빼기`,
     increase: (name: string) => `${name} 더하기`,
+    /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
+    highlight: { best: "👑 BEST", pick: "👍 추천" },
   },
 
   dateTime: {

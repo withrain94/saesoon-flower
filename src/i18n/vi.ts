@@ -592,6 +592,8 @@ export const vi: Messages = {
     quantity: (name) => `Số lượng ${name}`,
     decrease: (name) => `Bớt ${name}`,
     increase: (name) => `Thêm ${name}`,
+    /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
+    highlight: { best: "👑 BEST", pick: "👍 Gợi ý" },
   },
 
   dateTime: {

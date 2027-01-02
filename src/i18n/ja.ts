@@ -594,6 +594,8 @@ export const ja: Messages = {
     quantity: (name) => `${name}の数量`,
     decrease: (name) => `${name}を減らす`,
     increase: (name) => `${name}を増やす`,
+    /** 상품 제목 위·사진 위 표시 (data/products의 highlight) */
+    highlight: { best: "👑 BEST", pick: "👍 おすすめ" },
   },
 
   dateTime: {
