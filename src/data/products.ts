@@ -398,13 +398,32 @@ const xmastree = defineKeyedCategory(
   ],
 );
 
-export const productCategories: ProductCategory[] = [bouquet, basket, orchid, doll, xmastree];
+/**
+ * 탭 "화분" (2027-01-02 사용자 요청 — 그전엔 화분은 네이버 예약으로만). 금액·사진은 사용자, 설명·꽃말·용도·외국어는 Claude.
+ * 호접난 바구니는 바구니가 그때그때 달라 사진과 디자인이 다를 수 있음(안내에 적음). 졸업시즌 6만원 규칙에서 빠짐(식물 — 트리와 같게)
+ */
+const pot = defineKeyedCategory(
+  {
+    id: "pot",
+    thumbnail: "/flowers/pot-orchid-pink-01.jpg",
+    colorChoice: false,
+    featured: false,
+    minPriceExempt: true,
+  },
+  [
+    { key: "schefflera", price: 70000, cover: 0, images: photos(["pot-schefflera-01.jpg"]) },
+    { key: "orchid-pink", price: 40000, cover: 0, images: photos(["pot-orchid-pink-01.jpg"]) },
+    { key: "orchid-white", price: 40000, cover: 0, images: photos(["pot-orchid-white-01.jpg"]) },
+  ],
+);
+
+export const productCategories: ProductCategory[] = [bouquet, basket, orchid, doll, pot, xmastree];
 
 /** 손님 화면(탭·입구 카드)에 보여줄 종류 — hidden 뺌 */
 export const shownCategories: ProductCategory[] = productCategories.filter((category) => !category.hidden);
 
 /** 모든 상품 id — "bouquet-50000" | ... | "doll-chiikawa" (언어 파일의 products 키) */
-export type ProductId = (typeof bouquet | typeof basket | typeof orchid | typeof doll | typeof xmastree)["products"][number]["id"];
+export type ProductId = (typeof bouquet | typeof basket | typeof orchid | typeof doll | typeof pot | typeof xmastree)["products"][number]["id"];
 
 
 export const allProducts: Product[] = productCategories.flatMap((category) => category.products);

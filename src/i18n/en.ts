@@ -106,6 +106,25 @@ export const en: Messages = {
         ],
       },
     },
+    pot: {
+      name: "Potted plants",
+      tagline: "A green gift that stays for a long time",
+      popularNote: "Color schefflera · Pink orchid basket · White swan orchid basket",
+      notice: {
+        summary: [
+          "These are living plants, so leaf shape, number of flowers and size may differ slightly from the photos.",
+          "Orchid baskets use whichever basket we have, so the design may differ from the photo.",
+          "You can add a ribbon or a memo card.",
+        ],
+        full: [
+          "Plant care",
+          "Color schefflera — keep it in a bright spot away from strong direct sun. Water thoroughly when the topsoil is dry.",
+          "Orchid — water once a week. While wrapped, gently pull the wrapping open and pour a little water; once unwrapped, soak the moss well.",
+          "Keep orchids in partial shade, away from strong sun and air-conditioner drafts. Flowers last over a month and bloom again after they fall.",
+          "Orchid baskets are wrapped with the basket and paper we have that day, so shape and color may differ from the photo.",
+        ],
+      },
+    },
     xmastree: {
       name: "Christmas plants",
       tagline: "Until Dec 28 · festive plant gifts",
@@ -355,6 +374,35 @@ export const en: Messages = {
         "50 fluffy Silva Pink roses with 10 Ferrero Rocher added.",
         "An armful of pink that will be remembered for a long time.",
         "Perfect for proposals, anniversaries and other special days.",
+      ],
+    },
+    "pot-schefflera": {
+      title: "[Bright leaves] Color schefflera",
+      name: "Color schefflera pot",
+      points: [
+        "Flower meaning: good luck, truth",
+        "Yellow-green variegated leaves spread out and brighten any space. Easy to care for, even for beginners.",
+        "Great for: openings, moving, promotions, housewarmings, office desks",
+      ],
+    },
+    "pot-orchid-pink": {
+      title: "[Pink] Orchid basket",
+      name: "Pink orchid basket",
+      points: [
+        "Flower meaning: happiness flies to you",
+        "A bright pink phalaenopsis wrapped in a rattan basket.",
+        "Great for: birthdays, promotions, openings, thank-you gifts for parents or teachers",
+        "The basket is random, so the design may differ from the photo.",
+      ],
+    },
+    "pot-orchid-white": {
+      title: "[White] Swan orchid basket",
+      name: "White swan orchid basket",
+      points: [
+        "Flower meaning: happiness flies to you — white orchids also mean purity and respect.",
+        "An elegant white phalaenopsis, like a swan, in a rattan basket with a clear handled bag.",
+        "Great for: promotions, inaugurations, openings, thank-you gifts, housewarmings",
+        "The basket is random, so the design may differ from the photo.",
       ],
     },
     "xmastree-araucaria": {

@@ -7,7 +7,7 @@ import type { ProductCategoryId, StoredReservation } from "@/types/reservation";
  */
 
 /** 탭 순서 — 꽃바구니·꽃다발이 먼저 (노션 표와 같은 순서) */
-const ITEM_ORDER: ProductCategoryId[] = ["basket", "bouquet", "doll", "orchid", "xmastree"];
+const ITEM_ORDER: ProductCategoryId[] = ["basket", "bouquet", "doll", "orchid", "pot", "xmastree"];
 
 export function parseItemFilter(value: string | string[] | undefined): ProductCategoryId | null {
   return typeof value === "string" && (ITEM_ORDER as string[]).includes(value) ? (value as ProductCategoryId) : null;

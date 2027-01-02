@@ -98,6 +98,25 @@ export const vi: Messages = {
         ],
       },
     },
+    pot: {
+      name: "Chậu cây",
+      tagline: "Món quà xanh ở bên lâu dài",
+      popularNote: "Ngũ gia bì màu · Giỏ lan hồ điệp hồng · Giỏ lan hồ điệp trắng",
+      notice: {
+        summary: [
+          "Cây là cây sống nên hình lá, số hoa và kích thước có thể hơi khác ảnh.",
+          "Giỏ lan hồ điệp dùng giỏ ngẫu nhiên nên thiết kế có thể khác ảnh.",
+          "Bạn có thể gửi kèm ruy băng hoặc thiệp.",
+        ],
+        full: [
+          "Cách chăm sóc",
+          "Ngũ gia bì màu — đặt nơi sáng, tránh nắng gắt trực tiếp. Tưới đẫm khi lớp đất mặt khô.",
+          "Lan hồ điệp — tưới mỗi tuần một lần. Khi còn gói, kéo nhẹ phần gói bên trong và tưới từng chút; khi đã mở gói, tưới đẫm cho rêu ướt đều.",
+          "Đặt lan nơi bán râm, tránh nắng gắt và gió điều hòa. Hoa nở hơn một tháng và sẽ nở lại sau khi rụng.",
+          "Giỏ lan được gói bằng giỏ và giấy có sẵn trong ngày nên hình dáng, màu sắc có thể khác ảnh.",
+        ],
+      },
+    },
     xmastree: {
       name: "Cây Giáng sinh",
       tagline: "Đến 28/12 · quà cây xanh mùa lễ",
@@ -347,6 +366,35 @@ export const vi: Messages = {
         "50 bông hồng Silva Pink bồng bềnh kèm 10 Ferrero Rocher.",
         "Một ôm hồng ngập tràn, đáng nhớ thật lâu.",
         "Hợp cho cầu hôn, kỷ niệm và những ngày đặc biệt.",
+      ],
+    },
+    "pot-schefflera": {
+      title: "[Lá sáng] Chậu ngũ gia bì màu",
+      name: "Chậu ngũ gia bì màu",
+      points: [
+        "Ý nghĩa: may mắn, chân thật",
+        "Lá đốm vàng xanh tỏa rộng làm sáng không gian. Dễ chăm, hợp cả người mới trồng cây.",
+        "Phù hợp: khai trương, chuyển nhà, thăng chức, tân gia, bàn làm việc",
+      ],
+    },
+    "pot-orchid-pink": {
+      title: "[Hồng] Giỏ lan hồ điệp",
+      name: "Giỏ lan hồ điệp hồng",
+      points: [
+        "Ý nghĩa: hạnh phúc bay đến",
+        "Lan hồ điệp hồng rực rỡ đặt trong giỏ mây.",
+        "Phù hợp: sinh nhật, thăng chức, khai trương, quà cảm ơn bố mẹ, thầy cô",
+        "Giỏ ngẫu nhiên nên thiết kế có thể khác ảnh.",
+      ],
+    },
+    "pot-orchid-white": {
+      title: "[Trắng] Giỏ lan hồ điệp thiên nga",
+      name: "Giỏ lan hồ điệp trắng",
+      points: [
+        "Ý nghĩa: hạnh phúc bay đến — lan trắng còn mang ý nghĩa tinh khiết và kính trọng.",
+        "Lan hồ điệp trắng thanh nhã như thiên nga trong giỏ mây, gói bằng túi trong suốt có quai.",
+        "Phù hợp: thăng chức, nhậm chức, khai trương, quà cảm ơn, tân gia",
+        "Giỏ ngẫu nhiên nên thiết kế có thể khác ảnh.",
       ],
     },
     "xmastree-araucaria": {

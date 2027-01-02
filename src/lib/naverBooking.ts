@@ -94,6 +94,7 @@ function compact(text: string) {
 
 function categoryHint(productLine: string): ProductCategoryId | null {
   if (productLine.includes("꽃바구니") || /바스켓/.test(productLine)) return "basket";
+  if (productLine.includes("화분") || productLine.includes("쉐프렐라") || productLine.includes("셰플레라") || /호접난\s*바구니/.test(productLine)) return "pot";
   if (productLine.includes("호접난")) return "orchid";
   if (productLine.includes("트리") || productLine.includes("포인세티아")) return "xmastree";
   if (productLine.includes("꽃다발")) return "bouquet";

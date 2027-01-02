@@ -31,6 +31,7 @@ export const messageOptionsByCategory: Record<ProductCategoryId, MessageType[]> 
   orchid: ["blackboard"],
   doll: ["none", "memo"],
   xmastree: ["none", "memo"],
+  pot: ["none", "memo", "ribbon"],
 };
 
 /** 블랙보드 "직접 입력" 선택값 */
