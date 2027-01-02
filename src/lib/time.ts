@@ -12,6 +12,7 @@ import {
   WEEKEND_ORDER_OPEN_HOUR,
   fullCloseDates,
   closedDates,
+  closedUntilHours,
 } from "@/data/reservationOptions";
 import { ko, type Messages } from "@/i18n/ko";
 import { addDaysToKey, parseDateKey, toDateKey } from "@/lib/date";
@@ -174,6 +175,10 @@ export function isSlotBookable(slot: string, dateKey: string, now: Now, audience
 
   // 지금 바로 마감한 날(closedDates)은 전부 불가
   if (closedDates.includes(dateKey)) return false;
+
+  // 그날만 정한 시각까지(포함) 바로 마감 (closedUntilHours)
+  const closedUntil = closedUntilHours[dateKey];
+  if (closedUntil !== undefined && getSlotHour(slot) <= closedUntil) return false;
 
   // 하루 전체 마감하는 날(fullCloseDates)은 전날 오후 5시부터 전부 불가
   if (fullCloseDates.includes(dateKey)) {
