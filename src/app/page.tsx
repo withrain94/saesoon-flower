@@ -1,4 +1,5 @@
 import Hero from "@/components/layout/Hero";
+import ScrollTopButton from "@/components/layout/ScrollTopButton";
 import SiteFooter from "@/components/layout/SiteFooter";
 import StoreHeader from "@/components/layout/StoreHeader";
 import StoreInfoSections from "@/components/layout/StoreInfoSections";
@@ -79,6 +80,7 @@ export default async function Home() {
           <StoreInfoSections bookHref={bookHref} customerReviews={customerReviews} />
         </main>
         <SiteFooter />
+        <ScrollTopButton />
       </div>
     </PhotoOverridesProvider>
   );
