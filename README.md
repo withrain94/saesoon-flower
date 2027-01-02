@@ -21,7 +21,7 @@ src/
 ├─ proxy.ts                  /admin 요청마다 로그인 세션 갱신 (Next 16: middleware → proxy)
 ├─ components/
 │  ├─ lookup/                손님 예약 조회·취소 — ReservationLookup(예약자 이름+연락처), LookupResultList(여러 건이면 목록), LookupReservationDetails, LookupCancelPanel(입금 전 취소 / 입금 후 환불 계좌 받고 취소 요청), LookupRecipientEditPanel(받는 분 정보 고치기)
-│  ├─ admin/                 관리자 화면 — CancelRequestCard(손님 취소 요청·환불 계좌), AdminHeader, LoginForm, StatusFilterTabs, StatusBadge, ReservationListItem, ReservationDetail, StatusChanger, AdminMemoForm, AdminDocuments, NotionSyncButton, ReminderToggle(안내 문자 보냄 표시), PhotoSlotEditor(사진 자리 하나 고치기), CompletionPanel·CompletionPhotoList·OrdererSmsSender(완성 사진 찍기·고르기 + 지금 문자 보내기)
+│  ├─ admin/                 관리자 화면 — CancelRequestCard(손님 취소 요청·환불 계좌), AdminHeader, AdminSidebar(PC 왼쪽 세로 메뉴 — 목록은 adminMenu), LoginForm, StatusFilterTabs, StatusBadge, ReservationListItem, ReservationDetail, StatusChanger, AdminMemoForm, AdminDocuments, NotionSyncButton, ReminderToggle(안내 문자 보냄 표시), PhotoSlotEditor(사진 자리 하나 고치기), CompletionPanel·CompletionPhotoList·OrdererSmsSender(완성 사진 찍기·고르기 + 지금 문자 보내기)
 │  ├─ layout/                StoreHeader(예약 조회 버튼 — /check에선 숨김 + 소개 사이트 + LanguageSwitcher 🌐), Hero([꽃 예약하기]·[매장 위치] 버튼), StoreQuickInfo(사진 아래 매장 한 줄 요약), StoreInfoSections(신청서 아래 손님 후기·매장 안내·무료배송·자주 묻는 질문 — 문구 i18n/storeInfo/, 연락처 data/shop의 storeContact), SiteFooter — 매장 공통 화면
 │  ├─ reservation/           예약 기능
 │  │  ├─ ReservationPage.tsx   섹션 조립만 담당

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** 관리자 맨 위 바로가기 줄 (2026-12-26 사용자 요청 "보기 편하게") — 지금 보는 화면은 채운 버튼, 휴대폰에선 옆으로 밀어서 봄 */
+/** 관리자 맨 위 바로가기 줄 (2026-12-26 사용자 요청 "보기 편하게") — 지금 보는 화면은 채운 버튼, 휴대폰에선 옆으로 밀어서 봄. PC에선 왼쪽 세로 메뉴(AdminSidebar)가 대신함 */
 const links = [
   { href: "/admin", label: "📋 예약 목록", exact: true },
   { href: "/admin/traffic", label: "⏰ 시간대 분석" },
@@ -18,7 +18,7 @@ const links = [
 export default function AdminNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="관리자 메뉴" className="mx-auto max-w-3xl overflow-x-auto px-4 pb-2">
+    <nav aria-label="관리자 메뉴" className="mx-auto max-w-3xl overflow-x-auto px-4 pb-2 lg:hidden">
       <ul className="flex w-max gap-1.5">
         {links.map((link) => {
           const active = link.exact ? pathname === link.href : pathname.startsWith(link.href);
