@@ -1,6 +1,7 @@
 import Link from "next/link";
 import AdminHeader from "@/components/admin/AdminHeader";
 import CourierDayPaidButton from "@/components/admin/CourierDayPaidButton";
+import CourierDriverChanger from "@/components/admin/CourierDriverChanger";
 import DriverPhoneForm from "@/components/admin/DriverPhoneForm";
 import { bookingSiteUrl } from "@/data/shop";
 import { formatDriverPhone } from "@/lib/driverJobs";
@@ -9,6 +10,7 @@ import { ko } from "@/i18n/ko";
 import { formatAdminDate, formatAdminTime } from "@/lib/adminFormat";
 import { cashReceiptMonthKey, formatMonthLabel } from "@/lib/cashReceipts";
 import { buildCourierMonth, courierMonths } from "@/lib/courierSettlement";
+import { toNowInTimeZone } from "@/lib/time";
 import { formatReceiptNumber } from "@/lib/format";
 import { requireAdmin } from "@/server/auth";
 import { readDrivers } from "@/server/driverAccess";
@@ -23,7 +25,7 @@ const won = (amount: number) => ko.format.price(amount);
  */
 export default async function CourierPage({ searchParams }: PageProps<"/admin/courier">) {
   const email = await requireAdmin();
-  const { month, driver } = await searchParams;
+  const { month, driver, changed } = await searchParams;
   const [allReservations, drivers] = await Promise.all([
     listCourierReservations().catch(() => null),
     readDrivers(true).catch(() => []),
@@ -34,6 +36,13 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
   const monthKeys = courierMonths(reservations ?? [], thisMonth);
   const activeKey = typeof month === "string" && monthKeys.includes(month) ? month : thisMonth;
   const { days, total } = buildCourierMonth(reservations ?? [], activeKey);
+  const driverOptions = drivers.map(({ id, name }) => ({ id, name }));
+  // 기사님이 거절한 앞으로의 배송 — 다른 기사님께 다시 부탁할 수 있게 (2027-01-02 사용자 요청 "기사님 변경")
+  const today = toNowInTimeZone(new Date()).dateKey;
+  const declined = (allReservations ?? [])
+    .filter((r) => r.request.courier?.answer === "declined" && r.status !== "canceled" && r.request.date >= today)
+    .sort((a, b) => `${a.request.date} ${a.request.time}`.localeCompare(`${b.request.date} ${b.request.time}`));
+  const nameOf = (id: string) => driverLabel(drivers.find((candidate) => candidate.id === id)?.name);
 
   return (
     <>
@@ -49,6 +58,35 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
           drivers={drivers.map(({ id, name, phone }) => ({ id, name, phone: formatDriverPhone(phone) }))}
           driverUrl={`${bookingSiteUrl}/driver`}
         />
+
+        {typeof changed === "string" && changed && (
+          <p role="status" className="mt-3 rounded-xl border-2 border-brand bg-white px-4 py-2.5 text-[13px] font-bold text-brand-dark">
+            🔁 {changed}
+          </p>
+        )}
+
+        {drivers.length > 1 && declined.length > 0 && (
+          <section className="mt-3 rounded-xl border-2 border-danger bg-white px-4 py-3">
+            <p className="text-[14px] font-extrabold text-danger">🙅 기사님이 거절한 배송 {declined.length}건 — 다른 기사님께 부탁해 주세요</p>
+            <ul className="mt-1.5 space-y-1">
+              {declined.map((r) => (
+                <li key={r.id}>
+                  <Link prefetch={false} href={`/admin/${r.id}`} className="block rounded-lg px-2 py-1.5 text-[13px] text-body hover:bg-panel">
+                    {formatAdminDate(r.request.date)} {formatAdminTime(r.request.time)} · {r.request.ordererName}
+                    <span className="text-sub"> · {nameOf(courierDriverId(r.request.courier))} 거절 · {formatReceiptNumber(r.id)}</span>
+                  </Link>
+                  <CourierDriverChanger
+                    reservationId={r.id}
+                    currentDriverId={courierDriverId(r.request.courier)}
+                    drivers={driverOptions}
+                    paid={false}
+                    month={cashReceiptMonthKey(`${r.request.date}T12:00:00+09:00`)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {drivers.length > 1 && (
           <nav aria-label="기사님 고르기" className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
@@ -196,6 +234,15 @@ export default async function CourierPage({ searchParams }: PageProps<"/admin/co
                                 {r.request.courier?.cost == null ? "비용 안 적음" : won(r.request.courier.cost)}
                               </span>
                             </Link>
+                            {drivers.length > 1 && (
+                              <CourierDriverChanger
+                                reservationId={r.id}
+                                currentDriverId={driverId}
+                                drivers={driverOptions}
+                                paid={Boolean(r.request.courier?.paidAt)}
+                                month={activeKey}
+                              />
+                            )}
                           </li>
                         ))}
                       </ul>

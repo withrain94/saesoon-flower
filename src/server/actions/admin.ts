@@ -340,6 +340,52 @@ export async function setCourier(id: string, requested: boolean, cost: number | 
   return { error: null, savedAt: Date.now(), notice: notices.length > 0 ? notices.join("\n") : undefined };
 }
 
+/**
+ * 기사님 바꾸기 (정산 화면, 2027-01-02 사용자 요청).
+ * - 이미 지급 완료면 막음(지급 완료를 먼저 지워야 함 — 드린 돈이 다른 기사님 정산으로 옮겨 가지 않게)
+ * - 배송이 끝났거나(배송 완료 사진·전달 완료·취소) 받는 날이 지났으면 정산 기록만 바꿈(문자 없음, 수락 상태 그대로)
+ * - 앞으로 할 배송이면 새 기사님께 새 요청 — 수락 기록을 지우고 요청 문자를 보냄(기사님이 수락해야 확정, 확인 문자도 새 기사님께)
+ */
+export async function changeCourierDriver(id: string, driverId: string): Promise<AdminFormState> {
+  await requireAdmin();
+  if (!isReservationId(id) || typeof driverId !== "string") return { error: "잘못된 요청이에요." };
+  const [reservation, drivers] = await Promise.all([getReservation(id).catch(() => null), readDrivers(true).catch(() => null)]);
+  const courier = reservation?.request.courier;
+  if (!reservation || !courier) return { error: "기사님께 부탁한 배송이 아니에요." };
+  if (!drivers) return { error: "기사님 목록을 불러오지 못했어요." };
+  const driver = drivers.find((candidate) => candidate.id === driverId);
+  if (!driver) return { error: "기사님을 찾지 못했어요. 새로고침해 주세요." };
+  if (courierDriverId(courier) === driver.id) return { error: "이미 이 기사님 배송이에요." };
+  if (courier.paidAt) return { error: "지급 완료된 배송이에요. 그날 지급 완료 표시를 먼저 지운 뒤 바꿔 주세요." };
+
+  const today = toNowInTimeZone(new Date()).dateKey;
+  const finished =
+    Boolean(courier.deliveredSmsAt) ||
+    reservation.status === "delivered" ||
+    reservation.status === "canceled" ||
+    reservation.request.date < today;
+  const { answer: _answer, answeredAt: _answeredAt, smsSentAt: _smsSentAt, notifiedAt: _notifiedAt, ...rest } = courier;
+  void _answer;
+  void _answeredAt;
+  void _smsSentAt;
+  void _notifiedAt;
+  const next = finished ? { ...courier, driverId: driver.id } : { ...rest, driverId: driver.id, requestedAt: new Date().toISOString() };
+  try {
+    await updateReservation(id, { request: { ...reservation.request, courier: next } });
+  } catch {
+    return { error: "저장하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+  const smsError = finished ? null : await notifyDriverOfRequest(id).catch(() => "문자를 보내지 못했어요.");
+  refresh();
+  const label = driverLabel(driver.name);
+  const notice = finished
+    ? `${label} 정산으로 옮겼어요. (끝난 배송이라 문자는 안 보냈어요)`
+    : smsError
+      ? `${label}으로 바꿨어요. ⚠️ 기사님 문자: ${smsError}`
+      : `${label}께 새 요청 문자를 보냈어요. 기사님이 수락하면 확정돼요. 예전 기사님께는 따로 알려 주세요.`;
+  return { error: null, savedAt: Date.now(), notice };
+}
+
 /** 기사님 카카오퀵 기준 요금 다시 계산 (관리자 상세 버튼, 2027-01-01 사용자 요청) — 카카오에 새로 물어봄 */
 export async function recalcCourierCost(id: string): Promise<AdminFormState> {
   await requireAdmin();
